@@ -588,8 +588,9 @@ class Tracker:
                 new = repo.insert_cycle(
                     boss.id, expected_at, Source.MANUAL_ESTIMATE, self._delay(boss), now
                 )
-                if not boss.suspended and to_minute(expected_at) == to_minute(cycle.expected_at):
-                    # The time players see is the same, so a warning already sent still holds.
+                same_minute = to_minute(expected_at) == to_minute(cycle.expected_at)
+                if same_minute and not cycle.probable and not boss.suspended:
+                    # Players see no difference, so a warning already sent still holds.
                     repo.copy_sent_delivery(cycle.id, new.id, now)
                 self._retire(repo, cycle, "manual_estimate", new.id, now)
                 repo.change_boss(boss, now, human=True, current_cycle_id=new.id, suspended=0)
