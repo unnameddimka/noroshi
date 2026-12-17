@@ -26,12 +26,8 @@ Previously, a missed confirmation left the boss unresolved indefinitely. Players
 - A late non-appearance report targets the most recent applicable elapsed occurrence, not an unrelated newer schedule. Use revision-checked atomic changes to avoid lost reports or duplicate advancements.
 - Acceptance cases A27–A34 were added and existing affected cases updated. Decisions D8–D10 record the current design.
 
-## Authorization and propagation history
+## Decision and approved refinements
 
-| Stage | Historical outcome |
-|---|---|
-| Intent | Authorized by the developer after user feedback; incorporated into English and Japanese intent in [8adbaef](https://github.com/unnameddimka/noroshi/commit/8adbaefc22b38e2d19b18c1a086cdd3bb50dcec8). The specification was deliberately not amended in that commit. |
-| Specification | Separately discussed and authorized; incorporated into both languages in [b603f5a](https://github.com/unnameddimka/noroshi/commit/b603f5ace3aa4b72844167748a8a2b82c32655e1). |
-| Later stages | At the time this archive was established, the plan and implementation had not yet been authorized. |
+The developer approved the intent change following Irina's feedback and separately approved the specification decisions.
 
-The historical reasoning may inform future discussions. It does not override the active documents.
+**Current lifecycle status:** [Amendment register](STATE.md). This decision record is frozen; subsequent integration and verification progress belongs in the register.

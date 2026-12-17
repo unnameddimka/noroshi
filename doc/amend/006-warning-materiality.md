@@ -3,7 +3,7 @@
 **Date:** 2026-12-17  
 **Origin:** [OBS-001](../obs/001-same-minute-warning.md), discovered during independent verification.  
 **Scope:** Specification and downstream plan, implementation and verification; product intent unchanged.  
-**Status at triage:** Accepted by the human developer; integration pending.  
+**Decision at triage:** Accepted by the human developer.  
 **Historical record only:** Current requirements belong in the active specification and plan.
 
 ## Observation and rationale
@@ -44,22 +44,6 @@ Keep exact same-value no-op semantics, actual defeat reporting, automatic advanc
 
 Example: a recorded warning for ordinary 14:00:10 remains valid after correction to ordinary 14:00:00 on the same JST date. A recorded probable warning for 14:00:00 does not satisfy an ordinary replacement at 14:00:00. A suspended timer recovered at the same displayed minute receives independent eligibility. Moving to 14:01 is material. In every case, scheduling and window calculations use exact seconds.
 
-On 2026-12-17 the human developer concluded triage, accepted this amendment and authorized publication and return to Intent → Specification. The existing candidate `89f965c` and its review evidence are retained. The specification, plan and implementation have not yet been amended by this record.
+On 2026-12-17 the human developer concluded triage, accepted this amendment and authorized publication and return to Intent → Specification. The pre-amendment candidate `89f965c` and its review evidence were retained for reconciliation.
 
-## Specification integration — 2026-12-17
-
-The developer authorized integration of the accepted change and transition to Planning. D16 records the decision and rationale; §2.1 links correction cycle creation to §4.1; §4 and §4.1 define materiality, durable reuse of recorded successful delivery, independent eligibility otherwise, existing warning-window and second-precision constraints, and unchanged in-flight limitations. A46 covers the accepted scenarios; A01–A45 remain unchanged. The independent review scope includes A46. No intent, plan or implementation change is made by this integration.
-
-English specification blob: `fb185dca86dd26263d3b66b9f509372b569c7748`; Japanese specification blob: `11e817092810bb318a73ceaead119cab8be8ce6f`. Both are included in the same commit as this record. Plan propagation, implementation delta and subsequent verification remain pending.
-
-## Plan integration — 2026-12-17
-
-The developer approved the remaining-work plan and transition to Implementation. R04 covers the targeted warning-reuse correction and A46 tests; R05 covers full regression, documentation consistency and candidate publication. Completed packages are no longer scheduled as implementation work. P07 retains independent review and outstanding live/upgrade evidence, P08 deployment and P09 acceptance. All 46 acceptance criteria are mapped to remaining work. Prior review evidence is retained; no implementation or new verification is claimed by this plan integration.
-
-English plan blob: `1ca63aa99ff7b32ddc04842cff9f540d57e692f2`; Japanese plan blob: `da06bd97e1d2ba535a3d07745cccde158cea637c`. Both are included in the same commit as this record. Implementation remains pending.
-
-## Implementation integration — 2026-12-17
-
-R04 and R05 are complete. The manual correction path in `src/noroshi/application/tracker.py` now reuses a recorded successful warning only if the old estimate was also not probable; the conditions for the displayed JST date/minute and for a suspended timer already existed and are unchanged. No schema, command, text or operations guide change was necessary.
-
-Tests for A46 are in `tests/integration/test_warning_reuse.py`: 25 cases, of which the four about a corrected probable estimate fail on the previous source. Corrected commit: `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. Image: `ghcr.io/unnameddimka/noroshi@sha256:6b3e50b1a155f5ac36dd25460aafa2898b699a76f47a06749221ddc47f6b7d7e`. Full evidence is in STATE.md. Independent verification by P07 remains pending.
+**Current lifecycle status:** [Amendment register](STATE.md). This decision record is frozen; subsequent integration and verification progress belongs in the register.

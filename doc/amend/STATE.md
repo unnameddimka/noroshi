@@ -1,0 +1,45 @@
+# STATE.md — Amendment register
+
+**Last updated:** 2026-12-17.
+
+This is the sole current lifecycle register for amendments. Each numbered record preserves the problem, rationale, decision, affected scope and alternatives; it is not a progress log. The register records decision, per-stage propagation, evidence and pending work. The root [STATE.md](../../STATE.md) governs the current project stage, authorization and blockers, not individual amendment histories. The active intent, specification and plan remain the authoritative product contracts.
+
+## Current status
+
+| Amendment | Decision | Intent | Specification | Plan | Implementation | Independent verification |
+|---|---|---|---|---|---|---|
+| [001 — Provisional respawns](001-provisional-respawns.md) | Accepted | Integrated | Integrated | Integrated | Implemented | Partial; P07 pending |
+| [002 — Container deployment](002-containerized-deployment.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; P07/A36 pending |
+| [003 — Pending actions and time input](003-pending-actions-and-time-input.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; REV-001 verified, P07 pending |
+| [004 — Temporary panel feedback](004-temporary-panel-channel-feedback.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; REV-002/003/005 verified, P07 pending |
+| [005 — English aliases](005-english-command-aliases.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; P07 live and remaining evidence pending |
+| [006 — Warning materiality](006-warning-materiality.md) | Accepted | N/A | Integrated | Integrated | Implemented | A46 delta independently reviewed; P07 pending |
+
+No unresolved proposal or accepted-but-unpropagated product-contract change is known. All six changes are present in candidate `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. No amendment is marked fully verified, deployed or accepted by the user. Deployment and acceptance are pending for the product as a whole; the existing P07 gate and authorization boundaries remain in force.
+
+## Propagation references
+
+All decisions were authorized on 2026-12-17. References below identify integration or candidate evidence, not stage authorization by themselves. Later living documents supersede those snapshots.
+
+| Amendment | Document integration references | Implementation / relevant evidence |
+|---|---|---|
+| 001 | Intent `8adbaef`, specification `b603f5a`; D8–D10, A27–A34; incorporated into the plan before initial implementation | P01–P06 candidate `cd9f536`; regression in `0d85e34` |
+| 002 | Specification `b9f4271`; D11, A24–A25, A35–A36; Docker/CI in initial plan | P06 `cd9f536`; implementer container and isolated upgrade/restore evidence; independent A36 pending |
+| 003 | Specification `0fa79bd`, plan `e797910`; D12–D13, A14–A15, A37–A40 | `cd9f536`, correction `89f965c`; [Review 001](../review/001-candidate-8c531dc.md), REV-001 |
+| 004 | Triage `57a172d`, specification `2628b0e`, plan `37d7c6f`; D14, A21–A22, A41–A43 | R01 `974607a`, reconciled candidate `8c531dc`, correction `89f965c`; Review 001 REV-002/003/005 |
+| 005 | Triage `57a172d`, specification `2628b0e`, plan `37d7c6f`; D15, A44–A45 | R02 `5d4b614`, candidate `8c531dc`, regression `0d85e34`; both routes share handlers; live registration/locale evidence pending |
+| 006 | Triage `aba555a`, specification `847323b`, plan `abfc232`; D16, A46 | R04–R05 candidate `0d85e34`; `tests/integration/test_warning_reuse.py` (25 cases); CI [50080346367](https://github.com/unnameddimka/noroshi/actions/runs/50080346367) |
+
+For 006, ChatGPT independently inspected the single production-code condition change, the repository's successful-delivery copy rule, timestamp comparison, 25 new test cases and successful CI jobs. The A46 delta is consistent with the accepted specification; no new finding was identified in that delta. This is static review and CI-result inspection, not independent test execution or live verification. Claude's full regression (491 unit/integration/contract tests and six container tests) and isolated upgrade/restore remain implementation evidence. See root STATE.md for exact candidate/image identity and test evidence.
+
+For 001–005, preserve the prior independent review and implementation evidence; do not infer full P07 passage from a corrected finding or green CI. Remaining shared checks include the live Discord smoke, independent upgrade/rollback, complete acceptance traceability and other outstanding P07 evidence. User acceptance remains pending.
+
+## Register maintenance
+
+Maintain one entry per stable amendment ID. Distinguish Proposed, Accepted, Rejected, Deferred, Merged and Superseded decisions from per-stage propagation (N/A, Pending, Integrated/Implemented, Partially verified, Verified, or Blocked as appropriate). Record evidence references and remaining affected stages; mark completion only when supported by evidence and authorized decisions. An accepted decision alone neither changes the current product contract nor permits a stage transition. Record any blocking pending change in the root process state with its substantive impact so it is discoverable without reconstructing the archive.
+
+After triage, freeze the numbered amendment record. Update this register, not the amendment text, during specification, planning, implementation, verification and later stages. A substantive revision of an accepted decision requires a separately authorized amendment linked to the earlier one. Historical correction/clarification requires explicit authorization and must not silently change the decision.
+
+## Migration note
+
+The separation of amendment decisions from propagation status was explicitly authorized by the developer on 2026-12-17. Prior appended propagation narratives, original wording, blob identities and historical authorization details remain available in the [pre-migration archive](https://github.com/unnameddimka/noroshi/tree/55ca65b2c5fdccc8a8869a915d4126a336c23ff3/doc/amend) and its [Japanese mirror](https://github.com/unnameddimka/noroshi/tree/55ca65b2c5fdccc8a8869a915d4126a336c23ff3/doc/ja/amend). The current status above supersedes historical pending statements. Substantive decisions and approved refinements remain in the numbered records. No product contract, implementation, or lifecycle transition is changed by the migration.

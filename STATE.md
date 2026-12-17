@@ -3,7 +3,7 @@
 **Active transition:** Implementation → Verification  
 **Active stage:** Verification (P07, candidate 0d85e34)  
 **Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move to Verification after the R04–R05 completion report.  
-**Work status:** Intent unchanged; Amendment 006 integrated in specification, plan and implementation. All 46 acceptance criteria mapped. Claude completed R04–R05 in 0d85e34 without open implementation blockers, new observations or unresolved amendment proposals, so no triage was required. The independent recheck of this delta has not started. P07 incomplete.  
+**Work status:** Claude completed R04–R05 in 0d85e34; all 46 acceptance criteria mapped. Independent static recheck of the delta is complete, with no new findings. P07 remains incomplete. Current amendment dispositions and propagation are maintained in [doc/amend/STATE.md](doc/amend/STATE.md).  
 **Next required transition:** On human authorization: Verification → Implementation if corrections are needed, or Verification → Deployment after the P07 gate. Triage first if amendment proposals have been published.
 
 ## Incoming artifacts — READ-ONLY
@@ -13,8 +13,8 @@
 | doc/intent.md, doc/ja/intent.md | Current product purpose; unchanged |
 | doc/spec.md, doc/ja/spec.md | Integrated specification, 46 acceptance criteria |
 | doc/plan.md, doc/ja/plan.md | Remaining-work plan; P07 defines this stage |
-| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and completed integration records |
-| doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Observation and concluded triage |
+| Numbered amendment decision records | Historical decision rationale, read-only |
+| doc/obs/, doc/ja/obs/ | Observations and historical triage decisions, read-only as inputs |
 | Candidate implementation | Commit 0d85e34 with its source, tests, migrations, packaging, CI and operations guides; image identity below |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
@@ -25,19 +25,14 @@
 | doc/review/, doc/ja/review/ | Independent review of the R04 delta and the outstanding P07 work; new findings, preserved earlier rounds |
 | Verification evidence and STATE.md factual progress | Results for the 46 acceptance cases with command, commit/image identity; pending live and operational cases |
 | doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
-| doc/amend/, doc/ja/amend/ | Amendment proposals, if a contract itself proves wrong |
+| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; finalized decision records remain read-only |
+| doc/amend/STATE.md, doc/ja/amend/STATE.md | Amendment register: factual decision/propagation status and evidence references; no lifecycle authorization |
 
 P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and does not mark findings Verified. Corrections of the implementation require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized. The human decides whether to initiate triage of observations; any published unresolved amendment proposals follow the current methodology.
 
-## Completed implementation delta and rationale
-
-For a manual correction creating a replacement cycle, changes in full displayed JST calendar date/minute, probable attribute, or recovery of a suspended timer require independent eligibility in the normal warning window. Otherwise reuse a durably recorded successful warning; absent recorded success, normal eligibility remains. Retain exact-second scheduling, ordinary no-op, actual-defeat, automatic advancement, confirmation and durable delivery rules. Avoid redundant role pings for hidden-second adjustments while making certainty changes meaningful. No schema or UI change anticipated.
-
-R04 (done): tightened the existing manual-correction delivery reuse condition and added tests for A46 and affected contracts. R05 (done): full regression, exact new candidate, CI, immutable published image and anonymous pull, recorded below. Completed R01–R03 and prior review fixes are not scheduled anew. P07 must independently recheck the delta and remaining evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending.
-
 ## Review evidence and outstanding verification
 
-REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently inspected the source/test changes and confirmed successful CI runs 50065270189 and 50067262408. All five findings are Verified for the reviewed corrections; no new blocking findings identified in the correction diff. See Review 001 for the recheck and limitations. The reviewer did not independently run the suites or pull/run the image due to local repository/network limitations. No live Discord or independent upgrade/rollback performed. Prior review evidence is retained, not a blanket P07 sign-off. Recheck affected behavior and regressions after Amendment 006. Deployment remains blocked pending verification and human authorization.
+REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently inspected the source/test changes and confirmed successful CI runs 50065270189 and 50067262408. All five findings are Verified for the reviewed corrections; no new blocking findings identified in the correction diff. See Review 001 for the recheck and limitations. The reviewer did not independently run the suites or pull/run the image due to local repository/network limitations. No live Discord or independent upgrade/rollback performed. Prior review evidence is retained, not a blanket P07 sign-off. On candidate 0d85e34, ChatGPT independently inspected the warning-reuse code change, the 25 added test cases, and CI jobs in run 50080346367; the A46 delta is consistent with specification and no new finding was identified in that delta. CI for the subsequent evidence and state commits also succeeded. This was static review and CI-result inspection, not independent execution. Remaining P07 work: live Discord smoke with authorized test application/guild, independent upgrade/rollback, complete acceptance traceability, outstanding dependency/image/security checks and other remaining evidence. Deployment remains blocked pending verification and human authorization.
 
 ## Implementation evidence (current candidate, R04–R05)
 
@@ -94,11 +89,11 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 | Stage | Status |
 |---|---|
 | Intent | Current, unaffected |
-| Triage | Concluded; OBS-001 accepted as Amendment 006 |
+| Triage | No pending transition; see amendment register |
 | Specification | Current; bilingual integration complete; 46 acceptance criteria |
 | Plan | Current; remaining-work delta, all 46 criteria mapped |
 | Implementation | R04–R05 and prior corrections completed by Claude |
-| Verification | Active; independent reviewer ChatGPT; five findings Verified on 89f965c; recheck of 0d85e34 not started; remaining P07 evidence pending |
+| Verification | Active; independent reviewer ChatGPT; five findings Verified on 89f965c; static recheck of 0d85e34 complete; remaining P07 evidence pending |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
 

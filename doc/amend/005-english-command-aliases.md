@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-17  
 **Scope:** Specification, plan and downstream implementation/verification; no change to product intent.  
-**Status at triage:** Accepted by the human developer; integration pending.  
+**Decision at triage:** Accepted by the human developer.  
 **Historical record only:** Current requirements belong in the active [specification](../spec.md) and [plan](../plan.md).
 
 ## Observation and rationale
@@ -46,20 +46,6 @@ The following working names were proposed during triage and accepted as part of 
 | Implementation | Pending after Plan. Register 24 names for 12 operations; reuse the logical handlers. Update help, tests and bilingual operations examples. |
 | Verification | Pending. Verify both command paths, equivalent access and effects, locale-independent registration and Japanese responses; live evidence requires authorized access. |
 
-On 2026-12-17 the developer accepted English and Japanese aliases and explicitly authorized returning to Specification after triage of Amendments 004 and 005. The current candidate does not implement English aliases. The prior candidate and evidence are retained for downstream reconciliation. No review or deployment is implied by this record.
+On 2026-12-17 the developer accepted English and Japanese aliases and explicitly authorized returning to Specification after triage of Amendments 004 and 005. The developer subsequently kept the `/missed` name after considering its ambiguity; its English description specifies that the boss did not appear and the timer and alerts are paused.
 
-## Specification integration — 2026-12-17
-
-The developer authorized integration into both living specifications and transition to Planning. D15 and section 3 define the accepted 12 pairs of simultaneously registered Japanese and English command names, corresponding English parameter names, equivalent parameter and operation contracts, common authorization and confirmation rules, and Japanese responses/help. A44–A45 cover registration, locale independence, parameter/description contracts and operation equivalence. The English parameter names were selected as a bounded engineering detail during integration.
-
-English specification blob: `a7c3e2f45fd107f71ad1f156942239b965b18872`; Japanese specification blob: `172951035e4dd4da84842869ecb07a60984c608e`. Both are included in the same commit as this entry. Plan propagation and implementation of English aliases remain pending. No new implementation or independent verification is claimed.
-
-## Plan integration — 2026-12-17
-
-The developer authorized the remaining-work plan, publication and transition to Implementation. R02 implements the English aliases using the existing logical handlers and verifies all 12 command pairs; R03 updates bilingual operations guidance, reruns the candidate regression and publishes the public multi-platform image. P07 retains independent review and live verification. All 45 acceptance criteria remain mapped, including A44–A45. Implementation of the aliases remains pending at this transition.
-
-English plan blob: `2ea1ce7dd049f03f1b63cc0ed3b07ae1de99f6a9`; Japanese plan blob: `01e6769ce2614cd912fb5a1387e1a9eb97ac3597`. The plans and state transition are included in the same commit as this history entry.
-
-## Implementation — 2026-12-17
-
-Implemented in R02, candidate commit `8c531dc`. The developer reviewed the possible misreading of `/missed` as "we missed the boss" and kept the name; its English description states that the boss did NOT appear and that its timer and alerts are paused. Evidence is recorded in STATE.md. No independent verification is claimed.
+**Current lifecycle status:** [Amendment register](STATE.md). This decision record is frozen; subsequent integration and verification progress belongs in the register.

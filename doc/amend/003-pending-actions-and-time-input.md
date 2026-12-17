@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-17  
 **Scope:** Technical specification and plan; no change to product intent.  
-**Historical record only:** The current design is in [specification](../spec.md) and [plan](../plan.md). When this record was created, the change below had been agreed but not yet incorporated into either document.
+**Historical record only:** The current design is in [specification](../spec.md) and [plan](../plan.md).
 
 ## Context and rationale
 
@@ -37,33 +37,8 @@ The documentation was reviewed before implementation. Two specification rules we
 - Keeping strict rejection after automatic advancement: no specification change, but an extra step in the most common flow.
 - Keeping the full date as the only input form: no ambiguity around midnight, but more typing.
 
-## Authorization and propagation history
+## Decision and approved refinements
 
-| Stage | Historical outcome |
-|---|---|
-| Intent | Not affected. |
-| Specification | The developer chose the pending-action and short-input changes; the minute-precision rule was proposed alongside them as an engineering detail. The developer authorized this record only and asked that the specification not be changed yet. Propagation pending. |
-| Plan | Not changed, at the developer's request. Propagation pending, after the specification. |
-| Implementation | Not authorized. It must not start against the affected rules until the specification and plan have been reconciled. |
+The developer approved pending actions and short input, and explicitly approved the minute-precision rule in specification discussion. Preserve atomic revision checks, a durable human-mutation marker or equivalent evidence and stable occurrence binding. The automatic-only exception applies only while the original occurrence remains eligible. Any intervening human mutation, including by the same player, invalidates the action. Short-form appearance time is strictly future even at exact minute equality; defeat input is nonfuture. Resolved timestamps are frozen at receipt. Manual minute comparisons apply also to late-report exceptions; now-reports and scheduling retain second precision.
 
-Propagation is expected to affect specification sections 2, 2.2, 3.1, 3.2, 3.4 and 6, the acceptance cases in section 8, and the corresponding plan stages and traceability table.
-
-The historical reasoning may inform future discussions. It does not override the active documents.
-
-## Specification integration — 2026-12-17
-
-The developer explicitly approved the minute-precision refinement as well as the previously selected pending-action and short-input changes, authorized their integration into both specifications and directed the transition to Planning. All three changes are integrated in the active specifications. The original intent remains unchanged.
-
-The integrated design retains atomic revision checks, uses a durable human-mutation marker or equivalent evidence and stable occurrence binding, and permits the automatic-only exception only while the original occurrence remains eligible. The short-form appearance time is strictly future, including at exact minute equality; defeat input is nonfuture. Resolved timestamps are frozen at receipt. Manual minute comparisons apply also to the late-report exception, while now-reports and scheduling retain second precision. The updated acceptance cases A14–A15 and new A37–A40 cover these contracts.
-
-The specification integration is included in the same commit as this history entry and the state transition. English specification blob: `52f593e0509b3d35dc6f65e767266e51752c0003`; Japanese specification blob: `e2a4befaf9ea39c4cf968fbdb5b04b8dbb14cc89`. The original amendment publication is commit `ce2b82f49af8e550b8b329fc07c501eca4d767d3`.
-
-Planning is now the active stage; the existing plan is not changed by this integration. Plan propagation remains pending, and implementation remains blocked until the plan is reconciled and implementation is authorized. Independent review remains pending. The current process status is maintained in the root STATE.md, not inferred from this historical record.
-
-## Plan integration — 2026-12-17
-
-The developer authorized integration of the specification changes into both plans, publication, and transition to Implementation. Both living plans now cover the three approved changes through P02–P05, P07 and the affected user guidance in P09. The acceptance traceability matrix matches all 40 specification acceptance cases, including revised A14–A15 and new A37–A40. Architecture, nine work packages, dependency ordering, CI/CD and manual deployment strategy are unchanged.
-
-Specification integration was committed as `0fa79bd8802f277c06d78d56abec7dec25bf3dc2`. Plan integration is included in the same commit as this history entry and state transition. English plan blob: `feb9ca2ff5c8728edf6f7bf1bc216ccf3c01a51b`; Japanese plan blob: `5970a669393fde564b58292c949909c2a4c0a341`.
-
-Document propagation is complete; no amendment-related inconsistency remains known. Implementation may now proceed within its authorized scope. Implementation and verification of the changed behavior have not yet been performed. Independent review, live testing, deployment and user acceptance remain subject to their own gates and actual evidence. Current status and permissions are in STATE.md, not this historical record.
+**Current lifecycle status:** [Amendment register](STATE.md). This decision record is frozen; subsequent integration and verification progress belongs in the register.

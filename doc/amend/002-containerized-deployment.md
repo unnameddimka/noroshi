@@ -24,12 +24,8 @@ The specification adds non-root execution, restricted mounts and capabilities, n
 
 Decision D11 and acceptance cases A35–A36 record the containerized design; A24–A25 were updated. CI/CD, registry selection and deployment automation were intentionally left for the separately authorized plan.
 
-## Authorization and propagation history
+## Decision and approved refinements
 
-| Stage | Historical outcome |
-|---|---|
-| Intent | Not affected. |
-| Specification | Developer authorized the containerization amendment; both languages were updated in [b9f4271](https://github.com/unnameddimka/noroshi/commit/b9f427158fe56cbadda65e8e94ce315ea863a548). |
-| Later stages | At the time this archive was established, the plan and implementation had not yet been authorized. |
+The developer approved containerization during planning and separately authorized the specification change. Product intent is unchanged.
 
-The historical reasoning may inform future discussions. It does not override the active documents.
+**Current lifecycle status:** [Amendment register](STATE.md). This decision record is frozen; subsequent integration and verification progress belongs in the register.
