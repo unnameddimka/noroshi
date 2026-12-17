@@ -57,3 +57,9 @@ English specification blob: `fb185dca86dd26263d3b66b9f509372b569c7748`; Japanese
 The developer approved the remaining-work plan and transition to Implementation. R04 covers the targeted warning-reuse correction and A46 tests; R05 covers full regression, documentation consistency and candidate publication. Completed packages are no longer scheduled as implementation work. P07 retains independent review and outstanding live/upgrade evidence, P08 deployment and P09 acceptance. All 46 acceptance criteria are mapped to remaining work. Prior review evidence is retained; no implementation or new verification is claimed by this plan integration.
 
 English plan blob: `1ca63aa99ff7b32ddc04842cff9f540d57e692f2`; Japanese plan blob: `da06bd97e1d2ba535a3d07745cccde158cea637c`. Both are included in the same commit as this record. Implementation remains pending.
+
+## Implementation integration — 2026-12-17
+
+R04 and R05 are complete. The manual correction path in `src/noroshi/application/tracker.py` now reuses a recorded successful warning only if the old estimate was also not probable; the conditions for the displayed JST date/minute and for a suspended timer already existed and are unchanged. No schema, command, text or operations guide change was necessary.
+
+Tests for A46 are in `tests/integration/test_warning_reuse.py`: 25 cases, of which the four about a corrected probable estimate fail on the previous source. Corrected commit: `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. Image: `ghcr.io/unnameddimka/noroshi@sha256:6b3e50b1a155f5ac36dd25460aafa2898b699a76f47a06749221ddc47f6b7d7e`. Full evidence is in STATE.md. Independent verification by P07 remains pending.

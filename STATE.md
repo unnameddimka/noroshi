@@ -3,7 +3,7 @@
 **Active transition:** Plan → Implementation  
 **Active stage:** Implementation (R04–R05, Amendment 006 delta)  
 **Transition authority:** Explicit instruction from the human project developer on 2026-12-17 approving the remaining-work plan, publication and transition to Implementation.  
-**Work status:** Intent unchanged; Amendment 006 integrated in both living specifications and plans. All 46 acceptance criteria mapped. Claude may implement R04–R05 autonomously within the approved scope. Prior local review cycle completed for its five findings; P07 remains incomplete.  
+**Work status:** Intent unchanged; Amendment 006 integrated in both living specifications and plans. All 46 acceptance criteria mapped. Claude completed R04–R05 in 0d85e34; no open implementation blocker, new observation or amendment proposal. P07 remains incomplete, including the independent recheck of this delta. Awaiting human direction for the next transition.  
 **Next required transition:** Implementation → Verification, on explicit human authorization after reporting the new candidate and evidence, subject to any required triage under the current methodology.
 
 ## Incoming artifacts — READ-ONLY
@@ -30,15 +30,24 @@
 
 Do not modify intent, specification, plan, methodology or project rules in this stage. Claude may complete R04–R05 without intermediate approvals. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized. The human decides whether to initiate triage of observations; any published unresolved amendment proposals follow the current methodology. Do not advance to Verification without human direction.
 
-## Pending implementation and rationale
+## Completed implementation delta and rationale
 
 For a manual correction creating a replacement cycle, changes in full displayed JST calendar date/minute, probable attribute, or recovery of a suspended timer require independent eligibility in the normal warning window. Otherwise reuse a durably recorded successful warning; absent recorded success, normal eligibility remains. Retain exact-second scheduling, ordinary no-op, actual-defeat, automatic advancement, confirmation and durable delivery rules. Avoid redundant role pings for hidden-second adjustments while making certainty changes meaningful. No schema or UI change anticipated.
 
-R04: tighten the existing manual-correction delivery reuse condition and extend tests for A46 and affected contracts. R05: full regression, record exact new candidate, CI and immutable published image, verify anonymous pull. Completed R01–R03 and prior review fixes are not scheduled anew. P07 must independently recheck the delta and remaining evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending.
+R04 (done): tightened the existing manual-correction delivery reuse condition and added tests for A46 and affected contracts. R05 (done): full regression, exact new candidate, CI, immutable published image and anonymous pull, recorded below. Completed R01–R03 and prior review fixes are not scheduled anew. P07 must independently recheck the delta and remaining evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending.
 
 ## Review evidence and outstanding verification
 
 REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently inspected the source/test changes and confirmed successful CI runs 50065270189 and 50067262408. All five findings are Verified for the reviewed corrections; no new blocking findings identified in the correction diff. See Review 001 for the recheck and limitations. The reviewer did not independently run the suites or pull/run the image due to local repository/network limitations. No live Discord or independent upgrade/rollback performed. Prior review evidence is retained, not a blanket P07 sign-off. Recheck affected behavior and regressions after Amendment 006. Deployment remains blocked pending verification and human authorization.
+
+## Implementation evidence (current candidate, R04–R05)
+
+- Candidate commit: `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. Changed since 89f965c in the bot itself: one condition in `src/noroshi/application/tracker.py`. No schema, command, text, configuration or operations guide change.
+- Candidate image: `ghcr.io/unnameddimka/noroshi@sha256:6b3e50b1a155f5ac36dd25460aafa2898b699a76f47a06749221ddc47f6b7d7e`, tag `sha-<full commit SHA>`, linux/amd64 and linux/arm64, pulled anonymously.
+- Checks, locally and in CI run 50080346367: formatting, lint, strict type check, 491 unit, integration and contract tests (including all Review 001 regression cases), 6 container tests; no failures. Commands: `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy`, `uv run pytest -m "not container"`, `uv run pytest -m container`.
+- A46: 25 new cases in `tests/integration/test_warning_reuse.py`, also covering A10, A18, A20 and A31 where they touch it. The four cases about a corrected probable estimate fail on 89f965c; the others confirm behavior that was already correct. A40 is covered by the existing tests.
+- Repeated locally with the published image (amd64): container tests, and the isolated upgrade from the image of 4ebb24e with rollback and restore (synthetic data, no network). Independent confirmation of A36 remains with P07.
+- Not covered: A26, every live aspect of the remaining cases, and running the arm64 image. No Discord server, token or production host was used.
 
 ## Implementation evidence (candidate 89f965c, Review 001 corrections; preserved)
 
@@ -89,7 +98,7 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 | Triage | Concluded; OBS-001 accepted as Amendment 006 |
 | Specification | Current; bilingual integration complete; 46 acceptance criteria |
 | Plan | Current; remaining-work delta, all 46 criteria mapped |
-| Implementation | Active; Claude R04–R05; prior corrections complete |
+| Implementation | R04–R05 and prior corrections completed by Claude; awaiting human decision |
 | Verification | Five findings Verified on 89f965c; P07 incomplete; independent recheck of delta and remaining evidence |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
