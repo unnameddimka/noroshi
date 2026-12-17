@@ -1,6 +1,5 @@
 # Noroshi (ノロシ) — Product and Technical Specification
 
-**Status:** Specification for review; implementation not yet authorized.  
 **Date:** 2026-12-17  
 **Product:** Noroshi (working name, pending Irina's feedback).  
 **Game:** Lineage2M (リネージュ2M).  
@@ -31,6 +30,8 @@ The initial deployment serves one configured Discord guild and one configured ga
 | D11 | Deploy Noroshi as one Docker Compose-managed application container on existing Hetzner infrastructure, with persistent data and external secrets | Approved by developer; isolate dependencies and workloads, simplify reproducible deployment, replacement and rollback, and preserve data independently of the application image. |
 | D12 | Preserve pending player actions across automatic advancement of the same occurrence, but not across intervening human mutations or advancement beyond it | Approved by developer; the bot's own scheduling must not obstruct ordinary defeat reporting. |
 | D13 | Accept short JST time input and compare manually entered defeat times at minute precision for confirmation decisions | Approved by developer; reduce typing on phones and avoid false early-defeat warnings caused by hidden seconds. |
+| D14 | Keep public player-action success feedback temporary in the panel channel, but preserve other messages and audit | Approved by developer; keep the pinned interface easy to find, independently of notification channel configuration. |
+| D15 | Register Japanese and English names for every logical slash command simultaneously | Approved by developer; allow English command input without changing the Japanese user experience. |
 
 The remaining detailed contracts are engineering decisions derived from these requirements. They are subject to review and are not represented as explicit statements from Irina. Unknown motivations are not invented.
 
@@ -81,26 +82,26 @@ Worker and user mutations must share revision checks and transaction boundaries.
 
 ## 3. Discord experience
 
-Use Japanese for all player-facing commands, options, feedback, labels, errors, help, dashboards and notifications. Operator-facing logs may be English; technical documentation follows the bilingual repository rules in AGENTS.md. Use neutral, concise Japanese; the product name is ノロシ / Noroshi. Notification copy must communicate uncertainty (出現予定) rather than promise a spawn. Every display of a probable estimate, including the nearest-boss command, list, dashboard, individual view, confirmations, successful action feedback and alerts, must additionally show the literal label 推定（討伐未確認）. Do not rely on color or icon alone. Help explains that unreported defeats lead to continued estimates and that a real report or manual correction replaces them.
+Use Japanese for player-facing feedback, labels, errors, help, dashboards and notifications. Japanese slash command names, parameter names and descriptions remain available; English aliases have English names, parameter names and descriptions as specified below. Operator-facing logs may be English; technical documentation follows the bilingual repository rules in AGENTS.md. Use neutral, concise Japanese; the product name is ノロシ / Noroshi. Notification copy must communicate uncertainty (出現予定) rather than promise a spawn. Every display of a probable estimate, including the nearest-boss command, list, dashboard, individual view, confirmations, successful action feedback and alerts, must additionally show the literal label 推定（討伐未確認）. Do not rely on color or icon alone. Help explains that unreported defeats lead to continued estimates and that a real report or manual correction replaces them.
 
 ### 3.1 Commands
 
-The following command names and parameters are implementation contracts for v1. Japanese descriptions and parameter names must be registered with Discord; the labels below are the intended user-visible names.
+Register both names for each of the 12 logical guild slash commands (24 command names), simultaneously and independently of Discord client locale. The following names and parameters are v1 contracts. Each English route has English parameter names and descriptions, each Japanese route retains Japanese parameter names and descriptions. English parameters correspond in order to the Japanese inputs; their required/optional status, types, units, defaults, autocomplete, validation and semantics are identical. Both routes use the same logical operation and authorization, confirmation, idempotency and side-effect rules; all responses remain Japanese. Japanese help documents both variants. Command registration and visibility do not replace server-side permission checks.
 
-| Command | Inputs | Access | Behavior |
-|---|---|---|---|
-| /次のボス | none | Player | Earliest future EXPECTED boss, JST estimate and remaining time. If none, explain and point to unresolved bosses. |
-| /一覧 | optional page | Player | List all active bosses, estimates, intervals and states; future first and unresolved separately. Paginate. |
-| /討伐 | ボス, optional 討伐時刻 | Player | Record defeat now or at entered JST time (full or short format, section 2); show interpreted time and new estimate. |
-| /時刻修正 | ボス, 出現予定 | Player | Set a new expected appearance using full or short JST input without fabricating a defeat; show the interpreted time. |
-| /未出現 | ボス | Player | Confirm the targeted elapsed occurrence and suspend automatic progression, including after provisional advancement. |
-| /登録 | 名前, リスポーン時間, 出現予定, optional 討伐待機秒数 | Admin | Add boss and first estimate using full or short JST input, optionally overriding the assumed-defeat delay; show the interpreted time. |
-| /編集 | ボス, optional 名前, リスポーン時間, 討伐待機秒数, デフォルトに戻す | Admin | Change boss definition; set or clear delay override (mutually exclusive); explain when interval and delay changes take effect. |
-| /削除 | ボス | Admin | Confirm and remove boss from active tracking. |
-| /通知先 | チャンネル | Admin | Set the notification channel after permission validation. |
-| /通知ロール | optional ロール | Admin | Set optional mention role; omission clears it. |
-| /パネル | チャンネル | Admin | Create or relocate the managed dashboard and pin its primary message. |
-| /ヘルプ | none | Player | Explain commands, dashboard, estimates, time input formats and recovery. |
+| Japanese command | English alias | Japanese inputs | English inputs (same order) | Access | Behavior |
+|---|---|---|---|---|---|
+| /次のボス | /next | none | — | Player | Earliest future EXPECTED boss, JST estimate and remaining time. If none, explain and point to unresolved bosses. |
+| /一覧 | /list | optional page | `page` | Player | List all active bosses, estimates, intervals and states; future first and unresolved separately. Paginate. |
+| /討伐 | /defeat | ボス, optional 討伐時刻 | `boss`, `defeat_time` | Player | Record defeat now or at entered JST time (full or short format, section 2); show interpreted time and new estimate. |
+| /時刻修正 | /correct | ボス, 出現予定 | `boss`, `appearance_time` | Player | Set a new expected appearance using full or short JST input without fabricating a defeat; show the interpreted time. |
+| /未出現 | /missed | ボス | `boss` | Player | Confirm the targeted elapsed occurrence and suspend automatic progression, including after provisional advancement. |
+| /登録 | /add | 名前, リスポーン時間, 出現予定, optional 討伐待機秒数 | `name`, `respawn_hours`, `appearance_time`, `defeat_delay_seconds` | Admin | Add boss and first estimate using full or short JST input, optionally overriding the assumed-defeat delay; show the interpreted time. |
+| /編集 | /edit | ボス, optional 名前, リスポーン時間, 討伐待機秒数, デフォルトに戻す | `boss`, `name`, `respawn_hours`, `defeat_delay_seconds`, `reset_delay` | Admin | Change boss definition; set or clear delay override (mutually exclusive); explain when interval and delay changes take effect. |
+| /削除 | /remove | ボス | `boss` | Admin | Confirm and remove boss from active tracking. |
+| /通知先 | /channel | チャンネル | `channel` | Admin | Set the notification channel after permission validation. |
+| /通知ロール | /role | optional ロール | `role` | Admin | Set optional mention role; omission clears it. |
+| /パネル | /panel | チャンネル | `channel` | Admin | Create or relocate the managed dashboard and pin its primary message. |
+| /ヘルプ | /help | none | — | Player | Explain commands, dashboard, estimates, time input formats and recovery. |
 
 Use slash commands over the Discord Gateway, not prefix commands. No Message Content Intent is necessary.
 
@@ -115,6 +116,8 @@ Shared panel state must not be changed by one player's personal selection. Selec
 Refresh after a successful change (coalesced), at state transitions and periodically (default 60 seconds). Do not edit messages when rendered content is unchanged. Show remaining time with minute-level precision; under one minute use 1分未満, never display negative remaining time. Render a bounded summary in the pinned message; for a large boss list, show omitted count and provide paginated /一覧 and searchable selection. Use pagination/refined search for dashboard selections beyond Discord's 25-option limit. Ensure controls, embeds and text fit Discord platform limits; never silently truncate a boss into an ambiguous selection.
 
 Persist the primary channel/message IDs. On startup fetch and reconcile the existing message rather than post duplicates; if deleted, recreate and pin it. If pin or edit permission is missing, log a degraded dashboard, notify the administrator when possible and continue timers. Relocation creates a replacement before retiring the old message; disable old controls best effort and reject them server-side via dashboard generation. The bot never deletes unrelated messages or pins.
+
+Prefer separate panel and notification channels. Their settings remain independent and may explicitly designate the same channel. Temporary feedback cleanup follows section 3.4; it does not remove alerts, administrator notices or the primary panel.
 
 ### 3.3 Roles and permissions
 
@@ -137,6 +140,10 @@ For manually entered defeat times (either input format), compare K, the applicab
 Bind confirmation to user, guild, boss, original occurrence, expected revision, human-mutation marker and proposed payload (including any resolved full timestamp); expire after 120 seconds; consume once. Duplicate Discord interaction IDs are idempotent and do not alter the timer again. Preserve the same expiry for an existing confirmation when allowing automatic-only advancement; do not extend it silently. For a second independently initiated defeat while a future cycle based on an actual report is active, require the early-defeat confirmation when its applicable time comparison indicates an early defeat; the late-report exception above applies only to a currently provisional chain. Never infer that all close defeat reports are invalid; players may correct legitimate events.
 
 Use ephemeral responses for validation errors, confirmation, help and individual selection; successful timer changes should be visible to the group through the dashboard and concise Japanese action feedback in the interaction channel. Disable arbitrary user/role/everyone mentions in all ordinary output; sanitize names for Markdown and display. For long operations defer within Discord's interaction deadline and return a final success only after durable commit. A failed public response does not roll back a committed timer; the dashboard reconciles from the database.
+
+Public success feedback for player actions is posted in the interaction channel. If that is the current panel channel when feedback is posted, register only the bot's own qualifying public success message for deletion after the configured lifetime from posting (default 300 seconds, section 6). Feedback in other channels remains. Alerts, administrator notices, the primary panel, pins and unrelated messages are never targets of this cleanup, including when both channel settings refer to the same channel. The audit record and committed timer state remain unchanged. No additional Discord permission is required for deleting the bot's own qualifying messages.
+
+Persist pending deletion by message identity and due instant; resume outstanding work after restart, retry transient Discord failures with bounded work and backoff, and regard an already absent message as completed. Previously recorded cleanup remains applicable after panel relocation; never retarget it to another message. Cleanup failure must not roll back a timer, prevent alerts or stop the dashboard/worker. Log failures without repetitive spam; do not prune outstanding deletion records solely because of history retention. Never use channel-wide purge or deletion of unrecorded messages.
 
 ## 4. Notifications
 
@@ -170,9 +177,9 @@ Rationale: one small guild, low traffic, inexpensive maintenance, durable local 
 Logical boundaries:
 - Domain: pure state transitions, validation, time calculation, name normalization, notification eligibility.
 - Application: use cases, authorization, concurrency control, transaction boundaries, ports for clock/repository/Discord delivery.
-- Storage: schema, migrations, repository, audit/idempotency and delivery persistence.
-- Discord adapter: localized commands, autocomplete, persistent views, ephemeral controls, presentation and permissions.
-- Workers: provisional cycle advancement/catch-up, notification scheduling, dashboard reconciliation, health tracking.
+- Storage: schema, migrations, repository, audit/idempotency, delivery persistence and durable feedback cleanup records.
+- Discord adapter: Japanese/English command registration and shared logical handlers, autocomplete, persistent views, ephemeral controls, Japanese presentation and permissions.
+- Workers: provisional cycle advancement/catch-up, notification scheduling, dashboard reconciliation, durable feedback cleanup and health tracking.
 - Runtime: settings, dependency wiring, logging, lifecycle and shutdown.
 
 Inject a controllable clock for deterministic tests; never make core domain tests depend on real time or Discord network. Keep game-specific deployment data separate from code. Register guild commands during controlled initialization, not on every reconnect. Background workers start once, recover from reconnect and isolate exceptions; fatal failures cause nonzero exit so the container runtime can restart the application according to the configured restart policy.
@@ -186,6 +193,7 @@ Logical schema (physical names may be refined in the plan):
 - bosses: stable ID, guild ID, display name, normalized unique name, respawn seconds, nullable assumed-defeat-delay override in seconds, current cycle ID, last actual reported defeat instant, suspension state and targeted occurrence reference, revision, durable human-mutation marker (or equivalent evidence distinguishing automatic-only advancement from intervening human mutations), created/updated timestamps, active/deleted flag.
 - cycles: stable ID, boss ID, estimated UTC instant, source (initial, reported defeat, manual estimate, assumed defeat), probable flag, snapshotted effective assumed-defeat delay, separate optional reported and assumed defeat instants, most recent assumed occurrence reference/time, optional non-appearance instant/actor and target reference, created timestamp, supersession data. Preserve the active provisional chain's latest occurrence reference even when pruning history. Preserve sufficient bounded metadata to validate section 3.4 without replaying audit history; a compact catch-up must not make an older skipped occurrence eligible.
 - notification_delivery: unique cycle ID, status (pending/sent/expired/superseded), attempts, next retry, last error category, Discord message ID and sent timestamp.
+- feedback_cleanup: durable identity of a recorded bot-owned qualifying success message (guild/channel/message IDs), due instant, pending/retry state and sufficient retry metadata; completion including already absent messages. Keep outstanding records across restart and panel relocation.
 - action_audit: actor Discord ID for user actions or system actor for automatic advancement, operation, boss/cycle IDs, before/after relevant values, timestamp and optional interaction ID; for catch-up include first/last occurrence, effective parameters and number of advances.
 - processed_interactions: unique interaction ID, outcome and timestamps; transactional with the mutation, retention bounded.
 - schema_migrations: applied versions.
@@ -195,6 +203,7 @@ Use a soft delete or equivalent durable history so audit entries are not destroy
 Configuration is validated at startup and contains only generic defaults in source:
 - Required: bot token supplied securely outside Git; allowed Discord guild ID; persistent DB path; configured game-server label supplied during installation.
 - Default Japanese localization and Asia/Tokyo timezone; five-minute notice required by intent; global assumed-defeat-delay default 30 seconds; scheduler tick five seconds; dashboard refresh 60 seconds.
+- Panel success-feedback lifetime is a deployment setting, default 300 seconds, valid whole seconds 10–86400 inclusive. Reject invalid values at startup; no disable setting in v1.
 - Guild settings (channels, role, dashboard references) and per-boss delay overrides are managed durably through administrator commands. The global delay default is validated as a positive whole number of seconds in deployment configuration.
 - Environment/site settings may control logging, storage location, health path, backup policy and retention. Never silently reset persisted guild settings on redeploy.
 
@@ -242,8 +251,8 @@ Tests use a fake clock and Discord test adapter for deterministic scenarios; per
 | A18 | Restart before, during and after warning window | Reconcile current cycle, recover eligible unsent alert, never repeat sent alerts or replay expired alerts. |
 | A19 | Transient failure, permanent permission error and simultaneous bosses | Retry within window; worker remains alive; other eligible bosses continue. |
 | A20 | Correction or deletion during delivery | Pending obsolete warning cancelled; in-flight exception documented; current state authoritative. |
-| A21 | Dashboard setup, refresh, large lists, personal actions | Pinned summary, state changes reflected, no shared-selection interference or platform limit errors. |
-| A22 | Dashboard deleted, restart or relocation | Recover a single active panel, old controls rejected, timers unaffected. |
+| A21 | Dashboard setup, refresh, large lists, personal actions | Pinned summary, state changes reflected, no shared-selection interference or platform limit errors; temporary success feedback follows A41–A43. |
+| A22 | Dashboard deleted, restart or relocation | Recover a single active panel, old controls rejected, timers unaffected; recorded feedback cleanup survives restart and relocation (A42). |
 | A23 | DM, other guild, injected mentions or malicious text | No unauthorized access, no unintended mentions, parameterized DB operations. |
 | A24 | Graceful restart, container replacement, migrations, backup and restore | External data/settings survive; integrity and restore demonstrated. |
 | A25 | Application crash, host restart and Discord reconnect | Container restart policy recovers the application unless intentionally stopped; workers resume once; health reports failure/recovery. |
@@ -262,8 +271,13 @@ Tests use a fake clock and Discord test adapter for deterministic scenarios; per
 | A38 | Pending action after intervening human mutation, deletion, further advancement, or catch-up beyond its bound occurrence | Reject with current state and retry guidance; no silent retarget, lost report or duplicate mutation. Cover same-player/admin changes, compact catch-up and concurrent races. |
 | A39 | Full and short JST inputs for defeat, correction and registration, including midnight and exact-minute boundaries | Correct past/nonfuture defeat or strictly future short appearance; full form permits past estimates; invalid inputs rejected; date frozen at receipt across midnight/confirmation, displayed in full and used in calculation. |
 | A40 | Manually entered defeat in same minute as expected appearance or latest assumed occurrence; same minute as last actual defeat; now-report at second boundaries | Manual comparisons use calendar minutes only for confirmation decisions; equal appearance minute not early, equal last-defeat minute requires confirmation; now comparisons and scheduling retain seconds. |
+| A41 | Public successful player action in panel channel and another channel, with separate or shared notification channel | Only recorded bot-owned qualifying feedback in the panel channel is deleted at or after configured lifetime; default 300 seconds, valid 10–86400; other feedback, alerts, administrator notices, primary panel, pins and unrelated messages retained; audit and timer unchanged. |
+| A42 | Pending feedback deletion across restart, transient Discord failure, already absent message and relocation | Durable due time and original message identity preserved, bounded retry, already absent completes; no early deletion, wrong-message deletion or interruption of timers/alerts/dashboard. |
+| A43 | Configure feedback lifetime at boundaries or with invalid values; inspect bot permissions | Valid whole seconds accepted, invalid values rejected at startup; no disable setting, no broad deletion permission required; no purge or deletion of unrecorded messages. |
+| A44 | Register commands with Japanese and English client locales; inspect names, parameters, descriptions and help | All 24 names available simultaneously in either locale, corresponding input names and semantics; Japanese help lists both; all feedback, errors and UI remain Japanese. |
+| A45 | Exercise both aliases of every operation, with valid/invalid input and player/admin/foreign guild or DM contexts as applicable | Equivalent authorization, validation, autocomplete, confirmation, idempotency, persistent changes and feedback; no duplicate mutation or permission bypass; unchanged Japanese routes and component contracts. |
 
-Independent review must verify traceability to intent, correctness of time/state transitions, role enforcement, security, retry/idempotency, recovery after outages and Japanese UX. Report findings with severity and evidence; fix blocking defects before release. Do not claim user acceptance before Irina actually confirms the working product.
+Independent review must verify traceability to intent, correctness of time/state transitions, role enforcement, security, retry/idempotency, recovery after outages and Japanese UX. Report findings with severity and evidence; fix blocking defects before release. Do not claim user acceptance before Irina actually confirms the working product. Review the equivalence of both command paths and the identity, persistence, retry and permission boundaries of feedback cleanup.
 
 ## 9. Remaining inputs and change control
 

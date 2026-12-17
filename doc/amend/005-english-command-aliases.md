@@ -47,3 +47,9 @@ The following working names were proposed during triage and accepted as part of 
 | Verification | Pending. Verify both command paths, equivalent access and effects, locale-independent registration and Japanese responses; live evidence requires authorized access. |
 
 On 2026-12-17 the developer accepted English and Japanese aliases and explicitly authorized returning to Specification after triage of Amendments 004 and 005. The current candidate does not implement English aliases. The prior candidate and evidence are retained for downstream reconciliation. No review or deployment is implied by this record.
+
+## Specification integration — 2026-12-17
+
+The developer authorized integration into both living specifications and transition to Planning. D15 and section 3 define the accepted 12 pairs of simultaneously registered Japanese and English command names, corresponding English parameter names, equivalent parameter and operation contracts, common authorization and confirmation rules, and Japanese responses/help. A44–A45 cover registration, locale independence, parameter/description contracts and operation equivalence. The English parameter names were selected as a bounded engineering detail during integration.
+
+English specification blob: `a7c3e2f45fd107f71ad1f156942239b965b18872`; Japanese specification blob: `172951035e4dd4da84842869ecb07a60984c608e`. Both are included in the same commit as this entry. Plan propagation and implementation of English aliases remain pending. No new implementation or independent verification is claimed.
