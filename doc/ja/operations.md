@@ -186,7 +186,7 @@ docker build --tag noroshi:test .
 NOROSHI_TEST_IMAGE=noroshi:test uv run pytest -m container
 ```
 
-CIは、すべてのプッシュとプルリクエストで同じ検査を実行する。`main`ではその後、linux/amd64とlinux/arm64向けのイメージをGitHub Container Registryに公開する。CIはどのホストにもアクセスできず、デプロイも行わない。最初の公開後に一度だけ、パッケージの所有者が公開範囲をpublicに変更する必要がある。変更しない場合、ホストはイメージの取得時にレジストリへのログインが必要になる。
+CIは、すべてのプッシュとプルリクエストで同じ検査を実行する。`main`ではその後、linux/amd64とlinux/arm64向けのイメージをGitHub Container Registryに公開する。CIはどのホストにもアクセスできず、デプロイも行わない。パッケージは公開されているため、ホストはログインせずにイメージを取得できる。
 
 **依存関係。** `uv lock --upgrade`で、ロックされたパッケージを更新する。`Dockerfile`のベースイメージと`.github/workflows/ci.yml`のアクションは、ダイジェストまたはコミットで固定されている。固定値は、バージョンのコメントまたはタグと一緒に更新する。
 

@@ -186,7 +186,7 @@ docker build --tag noroshi:test .
 NOROSHI_TEST_IMAGE=noroshi:test uv run pytest -m container
 ```
 
-CI runs the same checks for every push and pull request. On `main` it then publishes the image for linux/amd64 and linux/arm64 to the GitHub Container Registry. It has no access to any host and deploys nothing. After the very first publication, the package owner must set the package visibility to public once, or hosts must log in to the registry to pull.
+CI runs the same checks for every push and pull request. On `main` it then publishes the image for linux/amd64 and linux/arm64 to the GitHub Container Registry. It has no access to any host and deploys nothing. The package is public, so hosts can pull it without logging in.
 
 **Dependencies.** `uv lock --upgrade` updates the locked packages. Base images in the `Dockerfile` and actions in `.github/workflows/ci.yml` are pinned by digest or commit; update the pin together with its version comment or tag.
 
