@@ -2,6 +2,7 @@
 
 **Status:** Specification for review; implementation not yet authorized.  
 **Date:** 2026-12-17  
+**Revision:** Amendment 001 — provisional respawn continuation; authorized by the developer on 2026-12-17.  
 **Product:** Noroshi (working name, pending Irina's feedback).  
 **Game:** Lineage2M (リネージュ2M).  
 **Authority:** [Approved product intent](intent.md), supplemented by the specification discussion on 2026-12-17.
@@ -12,7 +13,7 @@ Noroshi is a Japanese-language Discord assistant that helps a Lineage2M player g
 
 The approved intent is the source of product requirements. The Chappie-generated Python bot supplied by Irina is a functional example, not an implementation baseline. Its commands, schema, permission model, scheduling algorithm and code are not authoritative. Noroshi is a new implementation. Reuse an idea only when it independently serves the intent.
 
-The initial deployment serves one configured Discord guild and one configured game-server label (initially サイハ2). No game API, game scraping, automated game actions, probability calculations, speculative respawn cycles, AI runtime, external web dashboard or multi-tenant operation is required. Do not hard-code deployment-specific values, boss data, channel IDs, roles or the game-server name.
+The initial deployment serves one configured Discord guild and one configured game-server label (initially サイハ2). No game API, game scraping, automated game actions, numerical appearance-probability calculations, AI runtime, external web dashboard or multi-tenant operation is required. Do not hard-code deployment-specific values, boss data, channel IDs, roles or the game-server name. Provisional continuation of respawn timers under Intent Amendment 001 is in scope; it is not a statistical prediction or observation of game events.
 
 ### 1.1 Agreed specification decisions
 
@@ -25,12 +26,15 @@ The initial deployment serves one configured Discord guild and one configured ga
 | D5 | One guild in v1; all concrete deployment/game data configurable | Agreed with developer; avoid unnecessary multi-tenancy and avoid deployment-specific code. |
 | D6 | Hetzner hosting, continuous availability, Japanese UI and JST | Approved intent. |
 | D7 | Noroshi as working name | Chosen by developer; Japanese user feedback still pending. |
+| D8 | Continue provisional cycles when a defeat is not reported; default assumed defeat delay 30 seconds, overridable per boss | Intent Amendment 001 and specification discussion; useful estimates should continue without mandatory reporting, while actual defeat times may vary. |
+| D9 | Catch up mathematically after downtime; do not replay expired alerts | Agreed with developer; restore useful current tracking without operator intervention or stale notification spam. |
+| D10 | Defeat reports default to the current time, with optional actual time; a reported defeat replaces provisional timing | Reaffirmed with developer; players already have the required correction mechanism. |
 
 The remaining detailed contracts are engineering decisions derived from these requirements. They are subject to review and are not represented as explicit statements from Irina. Unknown motivations are not invented.
 
 ## 2. Domain model and time
 
-A boss has a stable ID, display name, positive respawn interval and current tracking cycle. A cycle has a unique ID, boss ID, estimated appearance instant, source of estimate, creation time and optional explicit non-appearance report. A confirmed defeat is a user-reported event, not an automatic observation.
+A boss has a stable ID, display name, positive respawn interval, optional assumed-defeat-delay override and current tracking cycle. A cycle has a unique ID, boss ID, estimated appearance instant, source of estimate, independent uncertainty attribute (probable or not probable), effective assumed-defeat delay, creation time and optional explicit non-appearance report. A confirmed defeat is a user-reported event, not an automatic observation. An assumed defeat is a scheduling hypothesis and must be stored separately from reported events.
 
 For a reported defeat at instant K and the boss's current respawn interval R:
 
@@ -40,31 +44,42 @@ next_expected_appearance = K + R
 
 All instants are stored and calculated in UTC at second precision. All user-entered and displayed dates and times are JST (Asia/Tokyo), with explicit JST labels, independent of server and Discord client time zones. Accept manual timestamps in YYYY-MM-DD HH:MM; for a defeat reported as now use the interaction-received UTC instant, not the later confirmation time. Display YYYY/MM/DD HH:MM JST. Keep seconds internally. Accept positive decimal respawn hours that resolve to whole seconds; reject invalid, non-finite, zero, negative and out-of-range values. Future defeat times are invalid; manual estimated appearance times may be in the past.
 
+For an unconfirmed cycle with expected appearance T, effective assumed-defeat delay D and current respawn interval R, the assumed defeat is T + D and the next estimated appearance is T + D + R. The default D is 30 seconds; an administrator may override it per boss. The global default is a deployment setting; the per-boss override is a positive whole number of seconds, with a way to restore inheritance of the default. Reject invalid or overflowing values. Snapshot D for a cycle when that cycle is created; a later override/default change applies to subsequent cycles, not retroactively to the waiting deadline of an existing cycle. The current R is used for new calculations. This engineering rule preserves a stable deadline while allowing future adjustments.
+
 ### 2.1 States and transitions
 
 | State | Japanese UI | Meaning |
 |---|---|---|
 | EXPECTED | 出現予定 | Current time is before estimated appearance; no explicit non-appearance report. |
-| POSSIBLY_APPEARED | 出現の可能性あり・要確認 | Estimated time has arrived or passed; actual outcome is unknown. |
+| POSSIBLY_APPEARED | 出現の可能性あり・要確認 | Estimated time has arrived; the effective assumed-defeat deadline has not yet been processed and actual outcome is unknown. |
 | NOT_APPEARED | 未出現（報告済み） | A player explicitly reports that the boss did not appear in the current cycle. |
 
-EXPECTED and POSSIBLY_APPEARED are derived from the current clock and estimate; NOT_APPEARED is an explicit persisted fact about that cycle. No automatic transition ever records a defeat or creates a new estimate. The bot does not claim that a boss actually spawned merely because the estimate elapsed.
+EXPECTED and POSSIBLY_APPEARED are derived from the current clock and estimate; NOT_APPEARED is an explicit persisted report that suspends the boss's tracking progression. The separate probable attribute is true for estimates derived from assumed defeats and false for initial/manual estimates or estimates derived from a reported defeat. False means the estimate is not based on an unconfirmed defeat; it never guarantees that a boss will appear. Automatic progression may create new provisional estimates, but never records an assumed defeat as a confirmed event.
 
 - Add: create first cycle with administrator-supplied estimate; derive state from time.
-- Time reaches estimate: EXPECTED becomes POSSIBLY_APPEARED.
-- Report non-appearance: allowed after the estimated instant, with confirmation; persist report on current cycle and stop any pending notification. It does not create another cycle.
-- Report defeat now or at a known past time: create a new cycle using K + R; supersede the previous cycle and clear its non-appearance state for the new cycle.
-- Correct next estimate: create a new cycle with supplied estimate, no invented defeat time; supersede previous cycle.
-- If the user confirms an explicit reset at an identical estimate, make a new cycle only when recovering an explicitly reported non-appearance; otherwise a same-value correction is a no-op. Retries of the same interaction never create an extra cycle.
-- Edit name: preserve the cycle. Edit interval: applies to future calculations, not existing estimates; explain this and offer manual correction.
+- Time reaches estimate T: EXPECTED becomes POSSIBLY_APPEARED.
+- When the clock reaches T + D and the current occurrence has no reported defeat or explicit non-appearance, atomically supersede the cycle with a probable cycle at T + D + R. Record the assumed defeat time T + D, not the worker's execution time. Repeat for consecutive unconfirmed occurrences; the probable attribute remains true.
+- Report non-appearance: allowed for an elapsed occurrence, with confirmation. Target the current elapsed cycle or the most recent elapsed occurrence that was automatically advanced and remains the basis of the provisional chain. Show the targeted JST occurrence time in the confirmation. Persist the report against that occurrence, invalidate the resulting active provisional schedule if applicable, enter NOT_APPEARED and cancel pending notifications. No automatic progression resumes until a reported defeat or explicit manual time correction. Older or ambiguous historical reports must not silently suspend an unrelated newer schedule; offer manual recovery.
+- Report defeat now or at a known past time: create a new cycle using K + R; supersede the previous cycle and clear its non-appearance and probable attributes for the new cycle. A subsequent report after automatic advancement replaces the provisional schedule. If K + R is already overdue, normal provisional catch-up may make a later estimate probable again.
+- Correct next estimate: create a new cycle with supplied estimate, clear the probable and non-appearance attributes, and do not invent a defeat time; supersede previous cycle. Apply normal catch-up if the corrected time is already overdue.
+- If the user confirms an explicit reset at an identical estimate, make a new cycle only when recovering an explicitly reported non-appearance or explicitly replacing a probable estimate with a manually supplied estimate; otherwise a same-value correction is a no-op. Retries of the same interaction never create an extra cycle.
+- Edit name: preserve the cycle. Edit interval: applies to future calculations, not existing estimates; explain this and offer manual correction. Edit or clear assumed-defeat delay override: applies to newly created cycles, as defined in section 2.
 - Remove boss: stop tracking, invalidate pending interactions and cancel pending delivery. Preserve audit history.
-- If no reliable new time is known, retain the unresolved state indefinitely. It must not impede other bosses.
+- If no reliable new time is known, continue probable cycles unless explicit non-appearance has suspended tracking. Suspended bosses remain independent of other bosses.
 
-A new cycle is allowed to be immediately overdue, e.g. a past defeat plus a short interval. Never add R repeatedly to catch up.
+A new cycle may be immediately overdue, e.g. a past defeat plus a short interval. Reconcile it by the same catch-up rule below, not by adding R alone or by treating elapsed time as a confirmed defeat.
+
+### 2.2 Deterministic catch-up and concurrency
+
+On startup and every scheduler tick, advance eligible cycles through the current time N before selecting alerts or rendering an authoritative dashboard. For a current cycle T with snapshotted delay D0, if N < T + D0, do not advance it. Otherwise advance once to T1 = T + D0 + R. For subsequent cycles with the current effective delay D and interval R, let P = D + R. If N >= T1 + D, the number of additional transitions is floor((N - (T1 + D)) / P) + 1; otherwise it is zero. The active estimate is T1 plus that number times P. All arithmetic uses checked integer seconds. At exact deadline equality advance the cycle. This leaves an active future estimate or an elapsed estimate still within its waiting period. A suspended NOT_APPEARED boss is never advanced.
+
+Use a bounded, atomic operation per boss rather than creating one DB row or sending one alert per missed occurrence. Store the resulting active cycle, the most recent elapsed assumed occurrence (time, assumed defeat time, stable reference), and a compact catch-up audit record with starting/ending times and count of advances; retain reported events separately. Use the same rule for a single transition. Repeated reconciliation at unchanged N is idempotent. Persist updates before any alert or UI publication. Mark previous pending alerts expired or superseded; never replay historical alerts. An active future warning inside its window remains eligible.
+
+Worker and user mutations must share revision checks and transaction boundaries. A committed defeat or non-appearance report prevents an automatic transition for that occurrence; if advancement commits first, a subsequent actual report can replace the provisional schedule or suspend it as described in section 2.1. A stale confirmation is rejected with a fresh view and a chance to retry. Do not lose reports by silently overwriting them. Per-boss errors must not block other bosses. The default scheduler tick remains five seconds; the effective assumption timestamp is exact even if processing is delayed.
 
 ## 3. Discord experience
 
-Use Japanese for all player-facing commands, options, feedback, labels, errors, help, dashboards and notifications. Operator-facing logs and technical documentation may be English. Use neutral, concise Japanese; the product name is ノロシ / Noroshi. Notification copy must communicate uncertainty (出現予定) rather than promise a spawn.
+Use Japanese for all player-facing commands, options, feedback, labels, errors, help, dashboards and notifications. Operator-facing logs may be English; technical documentation follows the bilingual repository rules in AGENTS.md. Use neutral, concise Japanese; the product name is ノロシ / Noroshi. Notification copy must communicate uncertainty (出現予定) rather than promise a spawn. Every display of a probable estimate, including the nearest-boss command, list, dashboard, individual view, confirmations, successful action feedback and alerts, must additionally show the literal label 推定（討伐未確認）. Do not rely on color or icon alone. Help explains that unreported defeats lead to continued estimates and that a real report or manual correction replaces them.
 
 ### 3.1 Commands
 
@@ -76,9 +91,9 @@ The following command names and parameters are implementation contracts for v1. 
 | /一覧 | optional page | Player | List all active bosses, estimates, intervals and states; future first and unresolved separately. Paginate. |
 | /討伐 | ボス, optional 討伐時刻 | Player | Record defeat now or at entered JST time; show new estimate. |
 | /時刻修正 | ボス, 出現予定 | Player | Set a new expected appearance without fabricating a defeat. |
-| /未出現 | ボス | Player | Confirm and record non-appearance for the elapsed cycle. |
-| /登録 | 名前, リスポーン時間, 出現予定 | Admin | Add boss and first estimate. |
-| /編集 | ボス, optional 名前 and リスポーン時間 | Admin | Change boss definition; explain interval effect. |
+| /未出現 | ボス | Player | Confirm the targeted elapsed occurrence and suspend automatic progression, including after provisional advancement. |
+| /登録 | 名前, リスポーン時間, 出現予定, optional 討伐待機秒数 | Admin | Add boss and first estimate, optionally overriding the assumed-defeat delay. |
+| /編集 | ボス, optional 名前, リスポーン時間, 討伐待機秒数, デフォルトに戻す | Admin | Change boss definition; set or clear delay override (mutually exclusive); explain when interval and delay changes take effect. |
 | /削除 | ボス | Admin | Confirm and remove boss from active tracking. |
 | /通知先 | チャンネル | Admin | Set the notification channel after permission validation. |
 | /通知ロール | optional ロール | Admin | Set optional mention role; omission clears it. |
@@ -91,7 +106,7 @@ Boss selection uses stable IDs. Autocomplete ranks exact normalized matches firs
 
 ### 3.2 Pinned dashboard
 
-A designated Discord text channel contains a bot-owned, pinned primary status message. It shows the configured game server label, last update in JST, nearest future boss and remaining time, current estimates, and unresolved statuses. Use a selector to choose a boss, and buttons to initiate defeat registration, time correction, or non-appearance reporting. Allow users to open the full list and help from the panel. Actions must remain available via slash commands if panel permissions or messages fail.
+A designated Discord text channel contains a bot-owned, pinned primary status message. It shows the configured game server label, last update in JST, nearest future boss and remaining time, current estimates with probable labels, and unresolved/suspended statuses. The individual boss view also displays the effective delay and whether it inherits the default; during the waiting period it shows that a report is awaited before automatic provisional advancement. Use a selector to choose a boss, and buttons to initiate defeat registration, time correction, or non-appearance reporting. Allow users to open the full list and help from the panel. Actions must remain available via slash commands if panel permissions or messages fail.
 
 Shared panel state must not be changed by one player's personal selection. Selection opens a user-specific ephemeral interaction with that boss's current state and actions. Confirmation and manual-time modal input are scoped to that user, guild, boss and expected record revision. Refresh stale data before allowing changes. A persistent dashboard view must be re-registered at startup; its custom IDs must be stable and versioned.
 
@@ -109,15 +124,15 @@ Bot permissions follow least privilege: View Channel, Send Messages, Embed Links
 
 ### 3.4 Safe changes and feedback
 
-Every mutation uses an expected record revision in a transaction. If a concurrent action changes the record, reject the stale operation and display the latest state. Never overwrite another player's action silently. Confirmation is mandatory for deletion, non-appearance, manual correction of an existing estimate and a defeat reported before the current expected appearance or not later than the last known defeat. Show old and proposed values, explain why confirmation is needed, and allow cancel. A legitimate early or backdated defeat remains possible after confirmation.
+Every mutation uses an expected record revision in a transaction. If a concurrent action changes the record, reject the stale operation and display the latest state. Never overwrite another player's action silently. Confirmation is mandatory for deletion, non-appearance, manual correction of an existing estimate and a defeat reported before the current expected appearance or not later than the last known defeat. Show old and proposed values, explain why confirmation is needed, and allow cancel. A legitimate early or backdated defeat remains possible after confirmation. A normal late report for the most recent automatically advanced occurrence is not an early defeat merely because the provisional next estimate lies in the future: if K is at or after that occurrence's appearance and later than the last actual reported defeat (if any), do not require the early-defeat confirmation on that basis alone. Other existing confirmation conditions remain in force. The report uses now by default or the player's supplied actual JST time.
 
-Bind confirmation to user, guild, boss, revision and proposed payload; expire after 120 seconds; consume once. Duplicate Discord interaction IDs are idempotent and do not alter the timer again. For a second independently initiated defeat while a future cycle is active, require the early-defeat confirmation. Never infer that all close defeat reports are invalid; players may correct legitimate events.
+Bind confirmation to user, guild, boss, revision and proposed payload; expire after 120 seconds; consume once. Duplicate Discord interaction IDs are idempotent and do not alter the timer again. For a second independently initiated defeat while a future cycle based on an actual report is active, require the early-defeat confirmation; the late-report exception above applies only to a currently provisional chain. Never infer that all close defeat reports are invalid; players may correct legitimate events.
 
 Use ephemeral responses for validation errors, confirmation, help and individual selection; successful timer changes should be visible to the group through the dashboard and concise Japanese action feedback in the interaction channel. Disable arbitrary user/role/everyone mentions in all ordinary output; sanitize names for Markdown and display. For long operations defer within Discord's interaction deadline and return a final success only after durable commit. A failed public response does not roll back a committed timer; the dashboard reconciles from the database.
 
 ## 4. Notifications
 
-For an EXPECTED cycle with appearance instant T, the warning becomes due at T - 300 seconds and expires at T. Only the current cycle is eligible. A correction that puts T inside the window is eligible immediately. A restart during the window must attempt a warning if not already delivered. If the warning is late but still before T, use actual remaining time rather than claim five minutes. After T, never send a misleading five-minute alert or synthesize another cycle.
+For an EXPECTED cycle with appearance instant T, the warning becomes due at T - 300 seconds and expires at T. Only the current cycle is eligible. A correction that puts T inside the window is eligible immediately. A restart during the window must attempt a warning if not already delivered. If the warning is late but still before T, use actual remaining time rather than claim five minutes. After T, never send a misleading five-minute alert for the elapsed occurrence. The separate reconciliation rule in section 2.2 advances eligible unconfirmed cycles; notifications use only the reconciled active cycle.
 
 Example:
 
@@ -127,14 +142,14 @@ Example:
 > サーバー：サイハ2  
 > 残り：約5分
 
-Send to the configured notification channel. Include the boss name, exact estimate with JST, and game server label. Include an explicit optional role mention only if enabled and valid. Restrict allowed_mentions to that specific role; never permit @everyone, @here, unrelated roles or user mentions. Discord user settings ultimately determine whether a user receives a push alert.
+For a probable cycle, replace the example's appearance-time line with 出現予定：2026/12/23 20:00 JST — 推定（討伐未確認）. Send to the configured notification channel. Include the boss name, exact estimate with JST, game server label and the explicit probable label whenever applicable. Include an explicit optional role mention only if enabled and valid. Restrict allowed_mentions to that specific role; never permit @everyone, @here, unrelated roles or user mentions. Discord user settings ultimately determine whether a user receives a push alert.
 
 - Use a resilient background worker with a default five-second tick; under healthy conditions initiate delivery within 15 seconds of the window opening. Actual network delivery time is not guaranteed.
 - Record delivery state durably by cycle ID. Never resend a recorded successful warning after normal restart. A materially revised cycle has its own notification.
 - Independently process due cycles; bound concurrency and respect Discord rate limits. Retry transient errors with backoff only while the cycle is current and the window open. Mark expired or superseded attempts accordingly.
 - Validate current cycle, configured channel and expiry immediately before sending. Coordinate per-boss dispatch and mutations; an already in-flight network operation may still finish after a correction. The dashboard and correction feedback are authoritative.
 - Missing channel, deleted role, missing permissions or unavailable Discord must not stop the worker. Log diagnostics without repetitive spam; allow a message without role if the role is invalid. If no notification channel is configured, keep tracking and dashboard functioning; a later valid configuration can recover outstanding in-window alerts.
-- After a full-window outage do not replay stale alerts. Record the expired/missed outcome for diagnosis and allow players to recover the timer manually.
+- After a full-window outage do not replay stale alerts. Record expired/missed outcomes for diagnosis (a compact catch-up record is sufficient for skipped occurrences), continue from the reconciled probable schedule and allow authorized players, including administrators, to correct the timer manually.
 
 Delivery semantics: Discord and SQLite do not share a transaction. Persist pending delivery before the network call and success/message ID after it. An abrupt crash or ambiguous network result between these operations can cause a rare duplicate on retry. Do not promise exactly-once external delivery. Prefer bounded retry of still-useful alerts over silent loss; normal operation and graceful restarts must not duplicate alerts.
 
@@ -149,7 +164,7 @@ Logical boundaries:
 - Application: use cases, authorization, concurrency control, transaction boundaries, ports for clock/repository/Discord delivery.
 - Storage: schema, migrations, repository, audit/idempotency and delivery persistence.
 - Discord adapter: localized commands, autocomplete, persistent views, ephemeral controls, presentation and permissions.
-- Workers: notification scheduling, dashboard reconciliation, health tracking.
+- Workers: provisional cycle advancement/catch-up, notification scheduling, dashboard reconciliation, health tracking.
 - Runtime: settings, dependency wiring, logging, lifecycle and shutdown.
 
 Inject a controllable clock for deterministic tests; never make core domain tests depend on real time or Discord network. Keep game-specific deployment data separate from code. Register guild commands during controlled initialization, not on every reconnect. Background workers start once, recover from reconnect and isolate exceptions; fatal failures cause nonzero exit so the service manager can restart.
@@ -160,10 +175,10 @@ Use schema-versioned SQLite with foreign keys, WAL, busy timeout, short transact
 
 Logical schema (physical names may be refined in the plan):
 - guild_settings: guild ID, game-server label, notification channel ID, optional role ID, dashboard channel/message IDs and generation.
-- bosses: stable ID, guild ID, display name, normalized unique name, respawn seconds, current cycle ID, revision, created/updated timestamps, active/deleted flag.
-- cycles: stable ID, boss ID, estimated UTC instant, source (initial, defeat, manual estimate), optional reported defeat instant, optional non-appearance instant/actor, created timestamp, supersession data.
+- bosses: stable ID, guild ID, display name, normalized unique name, respawn seconds, nullable assumed-defeat-delay override in seconds, current cycle ID, last actual reported defeat instant, suspension state and targeted occurrence reference, revision, created/updated timestamps, active/deleted flag.
+- cycles: stable ID, boss ID, estimated UTC instant, source (initial, reported defeat, manual estimate, assumed defeat), probable flag, snapshotted effective assumed-defeat delay, separate optional reported and assumed defeat instants, most recent assumed occurrence reference/time, optional non-appearance instant/actor and target reference, created timestamp, supersession data. Preserve the active provisional chain's latest occurrence reference even when pruning history.
 - notification_delivery: unique cycle ID, status (pending/sent/expired/superseded), attempts, next retry, last error category, Discord message ID and sent timestamp.
-- action_audit: actor Discord ID, operation, boss/cycle IDs, before/after relevant values, timestamp and interaction ID.
+- action_audit: actor Discord ID for user actions or system actor for automatic advancement, operation, boss/cycle IDs, before/after relevant values, timestamp and optional interaction ID; for catch-up include first/last occurrence, effective parameters and number of advances.
 - processed_interactions: unique interaction ID, outcome and timestamps; transactional with the mutation, retention bounded.
 - schema_migrations: applied versions.
 
@@ -171,8 +186,8 @@ Use a soft delete or equivalent durable history so audit entries are not destroy
 
 Configuration is validated at startup and contains only generic defaults in source:
 - Required: bot token supplied securely outside Git; allowed Discord guild ID; persistent DB path; configured game-server label supplied during installation.
-- Default Japanese localization and Asia/Tokyo timezone; five-minute notice required by intent; scheduler tick five seconds; dashboard refresh 60 seconds.
-- Guild settings (channels, role, dashboard references) are managed durably through administrator commands.
+- Default Japanese localization and Asia/Tokyo timezone; five-minute notice required by intent; global assumed-defeat-delay default 30 seconds; scheduler tick five seconds; dashboard refresh 60 seconds.
+- Guild settings (channels, role, dashboard references) and per-boss delay overrides are managed durably through administrator commands. The global delay default is validated as a positive whole number of seconds in deployment configuration.
 - Environment/site settings may control logging, storage location, health path, backup policy and retention. Never silently reset persisted guild settings on redeploy.
 
 No credentials, real Discord IDs, infrastructure IPs, SSH data, or production database content belong in this public repository. Example configuration must use placeholders only.
@@ -183,7 +198,7 @@ Run on existing Hetzner infrastructure as a dedicated unprivileged service accou
 
 Prefer Irina owning the Discord application (organizational proposal in intent, not a confirmed fact). Operator deploys with a token supplied through a secure local secret file/credential mechanism; restrict access to the service account and authorized operator; never commit, log or echo the token. Token rotation must not destroy data. Use the bot and applications.commands installation scopes and only required permissions. Message Content Intent is not needed.
 
-Service restarts on failure with rate limiting; handles termination gracefully, closes connections and completes or safely leaves retryable work. Startup validates config, migrates DB, checks guild/channel/role/dashboard availability and reconciles due alerts. Invalid token or unusable database fails clearly; absent optional channel/dashboard configuration is a recoverable degraded state.
+Service restarts on failure with rate limiting; handles termination gracefully, closes connections and completes or safely leaves retryable work. Startup validates config, migrates DB, checks guild/channel/role/dashboard availability and reconciles overdue cycles before due alerts. Invalid token or unusable database fails clearly; absent optional channel/dashboard configuration is a recoverable degraded state.
 
 Log startup, connectivity, failed interactions, migrations, delivery attempts and dashboard repair without secrets. Expose a local health status (e.g. atomic JSON file readable by operator) including last successful Gateway/worker heartbeat, DB status, oldest in-window pending warning, notification configuration and dashboard degradation. Integrate with existing daily infrastructure audit; do not rely on daily audit alone for process restart. Document how to inspect service health and recover manually. Use bounded log rotation and no public health endpoint.
 
@@ -202,17 +217,17 @@ Tests use a fake clock and Discord test adapter for deterministic scenarios; per
 | A05 | List includes overdue and future bosses | Correct future nearest; overdue independent; no negative countdown. |
 | A06 | Player records defeat now | K + R, new cycle and visible confirmation. |
 | A07 | Player records past defeat | Calculation uses entered JST instant, not current time. |
-| A08 | No spawn at expected time | Uncertain state, no fabricated defeat or recurrence. |
-| A09 | Explicit non-appearance | Persisted NOT_APPEARED, no new estimate. |
+| A08 | Expected instant reached without a reported outcome | Waiting/uncertain state until the effective assumed-defeat deadline; never claim an observed spawn or actual defeat. |
+| A09 | Explicit non-appearance, before or after provisional advancement | Targeted occurrence recorded; NOT_APPEARED persists, provisional schedule invalidated, no automatic progression or pending alert until manual recovery. |
 | A10 | Manual recovery after missed defeat/non-appearance | New estimate and independent notification cycle. |
-| A11 | No known timing information | Unresolved state retained, other bosses unaffected. |
+| A11 | Consecutive unreported defeats | Continue probable cycles; do not silently clear the flag. Suspended bosses stay suspended and other bosses are unaffected. |
 | A12 | Admin edits interval or name | Name/interval updated; existing estimate not silently shifted. |
 | A13 | Player attempts boss definition/configuration mutation | Denied; admin permitted, including component checks. |
 | A14 | Confirmation cancel/expiry/stale revision | No mutation; clear recovery message. |
 | A15 | Duplicate delivery of Discord interaction / concurrent reports | One committed interaction; stale write rejected; no silent double reset. |
 | A16 | Healthy five-minute alert | Japanese message with exact estimate; attempt within 15 seconds. |
 | A17 | Optional role off/on/invalid | No mention / only configured role / degraded unmentioned alert. |
-| A18 | Restart before, during and after warning window | Persisted state; timely unsent alert recovered, sent not repeated, expired not replayed. |
+| A18 | Restart before, during and after warning window | Reconcile current cycle, recover eligible unsent alert, never repeat sent alerts or replay expired alerts. |
 | A19 | Transient failure, permanent permission error and simultaneous bosses | Retry within window; worker remains alive; other eligible bosses continue. |
 | A20 | Correction or deletion during delivery | Pending obsolete warning cancelled; in-flight exception documented; current state authoritative. |
 | A21 | Dashboard setup, refresh, large lists, personal actions | Pinned summary, state changes reflected, no shared-selection interference or platform limit errors. |
@@ -220,7 +235,15 @@ Tests use a fake clock and Discord test adapter for deterministic scenarios; per
 | A23 | DM, other guild, injected mentions or malicious text | No unauthorized access, no unintended mentions, parameterized DB operations. |
 | A24 | Graceful restart, migrations, backup and restore | Data/settings survive; integrity and restore demonstrated. |
 | A25 | Service crash and Discord reconnect | Controlled restart/reconnect; workers resume once; health reports failure/recovery. |
-| A26 | User acceptance | Irina can install/use Japanese bot, manage and recover timers with group, no daily developer involvement. |
+| A26 | User acceptance | Irina can install/use Japanese bot, manage and recover timers with group, understand probable estimates, no daily developer involvement. |
+| A27 | Default assumption at T + 30 seconds; worker runs late | No advance before deadline; at/after deadline exactly T + 30 + R, probable, assumed time separate from actual events. |
+| A28 | Admin sets, changes and clears per-boss delay; invalid value or player attempts modification | Valid override persists and applies to newly created cycles; existing deadline is stable; clearing inherits global default; unauthorized/invalid changes rejected. |
+| A29 | Downtime spanning several cycles, including deadline equality and a waiting-period restart | Bounded deterministic catch-up matches repeated T + D + R, uses snapshotted first delay, retains probable flag, no stale alerts or fabricated actual defeats; suspended boss unchanged. |
+| A30 | Late actual defeat reported after provisional advancement, default now or manual JST time | Normal report replaces probable estimate with K + R, no early warning solely because provisional next T is future; other confirmation checks remain. |
+| A31 | Explicit manual correction, including equal probable estimate | Clears probable and suspension attributes; past correction catches up normally; no fabricated actual event. |
+| A32 | Every UI surface and notification for a probable cycle | Explicit 推定（討伐未確認） label, Japanese help explains it; no suggestion that an ordinary estimate guarantees spawn. |
+| A33 | Automatic progression races user report, correction or non-appearance; restart at same timestamp | Atomic revision-checked transitions, no duplicate advancement, no lost committed report; late report recoverable. |
+| A34 | Long downtime with very short cycle interval | Checked bounded arithmetic and compact history, no per-missed-cycle row/message explosion; latest assumed occurrence still reportable. |
 
 Independent review must verify traceability to intent, correctness of time/state transitions, role enforcement, security, retry/idempotency, recovery after outages and Japanese UX. Report findings with severity and evidence; fix blocking defects before release. Do not claim user acceptance before Irina actually confirms the working product.
 
@@ -228,4 +251,4 @@ Independent review must verify traceability to intent, correctness of time/state
 
 No known requirement blocks planning. Deployment requires actual Discord application/token, authorized guild ID, game-server label, target channels, initial boss data, optional role choice and access to a test guild. Naming remains provisional until Irina's feedback. Hosting credentials, production paths and existing service configuration must be checked during implementation/deployment; this specification is not a claim that the infrastructure has already been configured.
 
-The five discussion decisions and working name are recorded here, without rewriting the approved intent. If later feedback changes product needs, amend intent when appropriate and propagate to spec and plan. Keep known rationales alongside significant decisions. Do not treat implementation constraints as product intent without justification. Build and deployment follow an approved plan; this document does not itself authorize code or infrastructure changes.
+The initial five discussion decisions and working name, plus the specification decisions D8–D10 implementing Intent Amendment 001, are recorded here without rewriting the approved intent. Amendment 001 has now been propagated to this specification in both languages; the pending-stage note in the intent describes its earlier revision and is superseded by this specification's revision record. Plan and implementation remain separate stages requiring authorization. If later feedback changes product needs, amend intent when appropriate and propagate to spec and plan. Keep known rationales alongside significant decisions. Do not treat implementation constraints as product intent without justification. Build and deployment follow an approved plan; this document does not itself authorize code or infrastructure changes.
