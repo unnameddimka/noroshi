@@ -1,12 +1,14 @@
 # Intent: Discord bot for tracking game bosses
 
-**Status:** Original intent approved by Irina on 2026-12-17. Amendment 001 (2026-12-17) authorized by the developer following additional user feedback; specification amendment is a separate, pending stage.
+**Status:** Current agreed product intent.
 
 ## 1. Why the product is needed
 
 Players need to track the next expected appearance of game bosses so they can gather in time to defeat them. The bot should relieve group members of maintaining timers themselves and reminding each other about upcoming boss appearances.
 
 Source code for a bot has already been prepared with ChatGPT (Chappie), but there is no working Discord bot yet. Irina is generally satisfied with the proposed functionality. The primary goal is therefore to provide her with a working, accessible product, retaining the agreed functionality, continuing to provide useful estimates when defeat confirmations are missing, and allowing timers to be recovered after a boss is missed.
+
+Players may not report every defeat in Discord. Requiring a report to advance every timer would cause the bot to stop providing useful reminders precisely when players miss an event. A clearly labeled provisional estimate is more useful than no estimate, provided players can correct it and the bot never misrepresents an assumption as fact.
 
 ## 2. Target users
 
@@ -34,7 +36,7 @@ The bot interface and notifications must be in Japanese. All dates and times dis
 - Display the next expected boss, its estimated appearance time and the remaining time.
 - Allow a player to register the defeat of a particular boss.
 - After registering a defeat, calculate that boss's next appearance time and continue tracking it.
-- If no defeat confirmation has been received through the bot by 30 seconds after the expected appearance time, assume a defeat at that time for scheduling purposes and calculate the next expected appearance from that assumed defeat time.
+- If no defeat confirmation has been received through the bot by the end of the assumed-defeat delay after the expected appearance time (30 seconds by default, configurable per boss), assume a defeat at that time for scheduling purposes and calculate the next expected appearance from that assumed defeat time.
 - Clearly mark the resulting appearance time as probable (unconfirmed). Continue the same provisional cycle across consecutive missed confirmations; do not silently promote a probable estimate to a confirmed one.
 - A subsequently reported actual defeat time or an explicit manual correction replaces the provisional estimate and clears the uncertainty arising from the missing confirmation.
 - If players explicitly report that a boss did not appear, do not assume a defeat for that occurrence; suspend automatic progression for that boss until players restore its timing. This also applies when the report arrives after a provisional cycle has been calculated.
@@ -72,7 +74,7 @@ The initial version addresses the needs of the current player group. Supporting 
 
 Automatically obtaining game data and calculating numerical boss appearance probabilities are outside the agreed scope. The provisional continuation of timers described in section 4.2 is in scope; it is a simple scheduling assumption, not a statistical prediction.
 
-The supplied source code is a functional reference, not a mandatory technical solution. The choice of architecture, technologies, specific commands, manual timer correction methods and access rules belongs to the next stage: specification.
+The supplied source code is a functional reference, not a mandatory technical solution. The choice of architecture, technologies, specific commands, manual timer correction methods and access rules is defined in the current [specification](spec.md).
 
 ## 7. Success criteria
 
@@ -81,16 +83,10 @@ The product can be considered to have achieved its initial goal when:
 - Irina can add a working bot to the intended Discord server.
 - Players can independently configure the boss list, view estimated appearance times and register defeats.
 - The bot automatically warns players five minutes before estimated boss appearances.
-- When a defeat goes unconfirmed, tracking continues automatically using the 30-second assumption; all resulting provisional times and alerts are clearly marked as probable.
+- When a defeat goes unconfirmed, tracking continues automatically using the assumed-defeat delay (30 seconds by default, configurable per boss); all resulting provisional times and alerts are clearly marked as probable.
 - Players can manually restore tracking after a missed boss or a boss that did not appear, and can replace provisional times with better information.
 - The bot operates in Japanese, uses Japanese time and does not require the developer's day-to-day participation.
 
-## 8. Approval
+## 8. Document authority
 
-This document describes the purpose of the product and its expected capabilities, not the implementation. Once approved by Irina, it serves as the basis for preparing the specification. The working product name is Noroshi (ノロシ), pending Irina's feedback.
-
-## 9. Amendment 001 — Continue tracking without confirmation (2026-12-17)
-
-**Reason:** Players may not report every defeat in Discord. Requiring a report to advance every timer would cause the bot to stop providing useful reminders precisely when players miss an event. A clearly labeled provisional estimate is more useful than no estimate, provided players can correct it and the bot never misrepresents an assumption as fact.
-
-**Change:** Sections 1, 2, 4.2–4.4, 6 and 7 reflect the additional feedback and the agreed provisional-continuation behavior. The game name and working product name are also recorded. The 30-second assumption is the product-level requirement; its implementation and any optional configuration are to be addressed in the specification amendment. The existing specification remains at its pre-amendment revision until that separate stage is authorized and completed.
+This document describes the current purpose of the product and its expected capabilities, not the implementation. It is the basis for the specification. The working product name is Noroshi (ノロシ), pending Irina's feedback.

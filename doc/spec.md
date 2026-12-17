@@ -2,7 +2,6 @@
 
 **Status:** Specification for review; implementation not yet authorized.  
 **Date:** 2026-12-17  
-**Revision:** Amendment 002 — containerized deployment (2026-12-17); includes Amendment 001 — provisional respawn continuation. Authorized by the developer.  
 **Product:** Noroshi (working name, pending Irina's feedback).  
 **Game:** Lineage2M (リネージュ2M).  
 **Authority:** [Approved product intent](intent.md), supplemented by the specification discussion on 2026-12-17.
@@ -13,7 +12,7 @@ Noroshi is a Japanese-language Discord assistant that helps a Lineage2M player g
 
 The approved intent is the source of product requirements. The Chappie-generated Python bot supplied by Irina is a functional example, not an implementation baseline. Its commands, schema, permission model, scheduling algorithm and code are not authoritative. Noroshi is a new implementation. Reuse an idea only when it independently serves the intent.
 
-The initial deployment serves one configured Discord guild and one configured game-server label (initially サイハ2). No game API, game scraping, automated game actions, numerical appearance-probability calculations, AI runtime, external web dashboard or multi-tenant operation is required. Do not hard-code deployment-specific values, boss data, channel IDs, roles or the game-server name. Provisional continuation of respawn timers under Intent Amendment 001 is in scope; it is not a statistical prediction or observation of game events.
+The initial deployment serves one configured Discord guild and one configured game-server label (initially サイハ2). No game API, game scraping, automated game actions, numerical appearance-probability calculations, AI runtime, external web dashboard or multi-tenant operation is required. Do not hard-code deployment-specific values, boss data, channel IDs, roles or the game-server name. Provisional continuation of respawn timers as defined in the product intent is in scope; it is not a statistical prediction or observation of game events.
 
 ### 1.1 Agreed specification decisions
 
@@ -26,7 +25,7 @@ The initial deployment serves one configured Discord guild and one configured ga
 | D5 | One guild in v1; all concrete deployment/game data configurable | Agreed with developer; avoid unnecessary multi-tenancy and avoid deployment-specific code. |
 | D6 | Hetzner hosting, continuous availability, Japanese UI and JST | Approved intent. |
 | D7 | Noroshi as working name | Chosen by developer; Japanese user feedback still pending. |
-| D8 | Continue provisional cycles when a defeat is not reported; default assumed defeat delay 30 seconds, overridable per boss | Intent Amendment 001 and specification discussion; useful estimates should continue without mandatory reporting, while actual defeat times may vary. |
+| D8 | Continue provisional cycles when a defeat is not reported; default assumed defeat delay 30 seconds, overridable per boss | Useful estimates should continue without mandatory reporting, while actual defeat times may vary. Agreed with developer following user feedback. |
 | D9 | Catch up mathematically after downtime; do not replay expired alerts | Agreed with developer; restore useful current tracking without operator intervention or stale notification spam. |
 | D10 | Defeat reports default to the current time, with optional actual time; a reported defeat replaces provisional timing | Reaffirmed with developer; players already have the required correction mechanism. |
 | D11 | Deploy Noroshi as one Docker Compose-managed application container on existing Hetzner infrastructure, with persistent data and external secrets | Approved by developer; isolate dependencies and workloads, simplify reproducible deployment, replacement and rollback, and preserve data independently of the application image. |
@@ -258,4 +257,4 @@ Independent review must verify traceability to intent, correctness of time/state
 
 No known requirement blocks planning. Deployment requires actual Discord application/token, authorized guild ID, game-server label, target channels, initial boss data, optional role choice and access to a test guild. Naming remains provisional until Irina's feedback. Hosting credentials, production paths and existing service configuration must be checked during implementation/deployment; this specification is not a claim that the infrastructure has already been configured.
 
-The initial five discussion decisions and working name, plus the specification decisions D8–D10 implementing Intent Amendment 001, are recorded here without rewriting the approved intent. Amendment 001 has now been propagated to this specification in both languages; the pending-stage note in the intent describes its earlier revision and is superseded by this specification's revision record. Specification Amendment 002 (D11) replaces host-native systemd/venv deployment with Docker Compose; the product intent and timer behavior are unchanged. Plan and implementation remain separate stages requiring authorization. If later feedback changes product needs, amend intent when appropriate and propagate to spec and plan. Keep known rationales alongside significant decisions. Do not treat implementation constraints as product intent without justification. Build and deployment follow an approved plan; this document does not itself authorize code or infrastructure changes.
+This specification describes the current agreed product and technical design, including all applicable requirements from the product intent. Plan and implementation remain separate stages requiring authorization. If later feedback changes product needs, amend intent when appropriate and propagate to spec and plan. Keep known rationales alongside significant decisions. Do not treat implementation constraints as product intent without justification. Build and deployment follow an approved plan; this document does not itself authorize code or infrastructure changes.
