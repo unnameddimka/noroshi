@@ -1,0 +1,49 @@
+"""Contracts the application needs from the outside world."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Protocol
+
+
+class Clock(Protocol):
+    def now(self) -> int:
+        """Current UTC time in whole epoch seconds."""
+
+
+class SystemClock:
+    def now(self) -> int:
+        return int(time.time())
+
+
+@dataclass(frozen=True, slots=True)
+class Alert:
+    """Everything a five-minute warning needs, read from the current cycle before sending."""
+
+    cycle_id: int
+    boss_name: str
+    expected_at: int
+    probable: bool
+    server_label: str
+    channel_id: int
+    role_id: int | None
+    now: int
+
+
+class DeliveryError(Exception):
+    """An alert could not be delivered. `category` is a short, secret-free diagnostic."""
+
+    def __init__(self, category: str, *, transient: bool, retry_after: float | None = None) -> None:
+        super().__init__(category)
+        self.category = category
+        self.transient = transient
+        self.retry_after = retry_after
+
+
+class AlertGateway(Protocol):
+    def available(self) -> bool:
+        """Whether Discord is currently usable."""
+
+    async def send_alert(self, alert: Alert) -> int:
+        """Send one alert and return its message ID, or raise DeliveryError."""

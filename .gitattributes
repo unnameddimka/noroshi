@@ -1,0 +1,10 @@
+# Files consumed inside Linux containers or hashed by tools must keep LF endings.
+*.py text eol=lf
+*.sql text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.example text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
