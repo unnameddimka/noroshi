@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
-**Active transition:** Plan → Implementation  
-**Active stage:** Implementation (remaining delta)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to write the remaining-work plan, advance the stage and publish.  
-**Work status:** Specification and plan reconciled for accepted amendments 004 and 005. Prior P01–P06 work preserved. R01–R03 completed by Claude on 2026-12-17; candidate commit 8c531dc. No new amendments published. Awaiting human direction for the next transition.  
-**Next required transition:** Implementation → Triage if unresolved amendments have been published; otherwise Implementation → Verification, on explicit human instruction after the implementation gate.
+**Active transition:** Implementation → Verification  
+**Active stage:** Verification (P07)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move to Verification after the R01–R03 completion report.  
+**Work status:** R01–R03 completed by Claude; candidate commit 8c531dc. No unresolved amendments, so Triage was not required. P07 has not started.  
+**Next required transition:** Verification → Triage if unresolved amendments have been published; otherwise Verification → Deployment, on explicit human instruction after the P07 gate.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -13,25 +13,24 @@
 | doc/intent.md, doc/ja/intent.md | Current product purpose and requirements |
 | doc/spec.md, doc/ja/spec.md | Integrated technical specification, 45 acceptance criteria |
 | doc/plan.md, doc/ja/plan.md | Remaining-work plan: R01–R03 and P07–P09 |
+| Candidate implementation | Commit 8c531dc with its source, tests, migrations, packaging, CI and operations guides; image `ghcr.io/unnameddimka/noroshi@sha256:e1b5ed98903e1c35921f3986c0805aab6696b1ede7b8400358db43ad4c6051a5` |
 | METHODOLOGY.md, AGENTS.md | Project collaboration and lifecycle rules |
 
 ## Outgoing artifacts — READ-WRITE within authorized work
 
 | Artifact | Role |
 |---|---|
-| Existing application source, tests and migrations | Required implementation delta, reconciliation and regression coverage |
-| Existing packaging, configuration examples, container and CI assets | Necessary supporting updates within R01–R03 |
-| doc/operations.md, doc/ja/operations.md | Updated bilingual operations guidance |
-| Test and release evidence | Candidate checks, CI results and immutable published image identity |
+| Verification evidence and independent review findings | Results for the 45 acceptance cases with command, commit/image identity and severity of findings; factual summary in this file |
 | doc/amend/, doc/ja/amend/ | Amendment proposals and factual propagation records |
 
-Claude may carry out R01–R03 autonomously within the approved plan and available permissions. Reuse existing implementation; no requirement to redo P01–P06. Product documents changed during implementation must remain bilingual. New upstream findings are recorded as amendment proposals; dependent work stops if continuing cannot satisfy current contracts. At completion publish the outputs, evidence and amendments together. The human directs the next transition; unresolved published amendments require Triage first. No independent review sign-off, live Discord guild access, production deployment, credential creation or unrelated infrastructure change is authorized by this stage.
+P07 follows the plan. The independent review is performed by ChatGPT; Claude wrote the implementation and does not sign off its own work. Corrections of blocking findings, as foreseen by P07, are made on the developer's direction and produce a new candidate identity with rerun checks. Live tests require a separate authorized test guild, test application and token; until these are provided, live cases stay pending. No live Discord guild access, production deployment, credential creation or unrelated infrastructure change is authorized by this stage alone.
 
-## Remaining implementation scope
+## Remaining verification scope (P07)
 
-- **R01:** Reconcile existing temporary public success feedback cleanup against current specification. Default 300 seconds, valid 10–86400 inclusive; only recorded bot-owned qualifying player success feedback in current panel channel, independent notification setting, preserved other messages/audit/timers, durable original identity and deadline, restart/relocation/retry, already absent completion, least privilege. Change code only for discovered discrepancies; verify A21–A22 and A41–A43.
-- **R02:** Implement all 12 English aliases alongside all 12 Japanese names, exact English parameter names from spec §3.1, equivalent inputs, common logical handlers, authorization, confirmation, idempotency, effects and Japanese output/help. Verify A44–A45 and applicable existing contracts.
-- **R03:** Update bilingual operations instructions and affected examples; run full candidate regression, lint, formatting, strict typing and container tests, publish the public linux/amd64 and linux/arm64 image via existing CI, confirm anonymous pull, record commit and image digest. Record remaining live/upgrade/user acceptance evidence separately.
+- Run all automated suites and record evidence for the acceptance cases at their designated stages, distinguishing simulated, live and pending results.
+- Independent review of the entire candidate, including feedback cleanup, both command names, workflow security, image and Compose.
+- Live smoke test in an authorized test guild, with Japanese and English commands.
+- Independent confirmation of upgrade and rollback between identifiable images (A36).
 
 ## Pending changes and blockers
 
@@ -80,9 +79,9 @@ All 45 specification acceptance cases are mapped to remaining work. Independent 
 | Triage | Completed for 004 and 005 |
 | Specification | Current; 45 acceptance criteria |
 | Plan | Current; remaining-work plan, all 45 criteria mapped |
-| Implementation | R01–R03 completed by Claude; gate awaiting human decision |
-| Verification | Pending; P07 independent review by ChatGPT and authorized live tests |
+| Implementation | Completed by Claude; R01–R03 and prior P01–P06 |
+| Verification | Active, not started; P07 independent review by ChatGPT and authorized live tests |
 | Deployment | Pending; P08 separately authorized manual Hetzner deployment by ChatGPT |
 | Acceptance | Pending; P09 actual confirmation by Irina |
 
-At implementation completion, report changes, candidate identity, executed checks/results, new amendments and blockers. The human directs Triage or Verification as applicable. Existing evidence and publication do not establish independent verification, live testing, deployment or user acceptance.
+At verification completion, report findings, candidate identity, executed checks/results, pending live cases, new amendments and blockers. The human directs Triage or Deployment as applicable. Existing evidence and publication do not establish independent verification, live testing, deployment or user acceptance.
