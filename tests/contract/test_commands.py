@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 import pytest
@@ -12,6 +13,7 @@ from tests.contract.conftest import Bot
 from tests.contract.fake_discord import PLAYER_PERMISSIONS, http_error
 from tests.support import (
     ADMIN,
+    ALIASES,
     CHANNEL,
     GUILD,
     OTHER_GUILD,
@@ -50,19 +52,41 @@ COMMANDS: dict[str, list[tuple[str, int, bool]]] = {
 ADMIN_COMMANDS = {"登録", "編集", "削除", "通知先", "通知ロール", "パネル"}
 
 
-async def test_command_catalogue_matches_the_specification(bot: Bot) -> None:
+@pytest.fixture(params=["japanese", "english"])
+async def bot(bot: Bot, request: pytest.FixtureRequest) -> Bot:
+    """A45: every test in this file runs with both names of the commands."""
+    bot.discord.english = request.param == "english"
+    return bot
+
+
+def is_japanese(text: str) -> bool:
+    return re.search("[ぁ-んァ-ヶ一-龠]", text) is not None
+
+
+async def test_a44_command_catalogue_matches_the_specification(bot: Bot) -> None:
     sent = {command["name"]: command for command in bot.discord.commands}
-    assert sent.keys() == COMMANDS.keys()
+    assert len(bot.discord.commands) == 24
+    assert ALIASES.keys() == COMMANDS.keys()
+    assert sent.keys() == COMMANDS.keys() | {english for english, _ in ALIASES.values()}
     for name, options in COMMANDS.items():
-        actual = [
-            (option["name"], option["type"], option.get("required", False))
-            for option in sent[name].get("options", [])
-        ]
-        assert actual == options, name
-        restricted = sent[name].get("default_member_permissions")
-        assert (restricted is not None) == (name in ADMIN_COMMANDS), name
-        boss = [o for o in sent[name].get("options", []) if o["name"] == "ボス"]
-        assert all(option["autocomplete"] for option in boss)
+        english_name, english_options = ALIASES[name]
+        translated = [(english_options[key], kind, required) for key, kind, required in options]
+        for command, expected in ((sent[name], options), (sent[english_name], translated)):
+            actual = [
+                (option["name"], option["type"], option.get("required", False))
+                for option in command.get("options", [])
+            ]
+            assert actual == expected
+            restricted = command.get("default_member_permissions")
+            assert (restricted is not None) == (name in ADMIN_COMMANDS)
+            for option in command.get("options", []):
+                assert option.get("autocomplete", False) == (option["name"] in ("ボス", "boss"))
+            # Names that depend on the client's language would hide one of the two.
+            for described in (command, *command.get("options", [])):
+                assert not described.get("name_localizations")
+                assert not described.get("description_localizations")
+                assert 1 < len(described["description"]) <= 100
+                assert is_japanese(described["description"]) == is_japanese(command["name"])
 
 
 async def test_commands_are_registered_once_and_only_for_the_guild(bot: Bot) -> None:
@@ -354,3 +378,11 @@ async def test_suspended_boss_is_shown_as_such(bot: Bot) -> None:
     assert (await bot.rig.view(boss)).state is State.NOT_APPEARED
     (public,) = bot.discord.public()
     assert "未出現を登録しました" in public
+
+
+async def test_a44_help_lists_both_names_in_japanese(bot: Bot) -> None:
+    text = bot.discord.private(await bot.discord.command("ヘルプ"))
+    for japanese, (english, _) in ALIASES.items():
+        (line,) = [line for line in text.splitlines() if line.startswith(f"`/{japanese}` ")]
+        assert line.startswith(f"`/{japanese}` `/{english}` ")
+        assert is_japanese(line.replace(japanese, ""))

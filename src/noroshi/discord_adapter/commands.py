@@ -1,8 +1,15 @@
-"""Slash command definitions. Names and parameters are contracts of the specification."""
+"""Slash command definitions. Names and parameters are contracts of the specification.
+
+Every command exists under a Japanese and an English name at the same time, whatever the
+language of the Discord client. Both names run the same function and answer in Japanese.
+"""
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass
+from typing import Any
 
 import discord
 from discord import app_commands
@@ -28,9 +35,26 @@ from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst
 
 log = logging.getLogger(__name__)
 
-BOSS = "対象のボス（候補から選択）"
+Handler = Callable[..., Coroutine[Any, Any, None]]
+
+
+@dataclass(frozen=True, slots=True)
+class Option:
+    """Texts of one command parameter. Its English name is the name of the function parameter."""
+
+    japanese_name: str
+    japanese: str
+    english: str
+
+
 TIME = "21:30 または 2026-12-31 21:30（日本時間）"
+TIME_EN = "21:30 or 2026-12-31 21:30 (Japan time)"
 DELAY = "討伐報告がないとき、討伐と仮定するまでの秒数"
+DELAY_EN = "Seconds until an unreported defeat is assumed"
+HOURS = "時間単位（例：12、1.5）"
+HOURS_EN = "In hours, such as 12 or 1.5"
+BOSS = Option("ボス", "対象のボス（候補から選択）", "The boss (choose a suggestion)")
+APPEARANCE = Option("出現予定", TIME, TIME_EN)
 
 
 class CommandTree(app_commands.CommandTree[discord.Client]):
@@ -50,8 +74,6 @@ class CommandTree(app_commands.CommandTree[discord.Client]):
 
 def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) -> None:
     """Define every command for the configured guild. Nothing is sent to Discord here."""
-    admin_only = app_commands.default_permissions(manage_guild=True)
-    boss_names = app_commands.autocomplete
 
     async def suggest(interaction: Interaction, current: str) -> list[app_commands.Choice[str]]:
         return [
@@ -59,43 +81,103 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
             for boss in await flows.suggestions(interaction, current)
         ]
 
-    @tree.command(
-        name="次のボス", description="次に出現予定のボスと残り時間を表示します", guild=guild
+    def command(
+        japanese_name: str,
+        english_name: str,
+        japanese: str,
+        english: str,
+        /,
+        *,
+        admin: bool = False,
+        **options: Option,
+    ) -> Callable[[Handler], Handler]:
+        """Register one function under both names. Only the visible texts differ."""
+
+        def register(handler: Handler) -> Handler:
+            if "boss" in options:
+                app_commands.autocomplete(boss=suggest)(handler)
+            if admin:
+                app_commands.default_permissions(manage_guild=True)(handler)
+
+            def add(name: str, description: str, names: list[str], explained: list[str]) -> None:
+                # A command copies these settings when it is created, so they can be replaced.
+                app_commands.rename(**dict(zip(options, names, strict=True)))(handler)
+                app_commands.describe(**dict(zip(options, explained, strict=True)))(handler)
+                tree.add_command(
+                    app_commands.Command(name=name, description=description, callback=handler),
+                    guild=guild,
+                )
+
+            values = list(options.values())
+            add(
+                japanese_name,
+                f"【管理者】{japanese}" if admin else japanese,
+                [option.japanese_name for option in values],
+                [option.japanese for option in values],
+            )
+            add(
+                english_name,
+                f"[Admin] {english}" if admin else english,
+                list(options),
+                [option.english for option in values],
+            )
+            return handler
+
+        return register
+
+    @command(
+        "次のボス",
+        "next",
+        "次に出現予定のボスと残り時間を表示します",
+        "Show the next expected boss and the time left",
     )
     async def next_boss(interaction: Interaction) -> None:
         await flows.guard(interaction, lambda _, reply: flows.show_next(reply))
 
-    @tree.command(name="一覧", description="すべてのボスの出現予定と状態を表示します", guild=guild)
-    @app_commands.rename(page="ページ")
-    @app_commands.describe(page="表示するページ番号")
+    @command(
+        "一覧",
+        "list",
+        "すべてのボスの出現予定と状態を表示します",
+        "Show all bosses with their expected times and states",
+        page=Option("ページ", "表示するページ番号", "Page number"),
+    )
     async def list_bosses(interaction: Interaction, page: int = 1) -> None:
         await flows.guard(interaction, lambda _, reply: flows.show_list(reply, page))
 
-    @tree.command(name="討伐", description="ボスの討伐を登録します", guild=guild)
-    @app_commands.rename(boss="ボス", at="討伐時刻")
-    @app_commands.describe(boss=BOSS, at=f"省略すると今。{TIME}")
-    @boss_names(boss=suggest)
-    async def defeat(interaction: Interaction, boss: str, at: str | None = None) -> None:
+    @command(
+        "討伐",
+        "defeat",
+        "ボスの討伐を登録します",
+        "Report that a boss was defeated",
+        boss=BOSS,
+        defeat_time=Option("討伐時刻", f"省略すると今。{TIME}", f"Now if omitted. {TIME_EN}"),
+    )
+    async def defeat(interaction: Interaction, boss: str, defeat_time: str | None = None) -> None:
         received_at = flows.clock.now()
 
         async def work(actor: Actor, reply: Reply) -> None:
             time = DefeatTime(received_at, manual=False)
-            if at is not None:
-                time = DefeatTime(parse_jst(at, received_at, TimePurpose.DEFEAT), manual=True)
+            if defeat_time is not None:
+                instant = parse_jst(defeat_time, received_at, TimePurpose.DEFEAT)
+                time = DefeatTime(instant, manual=True)
             if target := await flows.resolve(reply, actor, boss):
                 await flows.act(interaction, reply, actor, ReportDefeat(target.id, time))
 
         await flows.guard(interaction, work)
 
-    @tree.command(name="時刻修正", description="次の出現予定時刻を修正します", guild=guild)
-    @app_commands.rename(boss="ボス", expected="出現予定")
-    @app_commands.describe(boss=BOSS, expected=TIME)
-    @boss_names(boss=suggest)
-    async def correct(interaction: Interaction, boss: str, expected: str) -> None:
+    @command(
+        "時刻修正",
+        "correct",
+        "次の出現予定時刻を修正します",
+        "Correct the next expected appearance time",
+        boss=BOSS,
+        appearance_time=APPEARANCE,
+    )
+    async def correct(interaction: Interaction, boss: str, appearance_time: str) -> None:
         received_at = flows.clock.now()
 
         async def work(actor: Actor, reply: Reply) -> None:
-            instant = parse_jst(expected, received_at, TimePurpose.APPEARANCE)
+            instant = parse_jst(appearance_time, received_at, TimePurpose.APPEARANCE)
             if target := await flows.resolve(reply, actor, boss):
                 await flows.act(interaction, reply, actor, CorrectEstimate(target.id, instant))
 
@@ -111,68 +193,88 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
 
         await flows.guard(interaction, work, admin=action is DeleteBoss)
 
-    @tree.command(
-        name="未出現", description="予定時刻に出現しなかったことを報告します", guild=guild
+    @command(
+        "未出現",
+        "missed",
+        "予定時刻に出現しなかったことを報告します",
+        "Report that a boss did NOT appear; pauses its timer and alerts",
+        boss=BOSS,
     )
-    @app_commands.rename(boss="ボス")
-    @app_commands.describe(boss=BOSS)
-    @boss_names(boss=suggest)
     async def not_appeared(interaction: Interaction, boss: str) -> None:
         await on_boss(interaction, boss, ReportNonAppearance)
 
-    @tree.command(name="登録", description="【管理者】ボスを登録します", guild=guild)
-    @app_commands.rename(
-        name="名前", respawn="リスポーン時間", expected="出現予定", delay="討伐待機秒数"
+    @command(
+        "登録",
+        "add",
+        "ボスを登録します",
+        "Add a boss",
+        admin=True,
+        name=Option("名前", "ボスの名前", "Name of the boss"),
+        respawn_hours=Option("リスポーン時間", HOURS, HOURS_EN),
+        appearance_time=APPEARANCE,
+        defeat_delay_seconds=Option("討伐待機秒数", DELAY, DELAY_EN),
     )
-    @app_commands.describe(
-        name="ボスの名前", respawn="時間単位（例：12、1.5）", expected=TIME, delay=DELAY
-    )
-    @admin_only
-    async def register(
-        interaction: Interaction, name: str, respawn: str, expected: str, delay: int | None = None
+    async def add(
+        interaction: Interaction,
+        name: str,
+        respawn_hours: str,
+        appearance_time: str,
+        defeat_delay_seconds: int | None = None,
     ) -> None:
         received_at = flows.clock.now()
 
         async def work(actor: Actor, reply: Reply) -> None:
-            seconds = parse_respawn_hours(respawn)
-            instant = parse_jst(expected, received_at, TimePurpose.APPEARANCE)
-            boss = await flows.tracker.register(actor, name, seconds, instant, delay)
+            respawn = parse_respawn_hours(respawn_hours)
+            instant = parse_jst(appearance_time, received_at, TimePurpose.APPEARANCE)
+            boss = await flows.tracker.register(actor, name, respawn, instant, defeat_delay_seconds)
             await flows.announce(interaction, reply, texts.registered(boss, instant, actor.user_id))
 
         await flows.guard(interaction, work, admin=True)
 
-    @tree.command(name="編集", description="【管理者】ボスの設定を変更します", guild=guild)
-    @app_commands.rename(
-        boss="ボス",
-        name="名前",
-        respawn="リスポーン時間",
-        delay="討伐待機秒数",
-        reset="デフォルトに戻す",
-    )
-    @app_commands.describe(
+    @command(
+        "編集",
+        "edit",
+        "ボスの設定を変更します",
+        "Change the settings of a boss",
+        admin=True,
         boss=BOSS,
-        name="新しい名前",
-        respawn="時間単位（例：12、1.5）。次の計算から適用",
-        delay=f"{DELAY}。次の出現回から適用",
-        reset="討伐待機秒数を全体の設定に戻す",
+        name=Option("名前", "新しい名前", "New name"),
+        respawn_hours=Option(
+            "リスポーン時間",
+            f"{HOURS}。次の計算から適用",
+            f"{HOURS_EN}. Applies from the next calculation",
+        ),
+        defeat_delay_seconds=Option(
+            "討伐待機秒数",
+            f"{DELAY}。次の出現回から適用",
+            f"{DELAY_EN}. Applies from the next cycle",
+        ),
+        reset_delay=Option(
+            "デフォルトに戻す",
+            "討伐待機秒数を全体の設定に戻す",
+            "Return the delay to the general setting",
+        ),
     )
-    @boss_names(boss=suggest)
-    @admin_only
     async def edit(
         interaction: Interaction,
         boss: str,
         name: str | None = None,
-        respawn: str | None = None,
-        delay: int | None = None,
-        reset: bool = False,
+        respawn_hours: str | None = None,
+        defeat_delay_seconds: int | None = None,
+        reset_delay: bool = False,
     ) -> None:
         async def work(actor: Actor, reply: Reply) -> None:
-            seconds = None if respawn is None else parse_respawn_hours(respawn)
+            respawn = None if respawn_hours is None else parse_respawn_hours(respawn_hours)
             target = await flows.resolve(reply, actor, boss)
             if target is None:
                 return
             before, after = await flows.tracker.edit(
-                actor, target.id, name=name, respawn=seconds, delay=delay, reset_delay=reset
+                actor,
+                target.id,
+                name=name,
+                respawn=respawn,
+                delay=defeat_delay_seconds,
+                reset_delay=reset_delay,
             )
             if before == after:
                 await reply.private(texts.UNCHANGED)
@@ -181,20 +283,27 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
 
         await flows.guard(interaction, work, admin=True)
 
-    @tree.command(name="削除", description="【管理者】ボスを一覧から削除します", guild=guild)
-    @app_commands.rename(boss="ボス")
-    @app_commands.describe(boss=BOSS)
-    @boss_names(boss=suggest)
-    @admin_only
-    async def delete(interaction: Interaction, boss: str) -> None:
+    @command(
+        "削除",
+        "remove",
+        "ボスを一覧から削除します",
+        "Remove a boss from the list",
+        admin=True,
+        boss=BOSS,
+    )
+    async def remove(interaction: Interaction, boss: str) -> None:
         await on_boss(interaction, boss, DeleteBoss)
 
-    @tree.command(
-        name="通知先", description="【管理者】通知するチャンネルを設定します", guild=guild
+    @command(
+        "通知先",
+        "channel",
+        "通知するチャンネルを設定します",
+        "Choose the channel for alerts",
+        admin=True,
+        channel=Option(
+            "チャンネル", "5分前の通知を送るチャンネル", "Where the five-minute alerts are sent"
+        ),
     )
-    @app_commands.rename(channel="チャンネル")
-    @app_commands.describe(channel="5分前の通知を送るチャンネル")
-    @admin_only
     async def notification_channel(interaction: Interaction, channel: discord.TextChannel) -> None:
         async def work(actor: Actor, reply: Reply) -> None:
             if missing := flows.gateway.missing_permissions(channel, NOTIFICATION_PERMISSIONS):
@@ -205,14 +314,14 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
 
         await flows.guard(interaction, work, admin=True)
 
-    @tree.command(
-        name="通知ロール",
-        description="【管理者】通知でメンションするロールを設定します",
-        guild=guild,
+    @command(
+        "通知ロール",
+        "role",
+        "通知でメンションするロールを設定します",
+        "Choose the role that alerts mention",
+        admin=True,
+        role=Option("ロール", "省略するとメンションを解除します", "Omit it to mention nobody"),
     )
-    @app_commands.rename(role="ロール")
-    @app_commands.describe(role="省略するとメンションを解除します")
-    @admin_only
     async def notification_role(interaction: Interaction, role: discord.Role | None = None) -> None:
         async def work(actor: Actor, reply: Reply) -> None:
             if role is None:
@@ -229,12 +338,14 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
 
         await flows.guard(interaction, work, admin=True)
 
-    @tree.command(
-        name="パネル", description="【管理者】ボス情報のパネルを作成・移動します", guild=guild
+    @command(
+        "パネル",
+        "panel",
+        "ボス情報のパネルを作成・移動します",
+        "Create the boss panel or move it",
+        admin=True,
+        channel=Option("チャンネル", "パネルを表示するチャンネル", "Where the panel is shown"),
     )
-    @app_commands.rename(channel="チャンネル")
-    @app_commands.describe(channel="パネルを表示するチャンネル")
-    @admin_only
     async def panel(interaction: Interaction, channel: discord.TextChannel) -> None:
         async def work(actor: Actor, reply: Reply) -> None:
             missing = flows.gateway.missing_permissions(channel, PANEL_PERMISSIONS)
@@ -247,6 +358,8 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
 
         await flows.guard(interaction, work, admin=True)
 
-    @tree.command(name="ヘルプ", description="ノロシの使い方を表示します", guild=guild)
+    @command(
+        "ヘルプ", "help", "ノロシの使い方を表示します", "Show how to use Noroshi (in Japanese)"
+    )
     async def show_help(interaction: Interaction) -> None:
         await flows.guard(interaction, lambda _, reply: reply.private(None, render.help_embed()))

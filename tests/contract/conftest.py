@@ -31,6 +31,7 @@ class Bot:
         if previous is not None:
             self.discord.messages = previous.messages
             self.discord.ids = previous.ids
+            self.discord.english = previous.english
         self.gateway = DiscordGateway(self.client, GUILD)
         self.dashboard = Dashboard(self.rig.tracker, self.gateway)
         flows = Flows(

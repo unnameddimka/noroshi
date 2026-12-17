@@ -18,7 +18,7 @@ import pytest
 from discord.webhook.async_ import AsyncWebhookAdapter
 
 from noroshi.discord_adapter.client import NoroshiClient
-from tests.support import ADMIN, CHANNEL, GUILD, PANEL_CHANNEL, PLAYER, ROLE
+from tests.support import ADMIN, ALIASES, CHANNEL, GUILD, PANEL_CHANNEL, PLAYER, ROLE
 
 BOT = 9999
 BOT_ROLE = 4002
@@ -59,6 +59,8 @@ class Answer:
 class FakeDiscord:
     def __init__(self, client: NoroshiClient, monkeypatch: pytest.MonkeyPatch) -> None:
         self.client = client
+        # An English client using the English command names.
+        self.english = False
         self.messages: dict[int, Json] = {}
         self.requests: list[tuple[str, str, Json]] = []
         self.failures: list[tuple[str, str, Exception]] = []
@@ -219,7 +221,7 @@ class FakeDiscord:
             "channel_id": str(channel),
             "channel": {"id": str(channel), "type": 0, "name": "c", "position": 0},
             "app_permissions": str(ALL),
-            "locale": "ja",
+            "locale": "en-US" if self.english else "ja",
             "entitlements": [],
             "authorizing_integration_owners": {},
             "attachment_size_limit": 1,
@@ -257,8 +259,15 @@ class FakeDiscord:
         focused: str | None = None,
         **kw: Any,
     ) -> Answer:
-        """Run a slash command the way Discord sends it; options are passed as `options={...}`."""
+        """Run a slash command the way Discord sends it; options are passed as `options={...}`.
+
+        Tests use the Japanese names. With `english` set, the English ones are sent instead.
+        """
         options = kw.pop("options", {})
+        if self.english:
+            name, names = ALIASES[name]
+            options = {names[key]: value for key, value in options.items()}
+            focused = names[focused] if focused else None
         described = {
             option["name"]: option["type"]
             for command in self.commands

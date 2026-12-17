@@ -20,6 +20,40 @@ ROLE = 4001
 SERVER = "テスト鯖"
 
 
+# Section 3.1 of the specification: each command with its options in order, in both languages.
+ALIASES: dict[str, tuple[str, dict[str, str]]] = {
+    "次のボス": ("next", {}),
+    "一覧": ("list", {"ページ": "page"}),
+    "討伐": ("defeat", {"ボス": "boss", "討伐時刻": "defeat_time"}),
+    "時刻修正": ("correct", {"ボス": "boss", "出現予定": "appearance_time"}),
+    "未出現": ("missed", {"ボス": "boss"}),
+    "登録": (
+        "add",
+        {
+            "名前": "name",
+            "リスポーン時間": "respawn_hours",
+            "出現予定": "appearance_time",
+            "討伐待機秒数": "defeat_delay_seconds",
+        },
+    ),
+    "編集": (
+        "edit",
+        {
+            "ボス": "boss",
+            "名前": "name",
+            "リスポーン時間": "respawn_hours",
+            "討伐待機秒数": "defeat_delay_seconds",
+            "デフォルトに戻す": "reset_delay",
+        },
+    ),
+    "削除": ("remove", {"ボス": "boss"}),
+    "通知先": ("channel", {"チャンネル": "channel"}),
+    "通知ロール": ("role", {"ロール": "role"}),
+    "パネル": ("panel", {"チャンネル": "channel"}),
+    "ヘルプ": ("help", {}),
+}
+
+
 def jst(text: str) -> int:
     """Epoch seconds for 'YYYY-MM-DD HH:MM[:SS]' in JST, independent of the code under test."""
     layout = "%Y-%m-%d %H:%M:%S" if text.count(":") == 2 else "%Y-%m-%d %H:%M"
