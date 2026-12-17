@@ -52,6 +52,8 @@ class FakeAlertGateway:
     attempts: int = 0
     failures: list[DeliveryError | Exception] = field(default_factory=list)
     deleted: list[tuple[int, int]] = field(default_factory=list)
+    delete_attempts: int = 0
+    undeletable: dict[int, DeliveryError] = field(default_factory=dict)
     # While set to an unset event, sending hangs like a slow network.
     gate: asyncio.Event | None = None
 
@@ -61,9 +63,11 @@ class FakeAlertGateway:
     def connected(self) -> bool:
         return self.ready
 
-    async def delete_own_message(self, channel_id: int, message_id: int) -> bool:
+    async def delete_own_message(self, channel_id: int, message_id: int) -> None:
+        self.delete_attempts += 1
+        if error := self.undeletable.get(message_id):
+            raise error
         self.deleted.append((channel_id, message_id))
-        return True
 
     async def send_alert(self, alert: Alert) -> int:
         self.attempts += 1

@@ -29,8 +29,8 @@ class SchedulerGateway(AlertGateway, Protocol):
     def connected(self) -> bool:
         """Whether the Discord connection is alive."""
 
-    async def delete_own_message(self, channel_id: int, message_id: int) -> bool:
-        """Delete a temporary message; False if it should be tried again."""
+    async def delete_own_message(self, channel_id: int, message_id: int) -> None:
+        """Make sure a temporary message is gone, or raise DeliveryError."""
 
 
 class Scheduler:
@@ -151,13 +151,25 @@ class Scheduler:
         """Delete temporary messages. Separate from the tick, which must never wait for Discord."""
         if not self._gateway.available():
             return
-        done = [
-            message_id
-            for channel_id, message_id in await self._tracker.due_cleanups()
-            if await self._gateway.delete_own_message(channel_id, message_id)
-        ]
-        if done:
-            await self._tracker.finish_cleanup(done)
+        for cleanup in await self._tracker.due_cleanups():
+            try:
+                async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
+                    await self._gateway.delete_own_message(cleanup.channel_id, cleanup.message_id)
+            except DeliveryError as error:
+                failure = error
+            except TimeoutError:
+                failure = DeliveryError("timeout", transient=True)
+            else:
+                await self._tracker.finish_cleanup(cleanup.message_id)
+                continue
+            await self._tracker.postpone_cleanup(
+                cleanup,
+                failure.category,
+                transient=failure.transient,
+                retry_after=failure.retry_after,
+            )
+            if failure.category != cleanup.last_error:  # once per problem, not on every retry
+                log.warning("temporary message not deleted", extra={"error": failure.category})
 
     async def drain(self, seconds: float) -> None:
         """Let alerts that are being sent finish, so that a restart does not repeat them."""

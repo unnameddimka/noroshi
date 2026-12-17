@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import sqlite3
 from dataclasses import replace
 
@@ -46,11 +47,14 @@ from noroshi.domain.schedule import (
 )
 from noroshi.domain.timeinput import to_minute
 from noroshi.storage.database import Database, transaction
-from noroshi.storage.repository import BossRow, CycleRow, Repository, Settings
+from noroshi.storage.repository import BossRow, CleanupRow, CycleRow, Repository, Settings
 
 log = logging.getLogger(__name__)
 
 PRUNE_BATCH = 500
+CLEANUP_BATCH = 20
+FIRST_CLEANUP_RETRY_SECONDS = 30
+MAX_CLEANUP_RETRY_SECONDS = 3600
 
 
 class Tracker:
@@ -305,14 +309,30 @@ class Tracker:
 
         await self._db.run(work)
 
-    async def due_cleanups(self, limit: int = 20) -> list[tuple[int, int]]:
+    async def due_cleanups(self) -> list[CleanupRow]:
         now = self._clock.now()
-        return await self._db.run(lambda db: self._repo(db).due_cleanups(now, limit))
+        return await self._db.run(lambda db: self._repo(db).due_cleanups(now, CLEANUP_BATCH))
 
-    async def finish_cleanup(self, message_ids: list[int]) -> None:
+    async def finish_cleanup(self, message_id: int) -> None:
         def work(db: sqlite3.Connection) -> None:
             with transaction(db):
-                self._repo(db).finish_cleanup(message_ids)
+                self._repo(db).finish_cleanup(message_id)
+
+        await self._db.run(work)
+
+    async def postpone_cleanup(
+        self, cleanup: CleanupRow, category: str, *, transient: bool, retry_after: float | None
+    ) -> None:
+        """Try again later, ever more rarely. The record stays until the message is gone."""
+        wait = MAX_CLEANUP_RETRY_SECONDS
+        if transient:
+            wait = min(wait, FIRST_CLEANUP_RETRY_SECONDS * 2 ** min(cleanup.attempts, 10))
+            wait = max(wait, math.ceil(retry_after or 0))
+        next_attempt_at = self._clock.now() + wait
+
+        def work(db: sqlite3.Connection) -> None:
+            with transaction(db):
+                self._repo(db).postpone_cleanup(cleanup.message_id, next_attempt_at, category)
 
         await self._db.run(work)
 

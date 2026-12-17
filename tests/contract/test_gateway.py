@@ -97,13 +97,18 @@ def test_a19_long_rate_limit_is_passed_on() -> None:
     assert (failure.transient, failure.retry_after) == (True, 99.5)
 
 
-async def test_cleanup_tolerates_missing_messages_and_retries_outages(bot: Bot) -> None:
+@pytest.mark.parametrize(("status", "transient"), [(503, True), (403, False)])
+async def test_a42_deletion_reports_failures_and_accepts_missing_messages(
+    bot: Bot, status: int, transient: bool
+) -> None:
     message_id = await bot.gateway.send_alert(alert())
-    bot.discord.fail("DELETE", ".*", http_error(503))
-    assert not await bot.gateway.delete_own_message(CHANNEL, message_id)
-    assert await bot.gateway.delete_own_message(CHANNEL, message_id)
+    bot.discord.fail("DELETE", ".*", http_error(status))
+    with pytest.raises(DeliveryError) as caught:
+        await bot.gateway.delete_own_message(CHANNEL, message_id)
+    assert caught.value.transient is transient
+    await bot.gateway.delete_own_message(CHANNEL, message_id)
     assert message_id not in bot.discord.messages
-    assert await bot.gateway.delete_own_message(CHANNEL, message_id)
+    await bot.gateway.delete_own_message(CHANNEL, message_id)  # already gone
 
 
 def test_largest_identifiers_fit_and_round_trip() -> None:

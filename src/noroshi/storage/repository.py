@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -67,6 +67,7 @@ _BOSS = ", ".join(BossRow.__slots__)
 _CYCLE = ", ".join(CycleRow.__slots__)
 _SETTINGS = ", ".join(Settings.__slots__)
 _DELIVERY = ", ".join(DeliveryRow.__slots__)
+_CLEANUP = "message_id, channel_id, attempts, last_error"
 
 
 def _boss(row: sqlite3.Row) -> BossRow:
@@ -80,6 +81,16 @@ def _cycle(row: sqlite3.Row) -> CycleRow:
     values["probable"] = bool(values["probable"])
     values["source"] = Source(values["source"])
     return CycleRow(**values)
+
+
+@dataclass(frozen=True, slots=True)
+class CleanupRow:
+    """A temporary message that still has to be deleted."""
+
+    message_id: int
+    channel_id: int
+    attempts: int
+    last_error: str | None
 
 
 class Repository:
@@ -366,22 +377,28 @@ class Repository:
 
     def schedule_cleanup(self, channel_id: int, message_id: int, delete_at: int) -> None:
         self._db.execute(
-            "INSERT OR IGNORE INTO message_cleanup (message_id, channel_id, delete_at)"
-            " VALUES (?, ?, ?)",
-            (message_id, channel_id, delete_at),
+            "INSERT OR IGNORE INTO feedback_cleanup"
+            " (message_id, guild_id, channel_id, delete_at, next_attempt_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (message_id, self.guild_id, channel_id, delete_at, delete_at),
         )
 
-    def due_cleanups(self, now: int, limit: int) -> list[tuple[int, int]]:
+    def due_cleanups(self, now: int, limit: int) -> list[CleanupRow]:
         rows = self._db.execute(
-            "SELECT channel_id, message_id FROM message_cleanup WHERE delete_at <= ?"
-            " ORDER BY delete_at LIMIT ?",
-            (now, limit),
+            f"SELECT {_CLEANUP} FROM feedback_cleanup"  # noqa: S608
+            " WHERE guild_id = ? AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?",
+            (self.guild_id, now, limit),
         )
-        return [(row["channel_id"], row["message_id"]) for row in rows]
+        return [CleanupRow(**dict(row)) for row in rows]
 
-    def finish_cleanup(self, message_ids: Iterable[int]) -> None:
-        self._db.executemany(
-            "DELETE FROM message_cleanup WHERE message_id = ?", [(m,) for m in message_ids]
+    def finish_cleanup(self, message_id: int) -> None:
+        self._db.execute("DELETE FROM feedback_cleanup WHERE message_id = ?", (message_id,))
+
+    def postpone_cleanup(self, message_id: int, next_attempt_at: int, error: str) -> None:
+        self._db.execute(
+            "UPDATE feedback_cleanup SET attempts = attempts + 1, next_attempt_at = ?,"
+            " last_error = ? WHERE message_id = ?",
+            (next_attempt_at, error, message_id),
         )
 
     # Retention

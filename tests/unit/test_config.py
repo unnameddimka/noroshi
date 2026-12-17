@@ -57,11 +57,23 @@ def test_a01_missing_required_value_is_rejected(name: str, value: str | None) ->
         ("NOROSHI_TICK_SECONDS", "0"),
         ("NOROSHI_BACKUP_DAYS", "6"),
         ("NOROSHI_LOG_LEVEL", "LOUD"),
+        ("NOROSHI_PANEL_FEEDBACK_SECONDS", "9"),
+        ("NOROSHI_PANEL_FEEDBACK_SECONDS", "86401"),
+        ("NOROSHI_PANEL_FEEDBACK_SECONDS", "0"),
+        ("NOROSHI_PANEL_FEEDBACK_SECONDS", "-1"),
+        ("NOROSHI_PANEL_FEEDBACK_SECONDS", "30.5"),
+        ("NOROSHI_PANEL_FEEDBACK_SECONDS", "off"),
     ],
 )
 def test_invalid_value_is_rejected(name: str, value: str) -> None:
     with pytest.raises(ConfigError, match=name):
         load_config({**REQUIRED, name: value})
+
+
+@pytest.mark.parametrize(("value", "seconds"), [("", 300), ("10", 10), ("86400", 86_400)])
+def test_a43_feedback_lifetime_default_and_boundaries(value: str, seconds: int) -> None:
+    env = {**REQUIRED, "NOROSHI_PANEL_FEEDBACK_SECONDS": value}
+    assert load_config(env).panel_feedback_seconds == seconds
 
 
 def test_token_is_read_and_trimmed(tmp_path: Path) -> None:

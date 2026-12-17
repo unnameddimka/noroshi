@@ -238,15 +238,92 @@ async def test_panel_is_requested_only_when_a_state_changes(bench: Bench) -> Non
     assert bench.changes == 2
 
 
-async def test_temporary_messages_are_deleted_once_when_due(bench: Bench) -> None:
+async def test_a41_temporary_messages_are_deleted_once_when_due(bench: Bench) -> None:
     await bench.rig.tracker.schedule_cleanup(CHANNEL, 7001, 300)
+    bench.rig.clock.advance(299)
     await bench.scheduler.clean_up()
-    bench.rig.clock.advance(300)
+    assert bench.gateway.delete_attempts == 0
+    bench.rig.clock.advance(1)
     bench.gateway.ready = False
     await bench.scheduler.clean_up()
     assert bench.gateway.deleted == []
     bench.gateway.ready = True
     await bench.scheduler.clean_up()
+    await bench.scheduler.clean_up()
+    assert bench.gateway.deleted == [(CHANNEL, 7001)]
+    assert bench.gateway.delete_attempts == 1
+
+
+async def cleanup_attempts(bench: Bench, seconds: int) -> list[int]:
+    """Run the cleanup worker for a while; return after how many seconds it tried to delete."""
+    start, times = bench.rig.clock.now(), []
+    for _ in range(seconds // 15):
+        before = bench.gateway.delete_attempts
+        await bench.scheduler.clean_up()
+        if bench.gateway.delete_attempts > before:
+            times.append(bench.rig.clock.now() - start)
+        bench.rig.clock.advance(15)
+    return times
+
+
+async def test_a42_outages_are_retried_ever_more_rarely(
+    bench: Bench, caplog: pytest.LogCaptureFixture
+) -> None:
+    await bench.rig.tracker.schedule_cleanup(CHANNEL, 7001, 0)
+    bench.gateway.undeletable[7001] = DeliveryError("http_503_0", transient=True)
+    assert await cleanup_attempts(bench, 900) == [0, 30, 90, 210, 450]
+    later = await cleanup_attempts(bench, 6 * HOUR)
+    assert later[-1] - later[-2] == HOUR
+    assert caplog.text.count("temporary message not deleted") == 1
+    del bench.gateway.undeletable[7001]
+    bench.rig.clock.advance(HOUR)
+    await bench.scheduler.clean_up()
+    assert bench.gateway.deleted == [(CHANNEL, 7001)]
+    assert await bench.rig.rows("SELECT * FROM feedback_cleanup") == []
+
+
+async def test_a42_discord_decides_the_earliest_retry(bench: Bench) -> None:
+    await bench.rig.tracker.schedule_cleanup(CHANNEL, 7001, 0)
+    bench.gateway.undeletable[7001] = DeliveryError("rate_limited", transient=True, retry_after=100)
+    assert await cleanup_attempts(bench, 120) == [0, 105]
+
+
+async def test_a42_missing_permission_keeps_the_record_and_blocks_nothing(bench: Bench) -> None:
+    for message_id in range(7001, 7031):  # more than one batch
+        await bench.rig.tracker.schedule_cleanup(CHANNEL, message_id, 0)
+        bench.gateway.undeletable[message_id] = DeliveryError("http_403_50001", transient=False)
+    bench.rig.clock.advance(1)
+    await bench.rig.tracker.schedule_cleanup(CHANNEL, 7500, 0)
+    await bench.rig.add()
+    for _ in range(2):
+        await bench.scheduler.clean_up()
+    assert bench.gateway.deleted == [(CHANNEL, 7500)]
+    assert await bench.rig.scalar("SELECT count(*) FROM feedback_cleanup") == 30
+    bench.rig.clock.set("2026-12-17 12:55")
+    await bench.tick()
+    assert len(bench.gateway.sent) == 1
+
+
+async def test_a42_hanging_deletion_is_abandoned(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def hang(*_: int) -> None:
+        await asyncio.Event().wait()
+
+    await bench.rig.tracker.schedule_cleanup(CHANNEL, 7001, 0)
+    monkeypatch.setattr(scheduler_module, "SEND_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr(bench.gateway, "delete_own_message", hang)
+    await bench.scheduler.clean_up()
+    (row,) = await bench.rig.rows("SELECT attempts, last_error FROM feedback_cleanup")
+    assert row == {"attempts": 1, "last_error": "timeout"}
+
+
+async def test_a42_waiting_deletion_survives_restart_and_retention(bench: Bench) -> None:
+    await bench.rig.tracker.schedule_cleanup(CHANNEL, 7001, 300)
+    await bench.rig.restart()
+    bench.build()
+    bench.rig.clock.advance(400 * DAY)
+    await bench.rig.tracker.prune(90, 7)
     await bench.scheduler.clean_up()
     assert bench.gateway.deleted == [(CHANNEL, 7001)]
 

@@ -24,6 +24,7 @@ from noroshi.application.model import (
     Committed,
     ConfirmationNeeded,
     CorrectEstimate,
+    DeleteBoss,
     Duplicate,
     Outcome,
     ReportDefeat,
@@ -283,7 +284,12 @@ class Flows:
     ) -> None:
         match outcome:
             case Committed():
-                await self.announce(interaction, reply, texts.committed(outcome, actor.user_id))
+                await self.announce(
+                    interaction,
+                    reply,
+                    texts.committed(outcome, actor.user_id),
+                    temporary=not isinstance(outcome.action, DeleteBoss),
+                )
             case ConfirmationNeeded():
                 embed, view = render.confirmation(outcome)
                 await reply.private(None, embed, view)
@@ -292,23 +298,34 @@ class Flows:
             case Duplicate():
                 await reply.private(texts.DUPLICATE)
 
-    async def announce(self, interaction: Interaction, reply: Reply, content: str) -> None:
-        """Publish a committed change. Failing to do so never undoes it: the panel follows."""
+    async def announce(
+        self, interaction: Interaction, reply: Reply, content: str, *, temporary: bool = False
+    ) -> None:
+        """Publish a committed change. Failing to do so never undoes it: the panel follows.
+
+        Temporary feedback, meant for player actions, is deleted later if it is in the panel's
+        channel, so that the pinned panel stays easy to find.
+        """
         self._on_change()
         try:
             message_id = await reply.public(content)
-            channel_id = interaction.channel_id
-            settings = await self.tracker.settings()
-            if message_id and channel_id and channel_id == settings.dashboard_channel_id:
-                # Keep the pinned panel in sight: feedback in its channel is temporary.
-                await self.tracker.schedule_cleanup(
-                    channel_id, message_id, self._panel_feedback_seconds
-                )
         except (discord.DiscordException, *NETWORK_ERRORS) as error:
             log.warning(
                 "committed change could not be announced",
                 extra={"error": classify(error).category},
             )
+            return
+        channel_id = interaction.channel_id
+        if not (temporary and message_id and channel_id):
+            return
+        try:
+            if channel_id == (await self.tracker.settings()).dashboard_channel_id:
+                await self.tracker.schedule_cleanup(
+                    channel_id, message_id, self._panel_feedback_seconds
+                )
+        except Exception:
+            # The change is committed and announced; the player must not be told otherwise.
+            log.exception("temporary message could not be recorded")
 
     # Components and dialogs
 

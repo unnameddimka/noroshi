@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 from noroshi.application.errors import DashboardChangedError
+from noroshi.application.ports import Alert
 from noroshi.discord_adapter import texts
 from noroshi.domain.schedule import State
 from tests.contract.conftest import Bot
@@ -188,16 +191,92 @@ async def test_a06_defeat_now_from_the_panel(bot: Bot) -> None:
     assert "討伐を登録しました" in feedback
 
 
-async def test_feedback_is_temporary_only_in_the_panel_channel(bot: Bot) -> None:
+async def test_a41_feedback_is_temporary_only_in_the_panel_channel(bot: Bot) -> None:
     boss = await bot.rig.add()
     card = await bot.card(boss)
     bot.rig.clock.set("2026-12-17 13:00:10")
     await bot.discord.click(card, "今、討伐した")
     bot.rig.clock.set("2026-12-17 14:00:20")
     await bot.discord.command("討伐", options={"ボス": f"id:{boss.id}"}, channel=CHANNEL)
-    (row,) = await bot.rig.rows("SELECT * FROM message_cleanup")
+    (row,) = await bot.rig.rows("SELECT * FROM feedback_cleanup")
     assert row["channel_id"] == PANEL_CHANNEL
     assert row["delete_at"] == jst("2026-12-17 13:05:10")
+
+
+async def clean_up(bot: Bot) -> None:
+    for row in await bot.rig.tracker.due_cleanups():
+        await bot.gateway.delete_own_message(row.channel_id, row.message_id)
+        await bot.rig.tracker.finish_cleanup(row.message_id)
+
+
+@pytest.mark.parametrize("alerts_in", [CHANNEL, PANEL_CHANNEL])
+async def test_a41_only_player_results_disappear(bot: Bot, alerts_in: int) -> None:
+    where = {"by": ADMIN, "channel": PANEL_CHANNEL}
+    panel = await bot.panel()
+    await bot.discord.command("通知先", options={"チャンネル": alerts_in}, **where)
+    times = {"リスポーン時間": "1", "出現予定": "12:30"}
+    await bot.discord.command("登録", options={"名前": "タラキン", **times}, **where)
+    await bot.discord.command("登録", options={"名前": "消すボス", **times}, **where)
+    await bot.discord.command("編集", options={"ボス": "タラキン", "リスポーン時間": "2"}, **where)
+    asked = await bot.discord.command("削除", options={"ボス": "消すボス"}, **where)
+    assert asked.original is not None
+    await bot.discord.click(asked.original, texts.CONFIRM_BUTTON, by=ADMIN)
+    bot.rig.clock.set("2026-12-17 12:30")
+    alert_id = await bot.gateway.send_alert(
+        Alert(
+            1, "タラキン", jst("2026-12-17 12:35"), False, "x", alerts_in, None, bot.rig.clock.now()
+        )
+    )
+    kept = set(bot.discord.messages)
+    # An administrator's report is a player action like any other.
+    await bot.discord.command("討伐", options={"ボス": "タラキン"}, **where)
+    bot.rig.clock.set("2026-12-17 14:30:10")
+    for name, options in (("未出現", {}), ("時刻修正", {"出現予定": "20:00"})):
+        asked = await bot.discord.command(
+            name, options={"ボス": "タラキン", **options}, channel=PANEL_CHANNEL
+        )
+        assert asked.original is not None
+        await bot.discord.click(asked.original, texts.CONFIRM_BUTTON)
+    audit = await bot.rig.rows("SELECT * FROM action_audit")
+    recorded = await bot.rig.rows("SELECT message_id FROM feedback_cleanup")
+    assert len(recorded) == 3
+    assert not kept & {row["message_id"] for row in recorded}
+    assert {panel, alert_id} <= kept
+    bot.rig.clock.advance(300)
+    await clean_up(bot)
+    assert not {row["message_id"] for row in recorded} & set(bot.discord.messages)
+    assert kept <= set(bot.discord.messages)
+    assert await bot.rig.rows("SELECT * FROM action_audit") == audit
+
+
+async def test_a42_recorded_deletion_is_not_retargeted_by_relocation(bot: Bot) -> None:
+    boss = await bot.rig.add()
+    await bot.panel()
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    await bot.discord.command("討伐", options={"ボス": boss.name}, channel=PANEL_CHANNEL)
+    (row,) = await bot.rig.rows("SELECT * FROM feedback_cleanup")
+    await bot.discord.command("パネル", by=ADMIN, options={"チャンネル": CHANNEL})
+    await bot.restart()
+    bot.rig.clock.advance(300)
+    (due,) = await bot.rig.tracker.due_cleanups()
+    assert (due.channel_id, due.message_id) == (PANEL_CHANNEL, row["message_id"])
+    await clean_up(bot)
+    assert row["message_id"] not in bot.discord.messages
+
+
+async def test_unrecorded_cleanup_does_not_look_like_a_failed_change(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_: int) -> None:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    boss = await bot.rig.add()
+    await bot.panel()
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    monkeypatch.setattr(bot.rig.tracker, "schedule_cleanup", broken)
+    answer = await bot.discord.command("討伐", options={"ボス": boss.name}, channel=PANEL_CHANNEL)
+    assert "討伐を登録しました" in bot.discord.text(answer.original)
+    assert all(texts.FAILED not in text for text in bot.discord.public(PANEL_CHANNEL))
 
 
 async def test_a14_controls_belong_to_one_person(bot: Bot) -> None:

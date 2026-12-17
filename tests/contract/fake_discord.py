@@ -177,6 +177,7 @@ class FakeDiscord:
         if kind in (4, 5):
             message = self._store(self._channels[token], data)
             answer.original = int(message["id"])
+            result["interaction"]["response_message_id"] = message["id"]
             result["resource"] = {"type": kind, "message": message}
         elif kind == 7:
             assert answer.original is not None

@@ -11,7 +11,7 @@ from noroshi.storage.backup import BackupError
 from noroshi.storage.database import Database, connect, transaction
 from noroshi.storage.schema import Migration, SchemaError, load_migrations
 from tests.integration.rig import Rig
-from tests.support import jst
+from tests.support import CHANNEL, GUILD, PANEL_CHANNEL, FakeClock, jst
 
 NOW = jst("2026-12-17 12:00")
 DAY = 86_400
@@ -36,14 +36,17 @@ async def test_connection_settings_are_durable(rig: Rig) -> None:
 async def test_a24_upgrade_takes_a_backup_first(rig: Rig, tmp_path: Path) -> None:
     boss = await rig.add()
     await rig.stop()
-    upgrade = Migration(2, "extra", "CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;\n")
+    current = len(load_migrations())
+    upgrade = Migration(
+        current + 1, "extra", "CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;\n"
+    )
     database = Database(rig.path)
     backups = tmp_path / "backups"
-    assert await database.open(NOW, backups, [*load_migrations(), upgrade]) == [2]
+    assert await database.open(NOW, backups, [*load_migrations(), upgrade]) == [current + 1]
     await database.close()
     (saved,) = backups.iterdir()
     assert saved.name.startswith("noroshi-pre-migration-")
-    assert backup.verify(saved) == 1
+    assert backup.verify(saved) == current
     with closing(sqlite3.connect(saved)) as connection:
         assert connection.execute("SELECT id FROM bosses").fetchall() == [(boss.id,)]
     # The older application refuses the upgraded database instead of guessing.
@@ -60,21 +63,56 @@ async def test_failed_migration_leaves_the_database_unchanged(rig: Rig) -> None:
     await rig.add()
     before = await rig.dump()
     await rig.stop()
+    number = len(load_migrations()) + 1
     broken = Migration(
-        2, "broken", "CREATE TABLE extra (id INTEGER);\nINSERT INTO absent VALUES (1);\n"
+        number, "broken", "CREATE TABLE extra (id INTEGER);\nINSERT INTO absent VALUES (1);\n"
     )
-    with pytest.raises(SchemaError, match="migration 2 failed"):
+    with pytest.raises(SchemaError, match=f"migration {number} failed"):
         await Database(rig.path).open(NOW, migrations=[*load_migrations(), broken])
     await rig.start()
     assert await rig.dump() == before
     assert await rig.rows("SELECT name FROM sqlite_master WHERE name = 'extra'") == []
 
 
+async def test_a42_upgrade_keeps_deletions_recorded_by_the_first_version(tmp_path: Path) -> None:
+    path = tmp_path / "old.sqlite3"
+    old = Database(path)
+    await old.open(NOW, migrations=load_migrations()[:1])
+
+    def fill(db: sqlite3.Connection) -> None:
+        db.execute(
+            "INSERT INTO guild_settings (guild_id, server_label, dashboard_channel_id, updated_at)"
+            " VALUES (?, 'x', ?, ?)",
+            (GUILD, PANEL_CHANNEL, NOW),
+        )
+        db.execute("INSERT INTO message_cleanup VALUES (7001, ?, ?)", (CHANNEL, NOW + 300))
+
+    await old.run(fill)
+    await old.close()
+    rig = Rig(path, FakeClock(NOW))
+    await rig.start()
+    assert await rig.rows("SELECT * FROM feedback_cleanup") == [
+        {
+            "message_id": 7001,
+            "guild_id": GUILD,
+            "channel_id": CHANNEL,
+            "delete_at": NOW + 300,
+            "attempts": 0,
+            "next_attempt_at": NOW + 300,
+            "last_error": None,
+        }
+    ]
+    assert await rig.tracker.due_cleanups() == []
+    rig.clock.advance(300)
+    assert [row.message_id for row in await rig.tracker.due_cleanups()] == [7001]
+    await rig.stop()
+
+
 async def test_edited_migration_is_detected(rig: Rig) -> None:
-    first = load_migrations()[0]
+    first, *others = load_migrations()
     edited = Migration(first.version, first.name, first.sql + "-- changed\n")
     with pytest.raises(SchemaError, match="changed"):
-        await Database(rig.path).open(NOW, migrations=[edited])
+        await Database(rig.path).open(NOW, migrations=[edited, *others])
 
 
 def test_transaction_rolls_back_on_error(tmp_path: Path) -> None:

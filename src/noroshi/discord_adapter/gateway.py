@@ -138,13 +138,11 @@ class DiscordGateway:
                 "administrators could not be notified", extra={"error": classify(error).category}
             )
 
-    async def delete_own_message(self, channel_id: int, message_id: int) -> bool:
-        """Delete a message this bot recorded as its own; False if it should be tried again."""
+    async def delete_own_message(self, channel_id: int, message_id: int) -> None:
+        """Delete a message this bot recorded as its own. One that is already gone is fine."""
         try:
             await self.channel(channel_id).get_partial_message(message_id).delete()
+        except discord.NotFound:
+            return
         except (discord.DiscordException, *NETWORK_ERRORS) as error:
-            failure = classify(error)
-            if failure.transient:
-                return False
-            log.info("temporary message was not deleted", extra={"error": failure.category})
-        return True
+            raise classify(error) from error
