@@ -45,3 +45,9 @@ Keep exact same-value no-op semantics, actual defeat reporting, automatic advanc
 Example: a recorded warning for ordinary 14:00:10 remains valid after correction to ordinary 14:00:00 on the same JST date. A recorded probable warning for 14:00:00 does not satisfy an ordinary replacement at 14:00:00. A suspended timer recovered at the same displayed minute receives independent eligibility. Moving to 14:01 is material. In every case, scheduling and window calculations use exact seconds.
 
 On 2026-12-17 the human developer concluded triage, accepted this amendment and authorized publication and return to Intent → Specification. The existing candidate `89f965c` and its review evidence are retained. The specification, plan and implementation have not yet been amended by this record.
+
+## Specification integration — 2026-12-17
+
+The developer authorized integration of the accepted change and transition to Planning. D16 records the decision and rationale; §2.1 links correction cycle creation to §4.1; §4 and §4.1 define materiality, durable reuse of recorded successful delivery, independent eligibility otherwise, existing warning-window and second-precision constraints, and unchanged in-flight limitations. A46 covers the accepted scenarios; A01–A45 remain unchanged. The independent review scope includes A46. No intent, plan or implementation change is made by this integration.
+
+English specification blob: `fb185dca86dd26263d3b66b9f509372b569c7748`; Japanese specification blob: `11e817092810bb318a73ceaead119cab8be8ce6f`. Both are included in the same commit as this record. Plan propagation, implementation delta and subsequent verification remain pending.

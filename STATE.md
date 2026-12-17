@@ -1,37 +1,38 @@
 # STATE.md — Current development state
 
-**Active transition:** Intent → Specification  
-**Active stage:** Specification (Amendment 006 integration)  
-**Transition authority:** Human project developer on 2026-12-17 concluded triage of OBS-001, accepted Amendment 006 and explicitly authorized publication and return to Specification.  
-**Work status:** Intent unchanged. Amendment 006 accepted; both active specifications await integration. Plan and implementation propagation pending. Prior local review cycle completed for its five findings; P07 as a whole remains incomplete.  
-**Next required transition:** Specification → Plan, on explicit human authorization after both living specifications are reconciled.
+**Active transition:** Specification → Plan  
+**Active stage:** Plan (remaining-work delta for Amendment 006)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to integrate Amendment 006 into both specifications, publish and move to Plan.  
+**Work status:** Intent unchanged; Amendment 006 integrated in both living specifications (D16, §2.1, §4/§4.1, A46). Plan and implementation propagation pending. Prior local review cycle completed for its five findings; P07 as a whole remains incomplete.  
+**Next required transition:** Plan → Implementation, on explicit human authorization after both remaining-work plans are reconciled.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose; unchanged |
-| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and impact assessment |
+| doc/spec.md, doc/ja/spec.md | Integrated specification, 46 acceptance criteria |
+| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and completed specification integration record |
 | doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Observation and concluded triage |
 | doc/review/001-candidate-8c531dc.md, doc/ja/review/001-candidate-8c531dc.md | Completed static recheck of the five local findings |
-| Existing plan, candidate 89f965c, tests and operations | Read-only context for reconciliation |
+| Candidate 89f965c, tests and operations | Existing implementation and evidence; read-only context |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Specification work
+## Outgoing artifacts — READ-WRITE within authorized Plan work
 
 | Artifact | Role |
 |---|---|
-| doc/spec.md, doc/ja/spec.md | Integrate the accepted contract and acceptance coverage |
-| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Factual integration record |
+| doc/plan.md, doc/ja/plan.md | Reconcile remaining-work plan and traceability for all 46 acceptance criteria |
+| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Factual plan integration record |
 | STATE.md | Factual progress and remaining propagation; transitions on human authorization |
 
-Do not modify intent, plan, implementation, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
+Do not modify intent, specification, implementation, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
 
 ## Pending propagation and rationale
 
-Amendment 006 is accepted, not yet integrated. For a manual correction creating a replacement cycle, materiality for notifications is a change in the full displayed JST calendar date/minute, probable attribute, or recovery of a suspended timer. Material changes have independent eligibility in the normal warning window. Otherwise a recorded successful warning may satisfy the replacement cycle; absent successful delivery, normal eligibility remains. Retain all exact-second scheduling, ordinary no-op, actual-defeat, automatic advancement, confirmation and durable delivery rules. Avoid redundant role pings for hidden-second adjustments while making certainty changes meaningful. No schema or UI change anticipated.
+The active specifications now define materiality for notification purposes after manual correction creating a replacement cycle. Changes in full displayed JST calendar date/minute, probable attribute, or recovery of a suspended timer require independent eligibility in the normal warning window. Otherwise reuse a durably recorded successful warning; absent recorded success, normal eligibility remains. Retain exact-second scheduling, ordinary no-op, actual-defeat, automatic advancement, confirmation and durable delivery rules. Avoid redundant role pings for hidden-second adjustments while making certainty changes meaningful. No schema or UI change anticipated.
 
-Specification: clarify §4 and correction relationship, add acceptance coverage. Plan: remaining delta only. Implementation: tighten existing manual-correction delivery reuse condition, extend tests, run regression and publish corrected candidate. Verification: check affected behavior and prior evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending. The 45 existing acceptance criteria remain binding until specification integration adds coverage.
+Plan: remaining delta only, with all 46 criteria mapped to retained evidence and outstanding work; do not repeat completed R01–R03 as new implementation work. Implementation: tighten existing manual-correction delivery reuse condition, extend tests, run regression and publish corrected candidate. Verification: check affected behavior and prior evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending. A01–A45 are unchanged; A46 is new. The previous plan predates A46 and must be reconciled before implementation.
 
 ## Review evidence and outstanding verification
 
@@ -84,11 +85,11 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 |---|---|
 | Intent | Current, unaffected |
 | Triage | Concluded; OBS-001 accepted as Amendment 006 |
-| Specification | Active; bilingual integration pending |
-| Plan | Pending remaining-work delta |
+| Specification | Current; bilingual integration complete; 46 acceptance criteria |
+| Plan | Active; remaining-work delta pending |
 | Implementation | Prior corrections complete; Amendment 006 delta pending |
 | Verification | Five findings Verified on 89f965c; P07 incomplete, recheck affected behavior on next candidate |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
 
-At specification completion, report changes and remaining propagation; the human authorizes the next stage.
+At plan completion, report remaining work, acceptance traceability and outstanding blockers; the human authorizes the next stage.
