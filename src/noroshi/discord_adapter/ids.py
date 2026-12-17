@@ -1,0 +1,141 @@
+"""Versioned component and modal identifiers.
+
+Everything a control needs is encoded in its custom ID, so controls keep working after a restart
+and no per-message state is kept. The first field is the format version: change it whenever the
+meaning of the fields changes, and old controls are then rejected instead of misread.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from enum import StrEnum
+
+from noroshi.application.model import Binding
+
+VERSION = "n1"
+MAX_CUSTOM_ID = 100
+
+
+class PanelControl(StrEnum):
+    SELECT = "select"
+    FIND = "find"
+    LIST = "list"
+    HELP = "help"
+
+
+class Verb(StrEnum):
+    DEFEAT_NOW = "now"
+    DEFEAT_AT = "at"
+    CORRECT = "fix"
+    NOT_APPEARED = "none"
+
+
+@dataclass(frozen=True, slots=True)
+class PanelId:
+    """A control on the shared panel of one generation."""
+
+    generation: int
+    control: PanelControl
+
+
+@dataclass(frozen=True, slots=True)
+class ListPageId:
+    page: int
+
+
+@dataclass(frozen=True, slots=True)
+class PickerPageId:
+    page: int
+
+
+@dataclass(frozen=True, slots=True)
+class PickerSelectId:
+    """The private boss selector."""
+
+
+@dataclass(frozen=True, slots=True)
+class PickerSearchId:
+    """The button that opens the search dialog, and the dialog itself."""
+
+
+@dataclass(frozen=True, slots=True)
+class ActionId:
+    """A button or time dialog for one boss, bound to its user and to what was shown."""
+
+    verb: Verb
+    user_id: int
+    binding: Binding
+
+
+@dataclass(frozen=True, slots=True)
+class ConfirmId:
+    token: str
+    accept: bool
+
+
+type ControlId = (
+    PanelId | ListPageId | PickerPageId | PickerSelectId | PickerSearchId | ActionId | ConfirmId
+)
+
+_NUMBER = r"\d{1,19}"
+_PATTERNS = {
+    "panel": re.compile(rf"({_NUMBER}):(select|find|list|help)", re.ASCII),
+    "list": re.compile(r"(\d{1,6})", re.ASCII),
+    "page": re.compile(r"(\d{1,6})", re.ASCII),
+    "pick": re.compile(r"(boss)"),
+    "search": re.compile(r"(boss)"),
+    "act": re.compile(
+        rf"(now|at|fix|none):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER})", re.ASCII
+    ),
+    "confirm": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
+}
+
+
+def encode(control: ControlId) -> str:
+    match control:
+        case PanelId(generation, name):
+            body = f"panel:{generation}:{name}"
+        case ListPageId(page):
+            body = f"list:{page}"
+        case PickerPageId(page):
+            body = f"page:{page}"
+        case PickerSelectId():
+            body = "pick:boss"
+        case PickerSearchId():
+            body = "search:boss"
+        case ActionId(verb, user_id, b):
+            body = (
+                f"act:{verb}:{user_id}:{b.boss_id}:{b.occurrence_id}"
+                f":{b.revision}:{b.human_revision}"
+            )
+        case ConfirmId(token, accept):
+            body = f"confirm:{'yes' if accept else 'no'}:{token}"
+    return f"{VERSION}:{body}"
+
+
+def decode(custom_id: str) -> ControlId | None:
+    """Parse a custom ID; None for anything this version did not produce."""
+    version, _, rest = custom_id.partition(":")
+    kind, _, body = rest.partition(":")
+    pattern = _PATTERNS.get(kind)
+    match = pattern.fullmatch(body) if pattern and version == VERSION else None
+    if match is None:
+        return None
+    fields = match.groups()
+    match kind:
+        case "panel":
+            return PanelId(int(fields[0]), PanelControl(fields[1]))
+        case "list":
+            return ListPageId(int(fields[0]))
+        case "page":
+            return PickerPageId(int(fields[0]))
+        case "pick":
+            return PickerSelectId()
+        case "search":
+            return PickerSearchId()
+        case "act":
+            user_id, *binding = map(int, fields[1:])
+            return ActionId(Verb(fields[0]), user_id, Binding(*binding))
+        case _:
+            return ConfirmId(fields[1], fields[0] == "yes")

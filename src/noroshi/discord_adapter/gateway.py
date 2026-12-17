@@ -1,0 +1,129 @@
+"""Outgoing Discord operations that do not belong to one interaction."""
+
+from __future__ import annotations
+
+import logging
+import math
+
+import aiohttp
+import discord
+
+from noroshi.application.ports import Alert, DeliveryError
+from noroshi.discord_adapter import texts
+
+log = logging.getLogger(__name__)
+
+NOTIFICATION_PERMISSIONS = ("view_channel", "send_messages", "embed_links", "read_message_history")
+PANEL_PERMISSIONS = (*NOTIFICATION_PERMISSIONS, "pin_messages")
+NETWORK_ERRORS = (aiohttp.ClientError, TimeoutError, OSError)
+
+
+def classify(error: Exception) -> DeliveryError:
+    """Turn a library error into a retry decision with a secret-free category."""
+    if isinstance(error, discord.RateLimited):
+        return DeliveryError("rate_limited", transient=True, retry_after=error.retry_after)
+    if isinstance(error, discord.HTTPException):
+        transient = error.status >= 500 or error.status == 429
+        return DeliveryError(f"http_{error.status}_{error.code}", transient=transient)
+    if isinstance(error, NETWORK_ERRORS):
+        return DeliveryError(f"network_{type(error).__name__}", transient=True)
+    return DeliveryError(f"unexpected_{type(error).__name__}", transient=False)
+
+
+class DiscordGateway:
+    """Alerts, administrator notices, cleanup and permission checks for the configured guild."""
+
+    def __init__(self, client: discord.Client, guild_id: int) -> None:
+        self._client = client
+        self._guild_id = guild_id
+        self._role_problem: int | None = None
+
+    @property
+    def guild(self) -> discord.Guild | None:
+        return self._client.get_guild(self._guild_id)
+
+    def available(self) -> bool:
+        return self._client.is_ready() and not self._client.is_closed()
+
+    def connected(self) -> bool:
+        """Ready, and the gateway is answering heartbeats."""
+        return self.available() and math.isfinite(self._client.latency)
+
+    def channel(self, channel_id: int) -> discord.PartialMessageable:
+        return self._client.get_partial_messageable(channel_id, guild_id=self._guild_id)
+
+    def missing_permissions(
+        self, channel: discord.TextChannel, required: tuple[str, ...]
+    ) -> list[str]:
+        granted = channel.permissions_for(channel.guild.me)
+        return [name for name in required if not getattr(granted, name)]
+
+    def channel_exists(self, channel_id: int) -> bool | None:
+        """None while the guild is not cached and nothing can be said."""
+        guild = self.guild
+        return None if guild is None else guild.get_channel(channel_id) is not None
+
+    def role_mentionable(self, role: discord.Role, channel_id: int | None) -> bool:
+        if role.mentionable:
+            return True
+        channel = role.guild.get_channel(channel_id) if channel_id else None
+        if channel is not None:
+            return channel.permissions_for(role.guild.me).mention_everyone
+        return role.guild.me.guild_permissions.mention_everyone
+
+    def _usable_role(self, alert: Alert) -> int | None:
+        """The configured role if it can be mentioned; the alert is sent without it otherwise."""
+        if alert.role_id is None or self.guild is None:
+            return None
+        role = self.guild.get_role(alert.role_id)
+        usable = role is not None and not role.is_default()
+        if role is not None and usable and self.role_mentionable(role, alert.channel_id):
+            self._role_problem = None
+            return role.id
+        if self._role_problem != alert.role_id:
+            self._role_problem = alert.role_id
+            log.warning("notification role cannot be mentioned; alerting without a mention")
+        return None
+
+    async def send_alert(self, alert: Alert) -> int:
+        text = texts.alert(
+            alert.boss_name, alert.expected_at, alert.probable, alert.server_label, alert.now
+        )
+        mentions = discord.AllowedMentions.none()
+        role_id = self._usable_role(alert)
+        if role_id is not None:
+            text = f"<@&{role_id}>\n{text}"
+            mentions = discord.AllowedMentions(
+                everyone=False, users=False, roles=[discord.Object(role_id)], replied_user=False
+            )
+        try:
+            # Discord drops a repeated nonce for a few minutes, which makes a duplicate after an
+            # ambiguous failure less likely. It is not a guarantee.
+            message = await self.channel(alert.channel_id).send(
+                text, allowed_mentions=mentions, nonce=f"noroshi-{alert.cycle_id}"
+            )
+        except Exception as error:
+            raise classify(error) from error
+        return message.id
+
+    async def notify_panel_problem(self, notification_channel_id: int, panel_channel: int) -> None:
+        """Best effort, without mentioning anyone."""
+        try:
+            await self.channel(notification_channel_id).send(
+                texts.panel_degraded(panel_channel), allowed_mentions=discord.AllowedMentions.none()
+            )
+        except (discord.DiscordException, *NETWORK_ERRORS) as error:
+            log.warning(
+                "administrators could not be notified", extra={"error": classify(error).category}
+            )
+
+    async def delete_own_message(self, channel_id: int, message_id: int) -> bool:
+        """Delete a message this bot recorded as its own; False if it should be tried again."""
+        try:
+            await self.channel(channel_id).get_partial_message(message_id).delete()
+        except (discord.DiscordException, *NETWORK_ERRORS) as error:
+            failure = classify(error)
+            if failure.transient:
+                return False
+            log.info("temporary message was not deleted", extra={"error": failure.category})
+        return True

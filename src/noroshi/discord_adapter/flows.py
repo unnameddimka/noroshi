@@ -1,0 +1,449 @@
+"""What happens when someone runs a command, presses a button or submits a dialog."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+import discord
+
+from noroshi.application.errors import (
+    BossGoneError,
+    ConfirmationGoneError,
+    DashboardChangedError,
+    NotAllowedError,
+    StaleActionError,
+)
+from noroshi.application.model import (
+    Action,
+    Actor,
+    Binding,
+    BossView,
+    Committed,
+    ConfirmationNeeded,
+    CorrectEstimate,
+    Duplicate,
+    Outcome,
+    ReportDefeat,
+    ReportNonAppearance,
+    Unchanged,
+)
+from noroshi.application.ports import Clock
+from noroshi.application.tracker import Tracker
+from noroshi.discord_adapter import render, texts
+from noroshi.discord_adapter.dashboard import Dashboard
+from noroshi.discord_adapter.gateway import NETWORK_ERRORS, DiscordGateway, classify
+from noroshi.discord_adapter.ids import (
+    ActionId,
+    ConfirmId,
+    ControlId,
+    ListPageId,
+    PanelControl,
+    PanelId,
+    PickerPageId,
+    PickerSearchId,
+    PickerSelectId,
+    Verb,
+    decode,
+)
+from noroshi.domain.errors import DomainError
+from noroshi.domain.names import normalize_name, rank_matches
+from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst
+
+log = logging.getLogger(__name__)
+
+Interaction = discord.Interaction[discord.Client]
+
+# Discord drops an interaction that is not acknowledged within three seconds.
+DEFER_AFTER_SECONDS = 1.5
+BOSS_VALUE = "id:"
+_MENTIONS = discord.AllowedMentions.none()
+
+
+class Reply:
+    """Answers one interaction exactly once, however long the work behind it takes.
+
+    A private answer replaces the private message an interaction came from; otherwise it is a new
+    message that only its user can see.
+    """
+
+    def __init__(self, interaction: Interaction) -> None:
+        self._interaction = interaction
+        message = interaction.message
+        self._replaces = message is not None and message.flags.ephemeral
+        self._used = False
+
+    async def defer(self) -> None:
+        if not self._interaction.response.is_done():
+            if self._replaces:
+                await self._interaction.response.defer()
+            else:
+                await self._interaction.response.defer(ephemeral=True, thinking=True)
+
+    async def private(
+        self,
+        content: str | None = None,
+        embed: discord.Embed | None = None,
+        view: discord.ui.View | None = None,
+    ) -> None:
+        self._used = True
+        response = self._interaction.response
+        embeds = [embed] if embed else []
+        if response.is_done():
+            await self._interaction.edit_original_response(
+                content=content, embeds=embeds, view=view, allowed_mentions=_MENTIONS
+            )
+        elif self._replaces:
+            await response.edit_message(
+                content=content, embeds=embeds, view=view, allowed_mentions=_MENTIONS
+            )
+        else:
+            await response.send_message(
+                content,
+                embeds=embeds,
+                view=view or discord.utils.MISSING,
+                ephemeral=True,
+                allowed_mentions=_MENTIONS,
+            )
+
+    async def public(self, content: str) -> int | None:
+        """Tell the channel about a committed change and return the message ID."""
+        if not self._replaces and not self._interaction.response.is_done():
+            self._used = True
+            sent = await self._interaction.response.send_message(
+                content, allowed_mentions=_MENTIONS
+            )
+            return sent.message_id
+        if not self._used:
+            await self.private(texts.DONE)
+        message = await self._interaction.followup.send(
+            content, ephemeral=False, wait=True, allowed_mentions=_MENTIONS
+        )
+        return message.id
+
+
+class Flows:
+    def __init__(
+        self,
+        tracker: Tracker,
+        dashboard: Dashboard,
+        gateway: DiscordGateway,
+        clock: Clock,
+        *,
+        panel_feedback_seconds: int,
+        on_change: Callable[[], None],
+    ) -> None:
+        self.tracker = tracker
+        self.dashboard = dashboard
+        self.gateway = gateway
+        self.clock = clock
+        self._panel_feedback_seconds = panel_feedback_seconds
+        self._on_change = on_change
+
+    @staticmethod
+    def actor(interaction: Interaction) -> Actor:
+        """Identity and permissions as Discord sent them with this very interaction."""
+        granted = interaction.permissions
+        return Actor(
+            user_id=interaction.user.id,
+            guild_id=interaction.guild_id,
+            is_admin=granted.administrator or granted.manage_guild,
+            interaction_id=interaction.id,
+        )
+
+    async def guard(
+        self,
+        interaction: Interaction,
+        work: Callable[[Actor, Reply], Awaitable[None]],
+        *,
+        admin: bool = False,
+    ) -> None:
+        """Authorize, run the work, defer if it is slow, and explain every refusal."""
+        actor, reply = self.actor(interaction), Reply(interaction)
+
+        async def run() -> None:
+            self.tracker.authorize(actor)
+            if admin and not actor.is_admin:
+                await reply.private(texts.ADMIN_ONLY)
+                return
+            await work(actor, reply)
+
+        task = asyncio.ensure_future(run())
+        try:
+            done, _ = await asyncio.wait({task}, timeout=DEFER_AFTER_SECONDS)
+            if not done:
+                try:
+                    await reply.defer()
+                except (discord.DiscordException, *NETWORK_ERRORS) as error:
+                    # The work goes on: what it commits still reaches the panel.
+                    log.warning(
+                        "interaction could not be deferred",
+                        extra={"error": classify(error).category},
+                    )
+            await task
+        except Exception as error:
+            await self._explain(interaction, reply, actor, error)
+        finally:
+            # Only on shutdown: a started database write still runs to completion.
+            if not task.done():
+                task.cancel()
+
+    async def _explain(
+        self, interaction: Interaction, reply: Reply, actor: Actor, error: Exception
+    ) -> None:
+        try:
+            match error:
+                case DomainError():
+                    await reply.private(f"⚠️ {texts.INVALID[error.code]}")
+                case NotAllowedError():
+                    await reply.private(texts.NOT_ALLOWED)
+                case BossGoneError():
+                    await reply.private(texts.BOSS_GONE)
+                case StaleActionError():
+                    await self.show_boss(reply, actor, error.boss, f"⚠️ {texts.STALE}")
+                case ConfirmationGoneError():
+                    await reply.private(texts.CONFIRMATION_GONE)
+                case DashboardChangedError():
+                    await reply.private(texts.DASHBOARD_CHANGED)
+                case _:
+                    log.error(
+                        "interaction failed",
+                        exc_info=error,
+                        extra={"interaction_type": interaction.type.name},
+                    )
+                    await reply.private(texts.FAILED)
+        except (discord.DiscordException, *NETWORK_ERRORS) as failure:
+            log.warning(
+                "interaction could not be answered", extra={"error": classify(failure).category}
+            )
+
+    # Choosing a boss
+
+    async def suggestions(self, interaction: Interaction, current: str) -> list[BossView]:
+        actor = self.actor(interaction)
+        try:
+            return (await self.tracker.search(actor, current))[: render.OPTION_LIMIT]
+        except NotAllowedError:
+            return []
+
+    async def resolve(self, reply: Reply, actor: Actor, value: str) -> BossView | None:
+        """A boss chosen from the suggestions, or typed exactly. Anything else is not guessed."""
+        identifier = value.removeprefix(BOSS_VALUE)
+        if value.startswith(BOSS_VALUE) and identifier.isascii() and identifier.isdigit():
+            if len(identifier) > 18:
+                raise BossGoneError
+            return await self.tracker.boss(actor, int(identifier))
+        matches = await self.tracker.search(actor, value)
+        if matches and matches[0].normalized_name == normalize_name(value):
+            return matches[0]
+        names = [boss.name for boss in matches[:5]] if value.strip() else []
+        await reply.private(texts.choose_from(names, len(matches) > len(names)))
+        return None
+
+    # Showing information
+
+    async def show_boss(
+        self, reply: Reply, actor: Actor, boss: BossView, note: str | None = None
+    ) -> None:
+        embed, view = render.boss_card(boss, self.clock.now(), actor.user_id)
+        await reply.private(note, embed, view)
+
+    async def show_list(self, reply: Reply, page: int) -> None:
+        embed, view = render.boss_list(await self.tracker.overview(), page)
+        await reply.private(None, embed, view)
+
+    async def show_next(self, reply: Reply) -> None:
+        overview = await self.tracker.overview()
+        if overview.upcoming:
+            await reply.private(texts.next_boss(overview.upcoming[0], overview.now))
+        else:
+            await reply.private(texts.no_next_boss(len(overview.unresolved)))
+
+    async def show_picker(self, reply: Reply, page: int) -> None:
+        content, view = render.picker((await self.tracker.overview()).bosses, page)
+        await reply.private(content, None, view)
+
+    # Changing timers
+
+    async def act(
+        self,
+        interaction: Interaction,
+        reply: Reply,
+        actor: Actor,
+        action: Action,
+        binding: Binding | None = None,
+    ) -> None:
+        outcome = await self.tracker.submit(actor, action, binding)
+        await self.show_outcome(interaction, reply, actor, outcome)
+
+    async def show_outcome(
+        self, interaction: Interaction, reply: Reply, actor: Actor, outcome: Outcome
+    ) -> None:
+        match outcome:
+            case Committed():
+                await self.announce(interaction, reply, texts.committed(outcome, actor.user_id))
+            case ConfirmationNeeded():
+                embed, view = render.confirmation(outcome)
+                await reply.private(None, embed, view)
+            case Unchanged(boss=boss):
+                await self.show_boss(reply, actor, boss, texts.UNCHANGED)
+            case Duplicate():
+                await reply.private(texts.DUPLICATE)
+
+    async def announce(self, interaction: Interaction, reply: Reply, content: str) -> None:
+        """Publish a committed change. Failing to do so never undoes it: the panel follows."""
+        self._on_change()
+        try:
+            message_id = await reply.public(content)
+            channel_id = interaction.channel_id
+            settings = await self.tracker.settings()
+            if message_id and channel_id and channel_id == settings.dashboard_channel_id:
+                # Keep the pinned panel in sight: feedback in its channel is temporary.
+                await self.tracker.schedule_cleanup(
+                    channel_id, message_id, self._panel_feedback_seconds
+                )
+        except (discord.DiscordException, *NETWORK_ERRORS) as error:
+            log.warning(
+                "committed change could not be announced",
+                extra={"error": classify(error).category},
+            )
+
+    # Components and dialogs
+
+    async def on_component(self, interaction: Interaction) -> None:
+        received_at = self.clock.now()
+        data: Any = interaction.data or {}
+        control = decode(str(data.get("custom_id", "")))
+
+        async def work(actor: Actor, reply: Reply) -> None:
+            if control is None:
+                await reply.private(texts.OLD_PANEL)
+            elif interaction.type is discord.InteractionType.modal_submit:
+                await self._on_dialog(interaction, reply, actor, control, received_at)
+            else:
+                values = [str(value) for value in data.get("values", [])]
+                await self._on_control(interaction, reply, actor, control, values, received_at)
+
+        await self.guard(interaction, work)
+
+    async def _on_control(
+        self,
+        interaction: Interaction,
+        reply: Reply,
+        actor: Actor,
+        control: ControlId,
+        values: list[str],
+        received_at: int,
+    ) -> None:
+        match control:
+            case PanelId():
+                settings = await self.tracker.settings()
+                message_id = interaction.message.id if interaction.message else None
+                active = (settings.dashboard_generation, settings.dashboard_message_id)
+                if (control.generation, message_id) != active:
+                    await reply.private(texts.OLD_PANEL)
+                elif control.control is PanelControl.SELECT:
+                    await self._show_selected(reply, actor, values)
+                elif control.control is PanelControl.FIND:
+                    await self.show_picker(reply, 1)
+                elif control.control is PanelControl.LIST:
+                    await self.show_list(reply, 1)
+                else:
+                    await reply.private(None, render.help_embed())
+            case ListPageId(page=page):
+                await self.show_list(reply, page)
+            case PickerPageId(page=page):
+                await self.show_picker(reply, page)
+            case PickerSelectId():
+                await self._show_selected(reply, actor, values)
+            case PickerSearchId():
+                await interaction.response.send_modal(render.search_dialog())
+            case ActionId():
+                await self._on_action(interaction, reply, actor, control, received_at)
+            case ConfirmId(token=token, accept=accept):
+                try:
+                    if accept:
+                        outcome = await self.tracker.confirm(actor, token)
+                        await self.show_outcome(interaction, reply, actor, outcome)
+                    else:
+                        await self.tracker.cancel(actor, token)
+                        await reply.private(texts.CANCELLED)
+                except NotAllowedError:
+                    await reply.private(texts.NOT_YOURS)
+
+    async def _show_selected(self, reply: Reply, actor: Actor, values: list[str]) -> None:
+        value = values[0] if values else ""
+        if not (value.isascii() and value.isdigit() and len(value) <= 18):
+            raise BossGoneError
+        await self.show_boss(reply, actor, await self.tracker.boss(actor, int(value)))
+
+    async def _on_action(
+        self,
+        interaction: Interaction,
+        reply: Reply,
+        actor: Actor,
+        control: ActionId,
+        received_at: int,
+    ) -> None:
+        if control.user_id != actor.user_id:
+            await reply.private(texts.NOT_YOURS)
+            return
+        boss_id = control.binding.boss_id
+        match control.verb:
+            case Verb.DEFEAT_NOW:
+                action: Action = ReportDefeat(boss_id, DefeatTime(received_at, manual=False))
+                await self.act(interaction, reply, actor, action, control.binding)
+            case Verb.NOT_APPEARED:
+                await self.act(
+                    interaction, reply, actor, ReportNonAppearance(boss_id), control.binding
+                )
+            case Verb.DEFEAT_AT | Verb.CORRECT:
+                await interaction.response.send_modal(render.time_dialog(control))
+
+    async def _on_dialog(
+        self,
+        interaction: Interaction,
+        reply: Reply,
+        actor: Actor,
+        control: ControlId,
+        received_at: int,
+    ) -> None:
+        data: Any = interaction.data or {}
+        text = _input_value(data.get("components", []))
+        if isinstance(control, PickerSearchId):
+            found = rank_matches(
+                text, (await self.tracker.overview()).bosses, lambda boss: boss.normalized_name
+            )
+            content, view = render.search_results(found)
+            await reply.private(content, None, view)
+            return
+        if not isinstance(control, ActionId) or control.user_id != actor.user_id:
+            await reply.private(texts.NOT_YOURS)
+            return
+        boss_id = control.binding.boss_id
+        try:
+            if control.verb is Verb.DEFEAT_AT:
+                instant = parse_jst(text, received_at, TimePurpose.DEFEAT)
+                action: Action = ReportDefeat(boss_id, DefeatTime(instant, manual=True))
+            else:
+                instant = parse_jst(text, received_at, TimePurpose.APPEARANCE)
+                action = CorrectEstimate(boss_id, instant)
+        except DomainError as error:
+            # Keep the buttons at hand so that the player can simply try again.
+            boss = await self.tracker.boss(actor, boss_id)
+            await self.show_boss(reply, actor, boss, f"⚠️ {texts.INVALID[error.code]}")
+            return
+        await self.act(interaction, reply, actor, action, control.binding)
+
+
+def _input_value(components: Any) -> str:
+    """Find the text field in a submitted dialog, whatever container it is nested in."""
+    for component in components if isinstance(components, list) else [components]:
+        if component.get("custom_id") == render.INPUT_ID:
+            return str(component.get("value", ""))
+        for key in ("components", "component"):
+            if nested := component.get(key):
+                return _input_value(nested)
+    return ""
