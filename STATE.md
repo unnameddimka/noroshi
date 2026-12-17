@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
-**Active transition:** Plan → Implementation  
-**Active stage:** Implementation (R06 commissioning compatibility reconciliation)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to publish the remaining-work plan and return to Implementation for Claude's additional compatibility assessment.  
-**Work status:** Intent unchanged; both specifications and plans reflect single-instance commissioning. All 46 acceptance criteria mapped. Claude completed R06: documentation-only delta in both operations guides, no change of code, configuration or packaging. Reviewed candidate 0d85e34 and its image retained. No implementation blocker, new observation or amendment proposal. Awaiting human direction for the next transition. Prior implementation and static verification evidence retained. See [amendment register](doc/amend/STATE.md) for per-amendment status.  
-**Next required transition:** Implementation → Verification, on human authorization after R06 completion report, subject to any required triage under the current methodology.
+**Active transition:** Implementation → Verification  
+**Active stage:** Verification (P07, remaining independent pre-deployment checks)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move to Verification after the R06 completion report.  
+**Work status:** Intent unchanged; both specifications and plans reflect single-instance commissioning. All 46 acceptance criteria mapped. Claude completed R06: documentation-only delta in both operations guides, no change of code, configuration or packaging. Reviewed candidate 0d85e34 and its image retained. No implementation blocker, new observation or unresolved amendment proposal, so no triage was required. The independent review of R06 and the remaining P07 checks have not started. Prior implementation and static verification evidence retained. See [amendment register](doc/amend/STATE.md) for per-amendment status.  
+**Next required transition:** On human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals have been published.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -12,23 +12,22 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose |
 | doc/spec.md, doc/ja/spec.md | Integrated commissioning contract; 46 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Remaining work: R06, P07–P09 |
+| doc/plan.md, doc/ja/plan.md | Remaining work; P07 defines this stage |
 | Numbered amendment decision records | Frozen historical decisions, read-only |
-| Existing candidate 0d85e34, prior review and evidence | Baseline for compatibility assessment |
+| Candidate 0d85e34 with its source, tests, configuration, packaging and image; prior review and evidence | Subject of verification; exact identity below |
+| doc/operations.md, doc/ja/operations.md | Operational guidance as corrected by R06 in c8beb30 |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation work
+## Outgoing artifacts — READ-WRITE within authorized Verification work
 
 | Artifact | Role |
 |---|---|
-| Existing implementation, tests, configuration and packaging | Only evidenced necessary R06 changes; no rewrite or mandatory code delta |
-| Existing bilingual operations/help documentation | Reconcile inaccurate instructions with commissioning contract |
-| doc/obs/, doc/ja/obs/ | Observations, evidence and potential impact |
-| doc/review/, doc/ja/review/ | Shared review responses/evidence as applicable; no independent self-sign-off |
-| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status; finalized numbered records remain read-only |
-| STATE.md | Compatibility assessment, actual delta or empty delta, candidate and evidence, blockers; transitions on human authorization |
+| doc/review/, doc/ja/review/ | Independent review of R06 and the outstanding P07 work; new findings, preserved earlier rounds |
+| Verification evidence and STATE.md factual progress | Evidence mapping for the 46 acceptance criteria with command, commit/image identity; checks pending commissioning; blockers; transitions on human authorization |
+| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
+| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; register STATE.md for factual propagation status; finalized numbered records remain read-only |
 
-Do not modify intent, specification, plan, methodology or project rules in this stage. Claude may complete the bounded R06 work autonomously. No live guild access, credential handling, production deployment or infrastructure changes are authorized. Do not create a second staging instance. If new upstream issues are found, record observations; the human decides whether to initiate triage, and published unresolved amendment proposals follow the current methodology. Do not advance to Verification without human direction.
+P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and the guide corrections and does not mark findings Verified. Corrections of the implementation or the guides require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, credential handling, production deployment or infrastructure changes are authorized. Do not create a second staging instance. The human decides whether to initiate triage of observations; published unresolved amendment proposals follow the current methodology. Do not advance to Deployment without human direction.
 
 ## Remaining work and blockers
 
@@ -108,9 +107,9 @@ Result: documentation-only delta. The deployable candidate remains commit 0d85e3
 | Triage | Concluded; see amendment register |
 | Specification | Current; 46 criteria unchanged |
 | Plan | Current; remaining work and commissioning gates reconciled |
-| Implementation | R06 completed by Claude, documentation-only delta; awaiting human decision |
-| Verification | Prior static review preserved; remaining non-live evidence pending, ChatGPT P07 |
+| Implementation | R06 completed by Claude, documentation-only delta |
+| Verification | Active; ChatGPT P07; prior static review preserved; R06 review and remaining non-live evidence pending |
 | Deployment | Pending; authorized single target instance and controlled commissioning, ChatGPT P08 |
 | Acceptance | Pending; actual confirmation by Irina after successful commissioning |
 
-At R06 completion report compatibility assessment, observations, actual delta or explicit empty delta, candidate/image identity, evidence and blockers, then seek human authorization for Verification.
+At P07 completion report candidate/image and guidance identity, the status of each finding, executed checks and their limits, the acceptance evidence mapping, checks pending commissioning, observations and blockers, then seek human authorization for P08.
