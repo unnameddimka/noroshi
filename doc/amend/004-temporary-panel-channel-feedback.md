@@ -36,3 +36,9 @@ Players are expected to use the buttons of the pinned panel, so most feedback ap
 Propagation is expected to affect specification sections 3.2, 3.4 and 6, acceptance case A21, and plan stages P04 and P05.
 
 The historical reasoning may inform future discussions. It does not override the active documents.
+
+## Triage decision — 2026-12-17
+
+Accepted. The developer confirmed that separate panel and notification channels are the preferred organization. Their configuration remains independent; selecting the same channel is not prohibited. Feedback is posted in the interaction channel, and only qualifying bot-owned public success feedback in the current panel channel is registered for cleanup. Preserve the audit record, alerts, administrator notices and the pinned panel. Previously recorded deletions still run after relocation; an already deleted message is a completed cleanup. Keep the existing deployment setting, default 300 seconds, range 10–86400 seconds, without a disable setting for v1.
+
+The expanded impact includes specification §§3.2, 3.4, 5 and 6, acceptance coverage including A21–A22, plan P01 and P03–P07, and acceptance traceability. The developer authorized the return to Specification after triage of this amendment and Amendment 005. Intent remains unchanged. The existing implementation is retained; reconcile it and its tests against the updated contracts during the appropriate downstream stages. Specification and plan integration remain pending; no independent verification is claimed.

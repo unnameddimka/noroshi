@@ -12,7 +12,7 @@ The product exists to meet human needs. Its intent describes the purpose, target
 
 ## 2. Artifact hierarchy and lifecycle
 
-A project uses an explicit hierarchy of artifacts, each transforming upstream information into a more concrete output. The default lifecycle is:
+A project uses an explicit hierarchy of artifacts, each transforming upstream information into a more concrete output. The default forward lifecycle is:
 
 | Transition / active stage | Inputs (read-only) | Primary outputs (writable within authorization) |
 |---|---|---|
@@ -24,7 +24,11 @@ A project uses an explicit hierarchy of artifacts, each transforming upstream in
 | Verification → Deployment | Current contracts, verified release and evidence | Authorized deployed system, deployment and operational evidence |
 | Deployment → Acceptance | Current contracts, deployed product and verification evidence | User acceptance, feedback and remaining issues |
 
-This hierarchy defines authority and dependencies, not a one-pass waterfall. Projects may adapt stage names, artifact paths, roles and internal work breakdowns while preserving explicit ownership and upstream/downstream boundaries. Technical tests are produced with implementation; independent verification evaluates the resulting candidate. User acceptance is an actual human judgment, not a substitute for technical tests.
+Every stage may also produce amendment proposals concerning higher-level artifacts. The human–AI working partnership (symbiont) produces both the ordinary downstream outputs and the upstream amendment proposals discovered during the stage. An amendment proposal is an output of the stage, not a direct modification of its protected inputs.
+
+This hierarchy defines authority and dependencies, not a one-pass waterfall. Triage is a conditional stage of the lifecycle, not another level of product artifacts. When a completed stage has published unresolved amendments, the next transition is to Triage rather than the ordinary forward successor. Triage returns to the earliest stage affected by an accepted amendment, or permits ordinary progression if no accepted change requires a return and no blocker remains. All transitions remain human-controlled under section 3.
+
+Projects may adapt stage names, artifact paths, roles and internal work breakdowns while preserving explicit ownership and upstream/downstream boundaries. Technical tests are produced with implementation; independent verification evaluates the resulting candidate. User acceptance is an actual human judgment, not a substitute for technical tests.
 
 ## 3. Human-controlled stage transitions
 
@@ -33,6 +37,7 @@ This hierarchy defines authority and dependencies, not a one-pass waterfall. Pro
 - MUST verify current state and applicable artifact authority before acting. If state is missing, ambiguous or inconsistent with the requested action, resolve that discrepancy before modifying protected artifacts.
 - MAY complete internal tasks, perform relevant checks and make bounded engineering choices autonomously within the active stage and explicit scope. Internal steps of an implementation plan do not require individual lifecycle transitions unless the human has chosen to treat them as such.
 - MUST distinguish recording progress, blockers or amendment proposals from switching the stage. An agent may update factual process status but must not use that ability to grant itself permissions, clear unresolved blockers, or authorize a transition.
+- MUST report completion of the stage together with its ordinary outputs, evidence and published amendments. If unresolved amendments exist, record Triage as the required next stage. Do not advance to ordinary downstream work (including independent review after implementation) before that triage. The human authorizes the transition and may conduct and conclude triage in dialogue before the state marker is updated to the authorized return stage; record the intervening decision explicitly.
 
 ## 4. Agent write boundaries
 
@@ -42,16 +47,31 @@ This hierarchy defines authority and dependencies, not a one-pass waterfall. Pro
 - MUST NOT bypass the boundary by editing project instructions, methodology, state permissions, translations, generated derivatives or equivalent copies of protected inputs. Changes to process rules themselves require explicit human authorization.
 - MUST respect additional project rules, access permissions and safety requirements. If they conflict with the current task, report the conflict rather than expanding authority.
 
-## 5. Iteration and amendment propagation
+## 5. Iteration, triage and amendment propagation
 
 The lifecycle is iterative at every level. Discovery during design, implementation, review, deployment or use may expose a better solution or a flaw in an earlier decision.
 
-1. Identify the issue, affected artifacts, proposed change, known rationale, alternatives and implications; publish an amendment record when appropriate.
-2. Present material choices to the human and distinguish a proposal, a human decision, permission to integrate it, and completed integration.
-3. Identify the earliest affected stage. Record any blocking inconsistency and required return in the current state marker outside the historical archive. A pending change must remain discoverable even if the archive is unavailable; include a sufficient summary of its agreed content.
-4. On explicit human instruction, return to that stage. Integrate the authorized change into the active output and update its checks. Leave upstream inputs unchanged.
-5. Review the result, report readiness and remaining discrepancies, and propagate to affected downstream stages in dependency order, each under appropriate human authorization. Do not treat agreement with a change as permission to modify every stage at once.
-6. Reconcile all affected contracts and verification evidence before resuming work that depends on them. Unaffected work may continue only if authorized and demonstrably independent of the unresolved change.
+### 5.1 Stage outputs and publication
+
+1. Identify the observation or problem, its impact, the affected artifacts, proposed change, known rationale, alternatives and implications; publish an amendment record when appropriate. Uncertainty and unknown rationale must remain explicit rather than invented.
+2. A stage may finish its authorized work and publish its ordinary outputs and amendments together, provided the work can proceed consistently and safely under the current contracts. Do not silently change a protected contract. If a proposed amendment is necessary to resolve a blocking inconsistency, stop the dependent work, record the blocker and seek human direction; independent authorized work may continue.
+3. Preserve the completed work and its evidence. At stage completion, if published amendments remain unresolved, the next required transition is to Triage, not the normal successor. Published amendments take priority over ordinary downstream review of the completed work.
+
+### 5.2 Triage
+
+Triage evaluates the problem that motivated each amendment, not merely the proposed solution. Its inputs are the current intent and relevant contracts, the published amendments, their evidence and the completed stage's outputs. Its outputs are explicit human decisions and an impact/return assessment; triage itself does not integrate changes into protected product artifacts.
+
+- Present material choices, known reasons, consequences, alternatives and uncertainties to the human. Decisions may accept, reject, defer, merge or reformulate proposals. Distinguish the proposal, human decision, permission to integrate it, and completed integration.
+- Assess the earliest artifact level actually affected by each accepted change. The return stage is determined by the accepted solution, not by the level the original author proposed changing. For example, a resource limitation might motivate a proposal to reduce product intent, but triage may instead decide to postpone deployment and amend only the plan.
+- Determine the earliest stage affected across all accepted amendments and the downstream propagation scope. Record the decisions, substantive summary, blockers and return target in the state marker; preserve historical details in the amendment records. A pending change must remain discoverable even if the archive is unavailable.
+- The human explicitly authorizes the next stage. If accepted changes require a return, go to the earliest affected stage. If no return is required, ordinary forward progression is possible only after the applicable gate and any remaining blockers have been addressed. Deferred amendments must retain their status and any dependency restrictions; deferral is not integration or permission to ignore a blocker.
+
+### 5.3 Integration and propagation
+
+1. On explicit human instruction, return to the selected stage. Integrate the authorized change into the active output and update its checks. Leave upstream inputs unchanged.
+2. Review the result, report readiness and remaining discrepancies, and propagate to affected downstream stages in dependency order, each under appropriate human authorization. Do not treat agreement with a change as permission to modify every stage at once.
+3. Preserve useful downstream artifacts already produced. Reconcile them against the updated contracts; reuse unaffected implementation and evidence, implement the necessary delta, and rerun affected checks. A return does not imply discarding the completed work or claiming that previously collected evidence proves the new requirements.
+4. Reconcile all affected contracts and verification evidence before resuming work that depends on them. Unaffected work may continue only if authorized and demonstrably independent of the unresolved change. Any newly published amendments again follow the triage rule at stage completion.
 
 Do not reopen unaffected stages merely to repeat the procedure. If a change affects only specification, return to specification rather than rewriting intent. If a change affects intent, reconsider all dependent artifacts. Temporary divergence during authorized propagation is acceptable only when explicit, bounded and not used to justify implementing against outdated requirements.
 
