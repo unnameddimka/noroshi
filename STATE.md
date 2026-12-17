@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
-**Active transition:** Verification → Implementation  
-**Active stage:** Implementation (local review correction cycle)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 approving the local review cycle and publication of review and separate observation.  
-**Work status:** Claude accepted and corrected all five findings of Review 001 in 89f965c and answered them in the review. P07 incomplete; the corrections await independent verification. Awaiting human direction for the next transition.  
-**Next required transition:** Implementation → Verification, on human authorization after corrections and evidence; Triage only if separately directed by the human.
+**Active transition:** Implementation → Verification  
+**Active stage:** Verification (P07, recheck after Review 001)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move back to Verification after the Review 001 correction report.  
+**Work status:** Claude accepted and corrected all five findings of Review 001 in 89f965c and answered them in the review. The independent recheck has not started. P07 incomplete.  
+**Next required transition:** On human authorization: Verification → Implementation if corrections are needed, or Verification → Deployment after the P07 gate. Triage only if separately directed by the human or if amendments have been published.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -13,6 +13,7 @@
 | doc/intent.md, doc/ja/intent.md | Current product purpose and requirements |
 | doc/spec.md, doc/ja/spec.md | Integrated technical specification, 45 acceptance criteria |
 | doc/plan.md, doc/ja/plan.md | Existing delivery plan and P07 correction gate |
+| Candidate implementation | Commit 89f965c with its source, tests, migrations, packaging, CI and operations guides; image identity below |
 | METHODOLOGY.md, AGENTS.md | Current project collaboration and lifecycle rules |
 | doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Separate observation, not an accepted amendment |
 
@@ -20,12 +21,12 @@
 
 | Artifact | Role |
 |---|---|
-| Existing implementation, tests, necessary supporting assets | Corrections for REV-001–REV-005 and targeted/full regression |
-| doc/review/001-candidate-8c531dc.md, doc/ja/review/001-candidate-8c531dc.md | Shared review; append implementer responses, fix evidence or reasoned disagreements |
-| Candidate evidence and STATE.md factual progress | New commit, checks, image identity, remaining issues |
+| doc/review/, doc/ja/review/ | Shared review: recheck of REV-001–REV-005 against 89f965c, new findings, preserved earlier rounds |
+| Verification evidence and STATE.md factual progress | Results for the acceptance cases with command, commit/image identity; pending live and operational cases |
 | doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
+| doc/amend/, doc/ja/amend/ | Amendment proposals, if a contract itself proves wrong |
 
-The human authorized this local correction cycle. Claude may work through the review findings within existing contracts, and provide reasoned disputes in the shared review. Preserve original reviewer evidence. Independent Verification alone can confirm resolution as Verified. The current observation is not an amendment proposal requiring triage under the existing methodology. No Triage has been initiated. Do not modify intent, specification, plan, methodology or project rules in this cycle. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
+P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and the corrections and does not mark findings Verified. Corrections of the implementation require a return to Implementation directed by the human. No Triage has been initiated for OBS-001. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
 
 ## Review and outstanding verification
 
@@ -81,9 +82,9 @@ The human authorized this local correction cycle. Claude may work through the re
 |---|---|
 | Intent, Specification, Plan | Current; unchanged |
 | Triage | Not initiated for OBS-001 |
-| Implementation | Review 001 corrections completed by Claude; awaiting human decision |
-| Verification | P07 incomplete; independent reviewer ChatGPT |
+| Implementation | Review 001 corrections completed by Claude |
+| Verification | Active; P07 recheck of 89f965c not started; independent reviewer ChatGPT |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
 
-At implementation completion, report findings addressed or disputed, candidate identity, executed checks, observations and blockers. The human directs the next transition. The shared review records implementer responses and independent verification; a passing build does not authorize deployment.
+At verification completion, report the status of each finding, candidate identity, executed checks, pending live cases, observations and blockers. The human directs the next transition. The shared review records implementer responses and independent verification; a passing build does not authorize deployment.
