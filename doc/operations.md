@@ -19,7 +19,7 @@ All paths, identifiers and digests below are placeholders. Keep the real ones, a
 
 ## 2. Prepare Discord
 
-1. In the Discord Developer Portal, create an application with a bot. Use separate applications for testing and production.
+1. In the Discord Developer Portal, create an application with a bot. One is enough: there is no separate test instance (see Commissioning in section 3). Never run two instances with the same token.
 2. Leave all privileged intents off, including Message Content. Turn off "Public Bot" if only the owner should be able to invite it.
 3. Invite the bot with the scopes `bot` and `applications.commands` and these permissions: View Channels, Send Messages, Embed Links, Read Message History, Pin Messages. Administrator is not needed.
 4. Make sure that the bot has these permissions in the notification channel and the panel channel as well. Pin Messages is needed only in the panel channel. Separate channels are recommended, so that alerts do not push the panel out of sight; using one channel for both also works.
@@ -52,6 +52,19 @@ Then a Discord administrator (permission "Manage Server") configures the bot in 
 4. `/登録` or `/add` — one boss at a time.
 
 These settings are stored in the database and survive restarts and updates.
+
+### Commissioning
+
+The installed bot is checked on the real Discord server before the group starts to rely on it. Afterwards the same installation simply stays in use; nothing is installed again. The [specification](spec.md) (section 7.1) and the [plan](plan.md) (P08) define what has to be checked.
+
+1. Before the installation, rehearse an update and a rollback (section 7).
+2. Agree on a time with the administrators of the server: the checks post alerts and may mention a role.
+3. Start with channels that only the people involved can see, and set the notification role only for the check of mentions.
+4. Give temporary bosses names that nobody can mistake, such as `テスト1`. For quick checks use a short respawn time, for example `0.1` hours (6 minutes). Alerts are posted up to five minutes before an appearance.
+5. Create a backup, check it, and practice a restore (section 6).
+6. Finish by removing the temporary bosses with `/削除` or `/remove`, and only those. Then set the final role and channels. The old panel message remains with a note that the panel has moved; it and the test alerts can be deleted by hand. The history of the checks stays in the database until its retention ends. Never edit or delete data in the database itself.
+
+If a check fails in a way that rules out normal use, run `docker compose stop`. All data and logs are kept, and the bot stays off until `docker compose up --detach`. Save the output of `docker compose logs noroshi` before the container is replaced.
 
 ### Commands
 
@@ -163,7 +176,13 @@ docker compose run --rm noroshi restore /backups/<file> /data/noroshi.sqlite3
 docker compose up --detach
 ```
 
-Delete `/data/before-restore` once the restored state is confirmed. To practice without touching anything, restore to another path such as `/data/drill.sqlite3` while the bot is running.
+Delete `/data/before-restore` once the restored state is confirmed. To practice, restore to another path while the bot is running. This does not touch the live data:
+
+```bash
+docker compose run --rm noroshi restore /backups/<file> /data/drill.sqlite3
+docker compose run --rm noroshi verify-backup /data/drill.sqlite3
+docker compose exec noroshi rm /data/drill.sqlite3
+```
 
 ## 7. Update and rollback
 
@@ -175,6 +194,60 @@ Delete `/data/before-restore` once the restored state is confirmed. To practice 
 To roll back, set the previous digest and run `docker compose up --detach`. If the log then says that the database schema is newer than the application, the update had changed the database: restore the `pre-migration` backup with the previous image.
 
 Never use `docker compose down --volumes` and never delete the volume `noroshi_data`: it holds all timers and settings.
+
+### Rehearse an update and a rollback
+
+The rehearsal uses two published images, temporary data, a made-up token and no network. It neither reaches Discord nor touches the installed bot, and it needs only a few minutes. Choose the image to be installed and an older one, preferably with an older database schema, so that the restore is rehearsed as well.
+
+**A copy of `compose.yaml` in another directory still uses the real volume `noroshi_data`.** Only the project name in the `.env` below separates the rehearsal from the real data. Never copy the real `.env` or the real token.
+
+```bash
+# In a new directory that belongs only to the rehearsal, with compose.yaml copied there
+printf 'not-a-real-token' > token
+cat > .env <<'END'
+COMPOSE_PROJECT_NAME=noroshi-drill
+NOROSHI_IMAGE=ghcr.io/unnameddimka/noroshi@sha256:digest-of-the-older-image
+NOROSHI_GUILD_ID=1
+NOROSHI_SERVER_LABEL=drill
+NOROSHI_HOST_TOKEN_FILE=./token
+NOROSHI_HOST_BACKUP_DIR=./backups
+END
+cat > compose.override.yaml <<'END'
+services:
+  noroshi:
+    network_mode: none
+END
+mkdir backups
+sudo chown 10001:10001 token backups
+
+# Must print both "network_mode: none" and "name: noroshi-drill_data". Otherwise stop here.
+docker compose config | grep -E 'network_mode|_data'
+```
+
+1. Start the older image and store a recognizable value. `healthy` appears after a few seconds; without a network it turns into a problem after five minutes, which does not matter here.
+
+   ```bash
+   docker compose up --detach
+   docker compose exec noroshi python -m noroshi healthcheck
+   docker compose exec noroshi python -c "import sqlite3; c = sqlite3.connect('/data/noroshi.sqlite3'); c.execute('UPDATE guild_settings SET notification_role_id = 4242'); c.commit()"
+   ```
+
+2. Update: set `NOROSHI_IMAGE` in this `.env` to the image to be installed. The value must still be there, as `[(4242,)]`. If the schema has changed, there is also a `pre-migration` backup.
+
+   ```bash
+   docker compose up --detach
+   docker compose exec noroshi python -m noroshi healthcheck
+   docker compose exec noroshi python -c "import sqlite3; print(sqlite3.connect('/data/noroshi.sqlite3').execute('SELECT notification_role_id FROM guild_settings').fetchall())"
+   docker compose exec noroshi ls /backups
+   ```
+
+3. Roll back: set `NOROSHI_IMAGE` to the older image again and run `docker compose up --detach`. If `docker compose logs noroshi` says that the database schema is newer than the application, restore the `pre-migration` backup in this directory as described in section 6. Then repeat the health check and the query for the value.
+4. Clean up, then delete the directory (with `sudo`, because the backups belong to the bot's user). The volume is named explicitly so that no other one can be affected.
+
+   ```bash
+   docker compose down
+   docker volume rm noroshi-drill_data
+   ```
 
 ## 8. Daily audit
 

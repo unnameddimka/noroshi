@@ -3,7 +3,7 @@
 **Active transition:** Plan → Implementation  
 **Active stage:** Implementation (R06 commissioning compatibility reconciliation)  
 **Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to publish the remaining-work plan and return to Implementation for Claude's additional compatibility assessment.  
-**Work status:** Intent unchanged; both specifications and plans reflect single-instance commissioning. All 46 acceptance criteria mapped. Existing reviewed candidate 0d85e34 retained pending R06; no code delta expected. Claude may report an empty delta and observations. Prior implementation and static verification evidence retained. See [amendment register](doc/amend/STATE.md) for per-amendment status.  
+**Work status:** Intent unchanged; both specifications and plans reflect single-instance commissioning. All 46 acceptance criteria mapped. Claude completed R06: documentation-only delta in both operations guides, no change of code, configuration or packaging. Reviewed candidate 0d85e34 and its image retained. No implementation blocker, new observation or amendment proposal. Awaiting human direction for the next transition. Prior implementation and static verification evidence retained. See [amendment register](doc/amend/STATE.md) for per-amendment status.  
 **Next required transition:** Implementation → Verification, on human authorization after R06 completion report, subject to any required triage under the current methodology.
 
 ## Incoming artifacts — READ-ONLY
@@ -32,13 +32,23 @@ Do not modify intent, specification, plan, methodology or project rules in this 
 
 ## Remaining work and blockers
 
-R06: assess compatibility of application, Compose/configuration, maintenance commands, tests and both operations guides with the single-instance commissioning contract; correct only necessary discrepancies, report observations and actual evidence. An empty or documentation-only delta is valid. Retain the exact existing reviewed image if executable/packaged inputs do not change; if they change, run required checks and identify the new candidate. No repetition of completed implementation work.
+R06 (done, see the assessment below): assess compatibility of application, Compose/configuration, maintenance commands, tests and both operations guides with the single-instance commissioning contract; correct only necessary discrepancies, report observations and actual evidence. An empty or documentation-only delta is valid. Retain the exact existing reviewed image if executable/packaged inputs do not change; if they change, run required checks and identify the new candidate. No repetition of completed implementation work.
 
 P07: independent review of R06, outstanding non-live dependency/image/security and acceptance evidence. P08: authorized single-instance deployment, live target-guild checks and independent sequential upgrade/rollback and restore checks; no separate staging service, no destructive tests on live player data. After successful commissioning the same instance remains production. P09: Irina's acceptance. Actual authorized target inputs, pre-deployment evidence and separate deployment authorization remain necessary.
 
 ## Review evidence and outstanding verification
 
 REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently inspected the source/test changes and confirmed successful CI runs 50065270189 and 50067262408. All five findings are Verified for the reviewed corrections; no new blocking findings identified in the correction diff. See Review 001 for the recheck and limitations. The reviewer did not independently run the suites or pull/run the image due to local repository/network limitations. No live Discord or independent upgrade/rollback performed. Prior review evidence is retained, not a blanket P07 sign-off. On candidate 0d85e34, ChatGPT independently inspected the warning-reuse code change, the 25 added test cases, and CI jobs in run 50080346367; the A46 delta is consistent with specification and no new finding was identified in that delta. CI for the subsequent evidence and state commits also succeeded. This was static review and CI-result inspection, not independent execution. Remaining work: complete acceptance traceability and outstanding dependency/image/security and other non-live checks before deployment; perform live Discord smoke in the authorized target guild and remaining target-host operational verification, including independent upgrade/rollback evidence, during controlled commissioning. The current plan allocates non-live prerequisites to P07 and live/target operational checks to P08 commissioning. Deployment remains blocked pending applicable pre-deployment prerequisites and human authorization; unrestricted use and handover require successful commissioning. No live or operational check is marked passed by the documentation changes.
+
+## R06 compatibility assessment (single-instance commissioning)
+
+Result: documentation-only delta. The deployable candidate remains commit 0d85e34 with the image digest recorded below. `git diff 0d85e34` is empty for `src`, `tests`, `Dockerfile`, `compose.yaml`, `pyproject.toml`, `uv.lock`, `.env.example`, `.dockerignore` and `.github`. CI also publishes images for later documentation commits; they are not the selected candidate. The applicable guidance is `doc/operations.md` and `doc/ja/operations.md` as of the commit that introduces this section.
+
+- Already compatible: application, configuration, Compose definition, maintenance commands and tests assume no separate test guild, token, staging service or simultaneous instance. A second process on the same database is refused, and a restore never overwrites an existing database.
+- Corrected in both guides: the instruction to use separate test and production applications (§2); a commissioning procedure with temporary data, clean-up and stopping on a defect (§3); exact commands for a practice restore to a separate path (§6); an update and rollback rehearsal isolated from live data (§7).
+- Reason for the rehearsal procedure: `compose.yaml` fixes the project name, so a copy in another directory would use the live volume `noroshi_data`, and the live `.env` would use the live token. The documented rehearsal sets its own project name, uses a made-up token and no network, and verifies the isolation before it starts anything.
+- Implementer evidence, local, amd64, synthetic data, no network: the commands were taken from the English guide and run with the published images of 4ebb24e (schema version 1) and 0d85e34. Update, pre-migration backup, refusal of the newer schema by the older image, restore, practice restore while running, stop and start, and clean-up succeeded. The commands in the Japanese guide are identical apart from comments. `sudo chown` was not run, because the check ran on Windows. This is not the independent A36 evidence required of P07/P08.
+- No automated test was added, and the suites were not changed. No live guild, credential, host or deployment was touched.
 
 ## Implementation evidence (current candidate, R04–R05)
 
@@ -98,7 +108,7 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 | Triage | Concluded; see amendment register |
 | Specification | Current; 46 criteria unchanged |
 | Plan | Current; remaining work and commissioning gates reconciled |
-| Implementation | Active; Claude R06 bounded compatibility reconciliation, empty delta permitted |
+| Implementation | R06 completed by Claude, documentation-only delta; awaiting human decision |
 | Verification | Prior static review preserved; remaining non-live evidence pending, ChatGPT P07 |
 | Deployment | Pending; authorized single target instance and controlled commissioning, ChatGPT P08 |
 | Acceptance | Pending; actual confirmation by Irina after successful commissioning |

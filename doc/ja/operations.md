@@ -19,7 +19,7 @@
 
 ## 2. Discordの準備
 
-1. Discord Developer Portalで、Botを含むアプリケーションを作成する。テスト用と本番用は別のアプリケーションにする。
+1. Discord Developer Portalで、Botを含むアプリケーションを作成する。1つで足りる。別のテスト用インスタンスは設けない（3章の「稼働開始時の検証」を参照）。同じトークンで2つのインスタンスを動かしてはならない。
 2. Message Contentを含む特権インテントは、すべて無効のままにする。所有者だけがBotを招待できるようにする場合は、「Public Bot」を無効にする。
 3. スコープ`bot`と`applications.commands`、および次の権限を指定してBotを招待する：チャンネルを見る、メッセージを送信、埋め込みリンク、メッセージ履歴を読む、メッセージをピン留め。管理者権限は不要である。
 4. 通知用チャンネルとパネル用チャンネルでも、Botにこれらの権限があることを確認する。「メッセージをピン留め」が必要なのはパネル用チャンネルだけである。通知でパネルが流れないように、チャンネルを分けることを推奨する。同じチャンネルを両方に使うこともできる。
@@ -52,6 +52,19 @@ docker compose ps               # 約1分後にhealthyになる
 4. `/登録`または`/add` — ボスを1体ずつ登録
 
 これらの設定はデータベースに保存され、再起動や更新の後も維持される。
+
+### 稼働開始時の検証
+
+導入したBotは、グループが本格的に使い始める前に、実際のDiscordサーバーで検証する。検証後も同じ環境をそのまま使い続け、導入し直すことはない。検証項目は[仕様書](spec.md)（第7.1節）と[計画](plan.md)（P08）で定める。
+
+1. 導入の前に、更新とロールバックのリハーサルを行う（7章）。
+2. サーバーの管理者と時間を調整する。検証では通知が投稿され、ロールへのメンションが行われることがある。
+3. 最初は関係者だけが見られるチャンネルを使用し、通知ロールはメンションを検証するときだけ設定する。
+4. 一時的なボスには、`テスト1`のように見間違えない名前を付ける。短時間で検証するには、`0.1`時間（6分）などの短いリスポーン時間を使う。通知は出現の5分前以降に投稿される。
+5. バックアップを作成して確認し、復元を練習する（6章）。
+6. 最後に、`/削除`または`/remove`で一時的なボスだけを削除する。その後、最終的なロールとチャンネルを設定する。古いパネルのメッセージは、移動した旨の表示に変わって残る。このメッセージとテスト中の通知は手動で削除できる。検証中の操作履歴は、保存期間が終わるまでデータベースに残る。データベース内のデータを直接編集・削除してはならない。
+
+通常の利用に支障がある問題が見つかった場合は、`docker compose stop`を実行する。データとログはすべて残り、`docker compose up --detach`を実行するまでBotは停止したままになる。コンテナを置き換える前に、`docker compose logs noroshi`の出力を保存する。
 
 ### コマンド
 
@@ -163,7 +176,13 @@ docker compose run --rm noroshi restore /backups/<file> /data/noroshi.sqlite3
 docker compose up --detach
 ```
 
-復元後の状態を確認できたら、`/data/before-restore`を削除する。既存のデータに触れずに練習するには、Botの動作中に`/data/drill.sqlite3`などの別のパスへ復元する。
+復元後の状態を確認できたら、`/data/before-restore`を削除する。練習するには、Botの動作中に別のパスへ復元する。使用中のデータには影響しない。
+
+```bash
+docker compose run --rm noroshi restore /backups/<file> /data/drill.sqlite3
+docker compose run --rm noroshi verify-backup /data/drill.sqlite3
+docker compose exec noroshi rm /data/drill.sqlite3
+```
 
 ## 7. 更新とロールバック
 
@@ -175,6 +194,60 @@ docker compose up --detach
 ロールバックするには、以前のダイジェストに戻して`docker compose up --detach`を実行する。データベースのスキーマがアプリケーションより新しいというログが出た場合は、更新によってデータベースが変更されている。以前のイメージで`pre-migration`バックアップを復元する。
 
 `docker compose down --volumes`は決して使用せず、ボリューム`noroshi_data`も削除しない。すべてのタイマーと設定が保存されている。
+
+### 更新とロールバックのリハーサル
+
+リハーサルでは、公開済みの2つのイメージ、一時的なデータ、架空のトークンを使用し、ネットワークには接続しない。Discordには接続せず、導入済みのBotにも影響しない。所要時間は数分である。導入するイメージと、それより古いイメージを選ぶ。復元も練習できるように、古いイメージはデータベースのスキーマも古いものが望ましい。
+
+**`compose.yaml`を別のディレクトリにコピーしても、そのままでは実際のボリューム`noroshi_data`が使われる。** リハーサルと実際のデータを分けているのは、下記の`.env`のプロジェクト名だけである。実際の`.env`とトークンは決してコピーしない。
+
+```bash
+# リハーサル専用の新しいディレクトリに compose.yaml をコピーしておく
+printf 'not-a-real-token' > token
+cat > .env <<'END'
+COMPOSE_PROJECT_NAME=noroshi-drill
+NOROSHI_IMAGE=ghcr.io/unnameddimka/noroshi@sha256:digest-of-the-older-image
+NOROSHI_GUILD_ID=1
+NOROSHI_SERVER_LABEL=drill
+NOROSHI_HOST_TOKEN_FILE=./token
+NOROSHI_HOST_BACKUP_DIR=./backups
+END
+cat > compose.override.yaml <<'END'
+services:
+  noroshi:
+    network_mode: none
+END
+mkdir backups
+sudo chown 10001:10001 token backups
+
+# 「network_mode: none」と「name: noroshi-drill_data」の両方が表示されること。表示されなければ中止する
+docker compose config | grep -E 'network_mode|_data'
+```
+
+1. 古いイメージを起動し、見分けやすい値を保存する。数秒後に`healthy`と表示される。ネットワークがないため5分後には問題ありと表示されるが、ここでは支障ない。
+
+   ```bash
+   docker compose up --detach
+   docker compose exec noroshi python -m noroshi healthcheck
+   docker compose exec noroshi python -c "import sqlite3; c = sqlite3.connect('/data/noroshi.sqlite3'); c.execute('UPDATE guild_settings SET notification_role_id = 4242'); c.commit()"
+   ```
+
+2. 更新：この`.env`の`NOROSHI_IMAGE`を、導入するイメージに変更する。保存した値が`[(4242,)]`と表示されること。スキーマが変わった場合は、`pre-migration`バックアップも作成されている。
+
+   ```bash
+   docker compose up --detach
+   docker compose exec noroshi python -m noroshi healthcheck
+   docker compose exec noroshi python -c "import sqlite3; print(sqlite3.connect('/data/noroshi.sqlite3').execute('SELECT notification_role_id FROM guild_settings').fetchall())"
+   docker compose exec noroshi ls /backups
+   ```
+
+3. ロールバック：`NOROSHI_IMAGE`を古いイメージに戻し、`docker compose up --detach`を実行する。`docker compose logs noroshi`に、データベースのスキーマがアプリケーションより新しいと表示された場合は、このディレクトリで、6章の手順に従って`pre-migration`バックアップを復元する。その後、ヘルスチェックと保存した値の確認を繰り返す。
+4. 後片付けをして、ディレクトリを削除する（バックアップの所有者はBotのユーザーなので、`sudo`が必要）。ほかのボリュームに影響しないように、ボリューム名を明示する。
+
+   ```bash
+   docker compose down
+   docker volume rm noroshi-drill_data
+   ```
 
 ## 8. 日次監査
 
