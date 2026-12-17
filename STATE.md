@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
-**Active transition:** Implementation → Verification  
-**Active stage:** Verification (P07, remaining independent pre-deployment checks)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move to Verification after the R06 completion report.  
-**Work status:** Intent unchanged; both specifications and plans reflect single-instance commissioning. All 46 acceptance criteria mapped. Claude completed R06: documentation-only delta in both operations guides, no change of code, configuration or packaging. Reviewed candidate 0d85e34 and its image retained. No implementation blocker, new observation or unresolved amendment proposal, so no triage was required. The independent review of R06 and the remaining P07 checks have not started. Prior implementation and static verification evidence retained. See [amendment register](doc/amend/STATE.md) for per-amendment status.  
-**Next required transition:** On human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals have been published.
+**Active transition:** Verification → Implementation  
+**Active stage:** Implementation (bounded security and rehearsal-isolation correction)  
+**Transition authority:** Human project developer on 2026-12-17 explicitly authorized implementing and publishing the P07 security and operations-guide corrections.
+**Work status:** R06 completed. P07 found a security refresh needed for the pinned base image and an inherited-environment risk in the rehearsal instructions. The authorized local corrections are included in this commit; CI and independent verification remain pending. Prior application evidence retained; no deployment authorized. See [amendment register](doc/amend/STATE.md) for amendment status.
+**Next required transition:** Implementation → Verification, on human authorization after CI and candidate identity are reported.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -14,26 +14,33 @@
 | doc/spec.md, doc/ja/spec.md | Integrated commissioning contract; 46 acceptance criteria |
 | doc/plan.md, doc/ja/plan.md | Remaining work; P07 defines this stage |
 | Numbered amendment decision records | Frozen historical decisions, read-only |
-| Candidate 0d85e34 with its source, tests, configuration, packaging and image; prior review and evidence | Subject of verification; exact identity below |
-| doc/operations.md, doc/ja/operations.md | Operational guidance as corrected by R06 in c8beb30 |
+| Prior candidate 0d85e34 and its evidence | Baseline for bounded correction |
+| Prior R06 guide revision c8beb30 | Baseline for rehearsal isolation correction |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Verification work
+## Outgoing artifacts — READ-WRITE within authorized local correction
 
 | Artifact | Role |
 |---|---|
-| doc/review/, doc/ja/review/ | Independent review of R06 and the outstanding P07 work; new findings, preserved earlier rounds |
-| Verification evidence and STATE.md factual progress | Evidence mapping for the 46 acceptance criteria with command, commit/image identity; checks pending commissioning; blockers; transitions on human authorization |
-| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
-| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; register STATE.md for factual propagation status; finalized numbered records remain read-only |
+| Dockerfile | Targeted pinned security package updates |
+| doc/operations.md, doc/ja/operations.md | Rehearsal isolation correction |
+| STATE.md | Actual correction, CI/candidate evidence, remaining blockers |
+| doc/review/, doc/ja/review/ | Shared findings and correction evidence; independent sign-off by another reviewer |
 
-P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and the guide corrections and does not mark findings Verified. Corrections of the implementation or the guides require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, credential handling, production deployment or infrastructure changes are authorized. Do not create a second staging instance. The human decides whether to initiate triage of observations; published unresolved amendment proposals follow the current methodology. Do not advance to Deployment without human direction.
+No intent, specification, plan, methodology, application-code, schema or production infrastructure changes are authorized. No live guild access or credential handling. No staging deployment. Transition to Verification requires human direction; deployment requires the P07 gate and separate authorization.
 
 ## Remaining work and blockers
 
-R06 (done, see the assessment below): assess compatibility of application, Compose/configuration, maintenance commands, tests and both operations guides with the single-instance commissioning contract; correct only necessary discrepancies, report observations and actual evidence. An empty or documentation-only delta is valid. Retain the exact existing reviewed image if executable/packaged inputs do not change; if they change, run required checks and identify the new candidate. No repetition of completed implementation work.
+Publish the bounded correction and obtain successful CI and the exact new image digest. Reinspect the resulting image, verify security fixes and assess residual findings, review the guide delta independently, and complete the remaining P07 acceptance evidence mapping. P08 retains live target-guild and independent sequential operational checks; P09 retains actual Irina acceptance. Do not deploy the older candidate merely because it passed its previous CI.
 
-P07: independent review of R06, outstanding non-live dependency/image/security and acceptance evidence. P08: authorized single-instance deployment, live target-guild checks and independent sequential upgrade/rollback and restore checks; no separate staging service, no destructive tests on live player data. After successful commissioning the same instance remains production. P09: Irina's acceptance. Actual authorized target inputs, pre-deployment evidence and separate deployment authorization remain necessary.
+## Local correction — pre-deployment security and rehearsal isolation
+
+Human authorization: 2026-12-17, implement and publish both corrections identified in P07. This is a local Verification → Implementation correction, not a product-contract change. No new amendment; preserve the 46 criteria and previous evidence.
+
+- Independent registry metadata inspection of the previous image 0d85e34 confirmed linux/amd64 and linux/arm64, exact source revision, UID/GID 10001, healthcheck and no exposed ports. OSV querybatch for 27 exact locked Python/build/dev package versions returned no known vulnerabilities on 2026-12-17. This is not a complete vulnerability or execution audit.
+- Debian Security Tracker comparison against the amd64 image inventory (61 source packages) found 24 entries with available fixes in glibc, OpenSSL, libzstd and shadow, plus open/unrated findings; no blanket clean-image claim. Latest official python:3.12-slim-trixie still resolves to the existing pinned digest. Both amd64 and arm64 Debian Security package indexes advertise the required versions. The Dockerfile therefore applies exact version upgrades in a shared patched base for build and runtime, checks installed versions, and removes apt lists. Transitive apt resolution is not fully snapshot-pinned. CI and inspection of the resulting published image are required; advertised package availability is not proof of successful installation.
+- R06 guide review found that inherited shell variables can override the rehearsal .env, including token/backup paths. Both guides now prescribe a fresh unique project/directory, explicit local context and Compose files, a cleared environment, resolved-configuration checks before each Compose action, and volume ownership verification before cleanup. No live credentials or resources were accessed. The earlier read-only Compose rendering confirmed the expected JSON shape; the revised full procedure has not been executed. A36 and live commissioning remain P08 work.
+- The correction commit is the proposed next build source. Prior candidate 0d85e34 remains historical evidence, not approved for deployment. New CI success, immutable published image digest, independent review of the packaging/guide delta, updated package inventory/security assessment and remaining acceptance evidence are pending. Do not mark this correction independently Verified by its author.
 
 ## Review evidence and outstanding verification
 
@@ -41,7 +48,7 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 
 ## R06 compatibility assessment (single-instance commissioning)
 
-Result: documentation-only delta. The deployable candidate remains commit 0d85e34 with the image digest recorded below. `git diff 0d85e34` is empty for `src`, `tests`, `Dockerfile`, `compose.yaml`, `pyproject.toml`, `uv.lock`, `.env.example`, `.dockerignore` and `.github`. CI also publishes images for later documentation commits; they are not the selected candidate. The applicable guidance is `doc/operations.md` and `doc/ja/operations.md` as of the commit that introduces this section.
+Result at R06 completion: documentation-only delta. At that time candidate 0d85e34 was retained; the subsequent P07 security correction supersedes that selection. `git diff 0d85e34` is empty for `src`, `tests`, `Dockerfile`, `compose.yaml`, `pyproject.toml`, `uv.lock`, `.env.example`, `.dockerignore` and `.github`. CI also publishes images for later documentation commits; they are not the selected candidate. The applicable guidance is `doc/operations.md` and `doc/ja/operations.md` as of the commit that introduces this section.
 
 - Already compatible: application, configuration, Compose definition, maintenance commands and tests assume no separate test guild, token, staging service or simultaneous instance. A second process on the same database is refused, and a restore never overwrites an existing database.
 - Corrected in both guides: the instruction to use separate test and production applications (§2); a commissioning procedure with temporary data, clean-up and stopping on a defect (§3); exact commands for a practice restore to a separate path (§6); an update and rollback rehearsal isolated from live data (§7).
@@ -49,7 +56,7 @@ Result: documentation-only delta. The deployable candidate remains commit 0d85e3
 - Implementer evidence, local, amd64, synthetic data, no network: the commands were taken from the English guide and run with the published images of 4ebb24e (schema version 1) and 0d85e34. Update, pre-migration backup, refusal of the newer schema by the older image, restore, practice restore while running, stop and start, and clean-up succeeded. The commands in the Japanese guide are identical apart from comments. `sudo chown` was not run, because the check ran on Windows. This is not the independent A36 evidence required of P07/P08.
 - No automated test was added, and the suites were not changed. No live guild, credential, host or deployment was touched.
 
-## Implementation evidence (current candidate, R04–R05)
+## Implementation evidence (prior candidate 0d85e34, R04–R05; preserved)
 
 - Candidate commit: `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. Changed since 89f965c in the bot itself: one condition in `src/noroshi/application/tracker.py`. No schema, command, text, configuration or operations guide change.
 - Candidate image: `ghcr.io/unnameddimka/noroshi@sha256:6b3e50b1a155f5ac36dd25460aafa2898b699a76f47a06749221ddc47f6b7d7e`, tag `sha-<full commit SHA>`, linux/amd64 and linux/arm64, pulled anonymously.
@@ -107,8 +114,8 @@ Result: documentation-only delta. The deployable candidate remains commit 0d85e3
 | Triage | Concluded; see amendment register |
 | Specification | Current; 46 criteria unchanged |
 | Plan | Current; remaining work and commissioning gates reconciled |
-| Implementation | R06 completed by Claude, documentation-only delta |
-| Verification | Active; ChatGPT P07; prior static review preserved; R06 review and remaining non-live evidence pending |
+| Implementation | Active local security and guide correction; CI pending |
+| Verification | P07 paused for local correction; independent review and non-live evidence pending |
 | Deployment | Pending; authorized single target instance and controlled commissioning, ChatGPT P08 |
 | Acceptance | Pending; actual confirmation by Irina after successful commissioning |
 

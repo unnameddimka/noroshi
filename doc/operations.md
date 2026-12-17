@@ -197,15 +197,21 @@ Never use `docker compose down --volumes` and never delete the volume `noroshi_d
 
 ### Rehearse an update and a rollback
 
-The rehearsal uses two published images, temporary data, a made-up token and no network. It neither reaches Discord nor touches the installed bot, and it needs only a few minutes. Choose the image to be installed and an older one, preferably with an older database schema, so that the restore is rehearsed as well.
+The rehearsal uses two published images, temporary data, a made-up token and a container with networking disabled. Pulling the images still uses the host's network. Choose the image to be installed and an older reviewed image, preferably with an older database schema. This is a bounded sequential maintenance drill, not a staging service.
 
-**A copy of `compose.yaml` in another directory still uses the real volume `noroshi_data`.** Only the project name in the `.env` below separates the rehearsal from the real data. Never copy the real `.env` or the real token.
+**Never copy the production .env or token, or use an unqualified `docker compose` command in the rehearsal.** Compose interpolation gives shell environment variables precedence over .env. A copied Compose file alone can still select the live project, volume, backup directory or token file.
+
+Use a dedicated Bash session on the intended local Docker host (the default local Docker context). The guard below uses the operator's Python 3 standard library, not a new runtime dependency of Noroshi. Confirm these tools are available before starting; stop on any error. Start in the directory containing the reviewed compose.yaml. Create a fresh directory and unique project name, not a reused drill directory.
 
 ```bash
-# In a new directory that belongs only to the rehearsal, with compose.yaml copied there
+umask 077
+DRILL_DIR=$(mktemp -d /tmp/noroshi-drill.XXXXXXXX) || exit 1
+cp compose.yaml "$DRILL_DIR/compose.yaml" || exit 1
+cd "$DRILL_DIR" || exit 1
+DRILL_DIR=$(pwd -P)
+DRILL_PROJECT="noroshi-drill-$(printf '%s' "${DRILL_DIR##*.}" | tr '[:upper:]' '[:lower:]')"
 printf 'not-a-real-token' > token
 cat > .env <<'END'
-COMPOSE_PROJECT_NAME=noroshi-drill
 NOROSHI_IMAGE=ghcr.io/unnameddimka/noroshi@sha256:digest-of-the-older-image
 NOROSHI_GUILD_ID=1
 NOROSHI_SERVER_LABEL=drill
@@ -219,35 +225,112 @@ services:
 END
 mkdir backups
 sudo chown 10001:10001 token backups
-
-# Must print both "network_mode: none" and "name: noroshi-drill_data". Otherwise stop here.
-docker compose config | grep -E 'network_mode|_data'
+sudo chmod 0400 token
 ```
 
-1. Start the older image and store a recognizable value. `healthy` appears after a few seconds; without a network it turns into a problem after five minutes, which does not matter here.
+Replace the older-image placeholder in the new .env with the chosen full immutable digest. The commands below intentionally clear inherited environment variables, select the local Docker context and explicitly specify the project name, directory, environment file and both Compose files. The guard validates the actual resolved project, volume, backup and token paths, network and synthetic guild before every Compose operation. It fails closed if the rendered configuration is unexpected. Do not bypass it.
 
-   ```bash
-   docker compose up --detach
-   docker compose exec noroshi python -m noroshi healthcheck
-   docker compose exec noroshi python -c "import sqlite3; c = sqlite3.connect('/data/noroshi.sqlite3'); c.execute('UPDATE guild_settings SET notification_role_id = 4242'); c.commit()"
-   ```
+```bash
+drill_docker() {
+  env -i PATH="$PATH" HOME="$HOME" docker --context default "$@"
+}
+drill_raw() {
+  drill_docker compose --project-directory "$DRILL_DIR" \
+    --env-file "$DRILL_DIR/.env" -p "$DRILL_PROJECT" \
+    -f "$DRILL_DIR/compose.yaml" -f "$DRILL_DIR/compose.override.yaml" "$@"
+}
+drill_guard() {
+  local config
+  config=$(drill_raw config --format json) || return 1
+  printf '%s\n' "$config" | env -i PATH="$PATH" python3 -c '
+import json, os, re, sys
+root, project = sys.argv[1:]
+d = json.load(sys.stdin)
+s = d["services"]["noroshi"]
+m = {x["target"]: x for x in s["volumes"]}
+v = d["volumes"]["data"]
+t = d["secrets"]["noroshi_token"]
+e = s.get("environment", {})
+ok = (
+    re.fullmatch(r"/tmp/noroshi-drill\.[A-Za-z0-9]+", root)
+    and os.path.realpath(root) == root
+    and project == "noroshi-drill-" + root.rsplit(".", 1)[1].lower()
+    and d["name"] == project
+    and set(d["services"]) == {"noroshi"}
+    and s.get("network_mode") == "none"
+    and not s.get("ports") and not s.get("privileged")
+    and str(e.get("NOROSHI_GUILD_ID")) == "1"
+    and e.get("NOROSHI_SERVER_LABEL") == "drill"
+    and re.fullmatch(r"ghcr\.io/unnameddimka/noroshi@sha256:[0-9a-f]{64}", s["image"])
+    and len(s["volumes"]) == 2 and set(m) == {"/data", "/backups"}
+    and m["/data"]["type"] == "volume" and m["/data"]["source"] == "data"
+    and set(d["volumes"]) == {"data"} and not v.get("external") and not v.get("driver_opts")
+    and v.get("driver", "local") == "local"
+    and v["name"] == project + "_data"
+    and m["/backups"]["type"] == "bind"
+    and os.path.realpath(m["/backups"]["source"]) == root + "/backups"
+    and set(d["secrets"]) == {"noroshi_token"}
+    and len(s["secrets"]) == 1
+    and s["secrets"][0]["source"] == "noroshi_token"
+    and os.path.realpath(t["file"]) == root + "/token"
+    and not os.path.islink(root + "/token")
+    and not os.path.islink(root + "/backups")
+)
+if not ok:
+    sys.exit("Unsafe rehearsal configuration; stop.")
+print("Rehearsal isolation confirmed.", file=sys.stderr)
+' "$DRILL_DIR" "$DRILL_PROJECT"
+}
+drill() {
+  drill_guard || return 1
+  drill_raw "$@"
+}
 
-2. Update: set `NOROSHI_IMAGE` in this `.env` to the image to be installed. The value must still be there, as `[(4242,)]`. If the schema has changed, there is also a `pre-migration` backup.
+drill_guard || exit 1
+existing=$(drill_docker volume ls --filter "name=${DRILL_PROJECT}_data" --format '{{.Name}}') || exit 1
+[ -z "$existing" ] || { echo "Rehearsal volume already exists; stop."; exit 1; }
+existing=$(drill_docker ps -a --filter "label=com.docker.compose.project=$DRILL_PROJECT" --format '{{.ID}}') || exit 1
+[ -z "$existing" ] || { echo "Rehearsal project already exists; stop."; exit 1; }
+```
 
-   ```bash
-   docker compose up --detach
-   docker compose exec noroshi python -m noroshi healthcheck
-   docker compose exec noroshi python -c "import sqlite3; print(sqlite3.connect('/data/noroshi.sqlite3').execute('SELECT notification_role_id FROM guild_settings').fetchall())"
-   docker compose exec noroshi ls /backups
-   ```
+1. Start the older image and store a recognizable value. Wait for the health check to become ready; without a network, the expected Discord connectivity problem appears after five minutes. If the initial health check has not become ready, wait and repeat it before continuing.
 
-3. Roll back: set `NOROSHI_IMAGE` to the older image again and run `docker compose up --detach`. If `docker compose logs noroshi` says that the database schema is newer than the application, restore the `pre-migration` backup in this directory as described in section 6. Then repeat the health check and the query for the value.
-4. Clean up, then delete the directory (with `sudo`, because the backups belong to the bot's user). The volume is named explicitly so that no other one can be affected.
+```bash
+drill pull
+drill up --detach
+drill exec noroshi python -m noroshi healthcheck
+drill exec noroshi python -c "import sqlite3; c = sqlite3.connect('/data/noroshi.sqlite3'); c.execute('UPDATE guild_settings SET notification_role_id = 4242'); c.commit()"
+```
 
-   ```bash
-   docker compose down
-   docker volume rm noroshi-drill_data
-   ```
+2. Update: edit only NOROSHI_IMAGE in the drill .env to the reviewed image to be installed. The query must return `[(4242,)]`. If the schema changed, there must also be a pre-migration backup. Wait for the health check as above.
+
+```bash
+drill pull
+drill up --detach
+drill exec noroshi python -m noroshi healthcheck
+drill exec noroshi python -c "import sqlite3; print(sqlite3.connect('/data/noroshi.sqlite3').execute('SELECT notification_role_id FROM guild_settings').fetchall())"
+drill exec noroshi ls /backups
+```
+
+3. Roll back: edit NOROSHI_IMAGE back to the older digest and run `drill up --detach`. Inspect `drill logs noroshi`. If the older image refuses the newer schema, stop and restore the drill's own pre-migration backup, substituting its actual filename in the command below. Do not use the bare Compose commands from section 6. Repeat the health check and the query for 4242.
+
+```bash
+drill down
+drill run --rm --entrypoint sh noroshi -c \
+  'mkdir /data/before-restore && mv /data/noroshi.sqlite3* /data/before-restore/'
+drill run --rm noroshi restore /backups/REPLACE_WITH_PRE_MIGRATION_FILENAME /data/noroshi.sqlite3
+drill up --detach
+```
+
+4. Clean up only the drill. Verify the volume's Compose project label before deleting it. Keep the evidence; then remove the unique temporary directory when it is no longer needed, using sudo for files owned by UID 10001. Never remove the production volume or backup directory.
+
+```bash
+drill down || exit 1
+volume="${DRILL_PROJECT}_data"
+owner=$(drill_docker volume inspect --format '{{ index .Labels "com.docker.compose.project" }}' "$volume") || exit 1
+[ "$owner" = "$DRILL_PROJECT" ] || { echo "Unexpected volume owner; stop."; exit 1; }
+drill_docker volume rm "$volume"
+```
 
 ## 8. Daily audit
 
