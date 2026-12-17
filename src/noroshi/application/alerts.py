@@ -38,9 +38,9 @@ class AlertOutbox:
 
     async def begin(self, cycle_id: int) -> Alert | None:
         """Revalidate right before sending and record the attempt; None if no longer wanted."""
-        now = self._clock.now()
 
         def work(db: sqlite3.Connection) -> Alert | None:
+            now = self._clock.now()  # not earlier: this work may have waited for the database
             repo = Repository(db, self._guild_id)
             with transaction(db):
                 settings = repo.settings()

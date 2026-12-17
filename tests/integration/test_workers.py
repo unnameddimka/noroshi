@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from noroshi.application.ports import DeliveryError
+from noroshi.application.ports import Alert, DeliveryError
 from noroshi.domain.schedule import State
 from noroshi.storage import backup
 from noroshi.workers import health as health_module
@@ -225,6 +225,48 @@ async def test_concurrency_is_bounded(bench: Bench) -> None:
     assert len(bench.gateway.sent) == 12
 
 
+@pytest.mark.parametrize("seconds", [0, 4])
+async def test_a18_rev004_time_is_checked_again_right_before_sending(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch, seconds: int
+) -> None:
+    boss = await bench.rig.add()
+    bench.rig.clock.set("2026-12-17 12:59:58")
+    original = bench.rig.outbox.begin
+
+    async def slow(cycle_id: int) -> Alert | None:
+        alert = await original(cycle_id)
+        bench.rig.clock.set(f"2026-12-17 13:00:0{seconds}")
+        return alert
+
+    monkeypatch.setattr(bench.rig.outbox, "begin", slow)
+    await bench.tick()
+    assert bench.gateway.attempts == 0
+    monkeypatch.undo()
+    await bench.play(60)
+    (row,) = await bench.rig.rows(
+        "SELECT status, message_id FROM notification_delivery WHERE cycle_id = ?", boss.cycle_id
+    )
+    assert row == {"status": "expired", "message_id": None}
+
+
+async def test_rev004_remaining_time_is_taken_right_before_sending(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await bench.rig.add()
+    bench.rig.clock.set("2026-12-17 12:56")
+    original = bench.rig.outbox.begin
+
+    async def slow(cycle_id: int) -> Alert | None:
+        alert = await original(cycle_id)
+        bench.rig.clock.set("2026-12-17 12:58")
+        return alert
+
+    monkeypatch.setattr(bench.rig.outbox, "begin", slow)
+    await bench.tick()
+    (alert,) = bench.gateway.sent
+    assert alert.now == jst("2026-12-17 12:58")
+
+
 async def test_panel_is_requested_only_when_a_state_changes(bench: Bench) -> None:
     await bench.rig.add(delay=60)
     bench.rig.clock.set("2026-12-17 12:59:50")
@@ -387,12 +429,11 @@ async def test_independent_work_continues_after_a_failure() -> None:
 
 class FakePanel:
     def __init__(self) -> None:
-        self.problem: str | None = None
-        self.repairs: list[bool] = []
+        self.updates = 0
         self.fail = False
 
-    async def publish(self, *, repair: bool = False) -> None:
-        self.repairs.append(repair)
+    async def publish(self) -> None:
+        self.updates += 1
         if self.fail:
             self.fail = False
             raise RuntimeError("bug")
@@ -404,21 +445,19 @@ async def test_panel_updates_are_coalesced_and_periodic(monkeypatch: pytest.Monk
     worker = PanelWorker(panel, available, refresh_seconds=0.5)
     task = asyncio.create_task(worker.run())
     await asyncio.sleep(0.05)
-    assert panel.repairs == []  # Discord is not ready yet
+    assert panel.updates == 0  # Discord is not ready yet
     panel.fail = True
     available.set()
     await asyncio.sleep(0.03)
-    assert panel.repairs == [True]
+    assert panel.updates == 1
     for _ in range(5):
         worker.request()
         await asyncio.sleep(0)
     await asyncio.sleep(0.2)
-    assert panel.repairs == [True, False]
-    panel.problem = "pin"
+    assert panel.updates == 2
     async with asyncio.timeout(5):
-        while len(panel.repairs) < 3:
+        while panel.updates < 3:
             await asyncio.sleep(0.01)
-    assert panel.repairs[2]
     task.cancel()
 
 

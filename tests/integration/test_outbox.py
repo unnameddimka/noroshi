@@ -1,6 +1,12 @@
 from __future__ import annotations
 
+import asyncio
+import threading
+
+import pytest
+
 from noroshi.application.model import DeleteBoss
+from noroshi.application.ports import Alert
 from tests.integration.rig import Rig
 from tests.support import ADMIN, CHANNEL, ROLE, SERVER, jst
 
@@ -179,3 +185,55 @@ async def test_a11_alerts_of_other_bosses_are_independent(rig: Rig) -> None:
     await rig.outbox.begin(first.cycle_id)
     await rig.outbox.failed(first.cycle_id, "forbidden", transient=False)
     assert await rig.outbox.due() == [second.cycle_id]
+
+
+async def begin_after_waiting(rig: Rig, cycle_id: int, until: str) -> Alert | None:
+    """Begin an attempt while the database is busy; it gets its turn at `until`."""
+    release = threading.Event()
+    busy = asyncio.create_task(rig.db.run(lambda _: release.wait(10)))
+    await asyncio.sleep(0.02)
+    beginning = asyncio.create_task(rig.outbox.begin(cycle_id))
+    await asyncio.sleep(0.02)
+    rig.clock.set(until)
+    release.set()
+    await busy
+    return await beginning
+
+
+@pytest.mark.parametrize("until", ["2026-12-17 13:00:00", "2026-12-17 13:00:20"])
+async def test_a18_rev004_warning_that_waited_past_the_time_is_dropped(
+    rig: Rig, until: str
+) -> None:
+    await configure(rig)
+    boss = await rig.add()
+    rig.clock.set("2026-12-17 12:59:59")
+    assert await begin_after_waiting(rig, boss.cycle_id, until) is None
+    assert await status(rig, boss.cycle_id) is None  # not even an attempt
+    assert await rig.outbox.due() == []
+
+
+async def test_a16_rev004_warning_that_waited_within_the_window_is_current(rig: Rig) -> None:
+    await configure(rig)
+    boss = await rig.add()
+    rig.clock.set("2026-12-17 12:55")
+    alert = await begin_after_waiting(rig, boss.cycle_id, "2026-12-17 12:57")
+    assert alert is not None
+    assert alert.now == jst("2026-12-17 12:57")
+
+
+async def test_a20_rev004_correction_made_while_waiting_wins(rig: Rig) -> None:
+    await configure(rig)
+    boss = await rig.add()
+    rig.clock.set("2026-12-17 12:56")
+    outcome = await rig.correct(boss, "2026-12-17 18:00")
+    release = threading.Event()
+    busy = asyncio.create_task(rig.db.run(lambda _: release.wait(10)))
+    await asyncio.sleep(0.02)
+    correcting = asyncio.create_task(rig.confirm(outcome))
+    await asyncio.sleep(0.02)
+    beginning = asyncio.create_task(rig.outbox.begin(boss.cycle_id))
+    await asyncio.sleep(0.02)
+    release.set()
+    await busy
+    await correcting
+    assert await beginning is None

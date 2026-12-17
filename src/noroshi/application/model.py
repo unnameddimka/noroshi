@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from noroshi.domain.schedule import Reason, State
 from noroshi.domain.timeinput import DefeatTime
@@ -55,6 +55,13 @@ class BossView:
     @property
     def binding(self) -> Binding:
         return Binding(self.id, self.cycle_id, self.revision, self.human_revision)
+
+    def non_appearance_binding(self, now: int) -> Binding:
+        """Ties a non-appearance report to the occurrence it would concern at this moment: the
+        current one once it has elapsed, otherwise the elapsed one it was calculated from."""
+        if now < self.expected_at and self.basis_cycle_id is not None:
+            return replace(self.binding, occurrence_id=self.basis_cycle_id)
+        return self.binding
 
 
 @dataclass(frozen=True, slots=True)

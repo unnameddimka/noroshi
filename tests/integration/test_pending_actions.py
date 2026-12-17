@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from noroshi.application.errors import BossGoneError, ConfirmationGoneError, StaleActionError
-from noroshi.application.model import Committed, ConfirmationNeeded, DeleteBoss
+from noroshi.application.model import BossView, Committed, ConfirmationNeeded, DeleteBoss
 from noroshi.domain.schedule import Reason, State
 from tests.integration.rig import HOUR, Rig
 from tests.support import ADMIN, PLAYER, jst
@@ -127,6 +127,77 @@ async def test_a38_non_appearance_is_never_retargeted(rig: Rig) -> None:
     with pytest.raises(StaleActionError):
         await rig.tracker.confirm(rig.actor(), outcome.token)
     assert (await rig.view(boss)).state is not State.NOT_APPEARED
+
+
+async def report_from_card(rig: Rig, card: BossView, opened: int) -> ConfirmationNeeded:
+    """Press the non-appearance button of a card that was opened at `opened`."""
+    outcome = await rig.not_appeared(card, binding=card.non_appearance_binding(opened))
+    assert isinstance(outcome, ConfirmationNeeded)
+    return outcome
+
+
+@pytest.mark.parametrize(
+    ("hours", "pressed"),
+    [
+        (12, "2026-12-17 13:00:20"),  # not advanced yet
+        (12, "2026-12-17 13:00:30"),  # advanced at this very moment
+        (12, "2026-12-18 01:00:29"),  # the next occurrence is still ahead
+        (12, "2026-12-18 01:00:30"),  # the next occurrence has elapsed as well
+        (12, "2026-12-18 01:00:59"),
+        (0.01, "2026-12-17 13:01:10"),  # Review 001: the next occurrence elapsed at 13:01:06
+    ],
+)
+async def test_a37_rev001_card_keeps_its_occurrence(rig: Rig, hours: float, pressed: str) -> None:
+    boss = await rig.add(hours=hours)
+    opened = rig.clock.set("2026-12-17 13:00:10")
+    card = await rig.view(boss)
+    rig.clock.set(pressed)
+    outcome = await report_from_card(rig, card, opened)
+    assert outcome.target_at == jst("2026-12-17 13:00")
+    view = await rig.confirm(outcome)
+    assert view.state is State.NOT_APPEARED
+    assert (view.cycle_id, view.expected_at) == (card.cycle_id, jst("2026-12-17 13:00"))
+
+
+@pytest.mark.parametrize("hours", [12, 0.01])
+async def test_a38_rev001_card_is_refused_beyond_its_occurrence(rig: Rig, hours: float) -> None:
+    boss = await rig.add(hours=hours)
+    opened = rig.clock.set("2026-12-17 13:00:10")
+    card = await rig.view(boss)
+    rig.clock.set("2026-12-18 01:01:00" if hours == 12 else "2026-12-17 13:01:36")
+    with pytest.raises(StaleActionError):
+        await report_from_card(rig, card, opened)
+    assert (await rig.view(boss)).state is not State.NOT_APPEARED
+
+
+async def test_a38_rev001_card_of_a_provisional_time_keeps_the_elapsed_one(rig: Rig) -> None:
+    """While the next time is ahead, the report concerns the occurrence before it, and still does
+    when the button is pressed after that next time."""
+    boss = await rig.add()
+    opened = rig.clock.set("2026-12-17 13:20")
+    card = await rig.view(boss)
+    assert card.expected_at == jst("2026-12-17 14:00:30")
+    for pressed in ("2026-12-17 13:21", "2026-12-17 14:00:40"):
+        rig.clock.set(pressed)
+        outcome = await report_from_card(rig, card, opened)
+        assert outcome.target_at == jst("2026-12-17 13:00")
+    rig.clock.set("2026-12-17 14:01:00")
+    with pytest.raises(StaleActionError):
+        await rig.tracker.confirm(rig.actor(), outcome.token)
+    with pytest.raises(StaleActionError):
+        await report_from_card(rig, card, opened)
+
+
+async def test_rev001_new_report_concerns_the_latest_elapsed_occurrence(rig: Rig) -> None:
+    boss = await rig.add()
+    for now, target in (
+        ("2026-12-17 13:20", "2026-12-17 13:00"),
+        ("2026-12-17 14:00:40", "2026-12-17 14:00:30"),
+    ):
+        rig.clock.set(now)
+        outcome = await rig.not_appeared(boss)
+        assert isinstance(outcome, ConfirmationNeeded)
+        assert outcome.target_at == jst(target)
 
 
 async def test_deletion_confirmation_keeps_the_strict_revision_check(rig: Rig) -> None:

@@ -121,6 +121,9 @@ class FakeDiscord:
             if method == "DELETE":
                 del self.messages[message_id]
                 return None
+            if method == "GET":
+                return dict(self.messages[message_id])
+            assert method == "PATCH"
             return self._edit(message_id, payload)
         if match := re.fullmatch(r"/channels/(\d+)/messages", path):
             return self._store(int(match[1]), payload)

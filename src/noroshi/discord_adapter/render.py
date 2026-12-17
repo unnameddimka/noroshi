@@ -211,11 +211,12 @@ def boss_card(boss: BossView, now: int, user_id: int) -> tuple[discord.Embed, di
     def control(verb: Verb) -> ActionId:
         return ActionId(verb, user_id, boss.binding)
 
+    not_appeared = ActionId(Verb.NOT_APPEARED, user_id, boss.non_appearance_binding(now))
     return embed, view_of(
         button("今、討伐した", control(Verb.DEFEAT_NOW), BUTTON.success, row=0),
         button("討伐時刻を入力", control(Verb.DEFEAT_AT), BUTTON.primary, row=0),
         button("出現予定を修正", control(Verb.CORRECT), row=1),
-        button("出現しなかった", control(Verb.NOT_APPEARED), BUTTON.danger, row=1),
+        button("出現しなかった", not_appeared, BUTTON.danger, row=1),
     )
 
 

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Any
 
 import discord
 
+from noroshi.application.errors import DuplicateRequestError
 from noroshi.application.model import Actor, Overview
 from noroshi.application.tracker import Tracker
 from noroshi.discord_adapter import render, texts
@@ -19,21 +22,60 @@ log = logging.getLogger(__name__)
 _MENTIONS = discord.AllowedMentions.none()
 
 
+class _Place:
+    """Keeps the panel where it is while results are posted.
+
+    Any number of posts may be under way at once. A move waits for them, and new posts wait for
+    the move, which only takes one database write.
+    """
+
+    def __init__(self) -> None:
+        self._entrance = asyncio.Lock()
+        self._posts = 0
+        self._no_posts = asyncio.Event()
+        self._no_posts.set()
+
+    @asynccontextmanager
+    async def kept(self) -> AsyncIterator[None]:
+        async with self._entrance:
+            self._posts += 1
+            self._no_posts.clear()
+        try:
+            yield
+        finally:
+            self._posts -= 1
+            if not self._posts:
+                self._no_posts.set()
+
+    @asynccontextmanager
+    async def moved(self) -> AsyncIterator[None]:
+        async with self._entrance:
+            await self._no_posts.wait()
+            yield
+
+
 class Dashboard:
     def __init__(self, tracker: Tracker, gateway: DiscordGateway) -> None:
         self._tracker = tracker
         self._gateway = gateway
         self._lock = asyncio.Lock()
+        self._place = _Place()
         self._published: tuple[int, Any] | None = None
         self._notified = False
         # Why the panel cannot be kept up to date; None while it is healthy.
         self.problem: str | None = None
 
-    async def publish(self, *, repair: bool = False) -> None:
+    @asynccontextmanager
+    async def keep_place(self) -> AsyncIterator[int | None]:
+        """The panel's channel, which does not change until the block is left."""
+        async with self._place.kept():
+            yield (await self._tracker.settings()).dashboard_channel_id
+
+    async def publish(self) -> None:
         """Bring the panel up to date. Failures degrade the panel and never stop the caller.
 
-        `repair` edits and pins the stored message again even if nothing changed, which is needed
-        at startup and after problems. A new message is posted only if the old one is gone.
+        Every time the stored message is checked: it is pinned again if necessary, and a new one
+        is posted only if it is gone. It is edited only if its content has to change.
         """
         async with self._lock:
             overview = await self._tracker.overview()
@@ -43,23 +85,21 @@ class Dashboard:
                 self.problem = None
                 return
             try:
-                await self._update(overview, channel_id, message_id, repin=repair)
+                await self._update(overview, channel_id, message_id)
             except (discord.DiscordException, *NETWORK_ERRORS) as error:
                 await self._degrade(overview, channel_id, classify(error).category)
 
-    async def _update(
-        self, overview: Overview, channel_id: int, message_id: int, *, repin: bool
-    ) -> None:
+    async def _update(self, overview: Overview, channel_id: int, message_id: int) -> None:
         embed, view = render.panel(overview)
         content = self._content(embed, view)
-        if self._published == (message_id, content) and not repin:
-            return
         message = self._gateway.channel(channel_id).get_partial_message(message_id)
-        pinned = True
         try:
-            await message.edit(embed=embed, view=view, allowed_mentions=_MENTIONS)
-            if repin:
-                pinned = await self._pin(message)
+            if self._published == (message_id, content):
+                current = await message.fetch()
+            else:
+                self._published = None  # after a failed edit the message may show either content
+                current = await message.edit(embed=embed, view=view, allowed_mentions=_MENTIONS)
+            pinned = current.pinned or await self._pin(message)
         except discord.NotFound as error:
             if error.code != 10008:  # only "Unknown Message" means that the panel was deleted
                 raise
@@ -89,15 +129,22 @@ class Dashboard:
         Returns whether the new panel could be pinned. Until the new message is recorded the old
         panel stays active; afterwards its controls are rejected by their generation.
         """
+        self._tracker.authorize(actor, admin=True)
         async with self._lock:
-            self._tracker.authorize(actor, admin=True)
+            if await self._tracker.already_handled(actor):
+                raise DuplicateRequestError
             overview = await self._tracker.overview()
             old = overview.settings
             generation = old.dashboard_generation + 1
             embed, view = render.panel(_with_generation(overview, generation))
             message = await channel.send(embed=embed, view=view, allowed_mentions=_MENTIONS)
             try:
-                await self._tracker.set_dashboard(actor, channel.id, message.id, generation)
+                async with self._place.moved():
+                    activated = await self._tracker.set_dashboard(
+                        actor, channel.id, message.id, generation
+                    )
+                if not activated:
+                    raise DuplicateRequestError
             except BaseException:
                 await self._quietly(message.delete())
                 raise

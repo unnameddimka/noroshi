@@ -386,3 +386,15 @@ async def test_a44_help_lists_both_names_in_japanese(bot: Bot) -> None:
         (line,) = [line for line in text.splitlines() if line.startswith(f"`/{japanese}` ")]
         assert line.startswith(f"`/{japanese}` `/{english}` ")
         assert is_japanese(line.replace(japanese, ""))
+
+
+async def test_a37_rev001_button_keeps_the_occurrence_of_its_card(bot: Bot) -> None:
+    boss = await bot.rig.add(hours=12)
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    card = await bot.card(boss)
+    bot.rig.clock.set("2026-12-18 01:00:40")  # the next occurrence, 01:00:30, has elapsed
+    asked = await bot.discord.click(card, "出現しなかった")
+    assert "未出現として報告する出現回：2026/12/17 13:00 JST" in bot.discord.private(asked)
+    bot.rig.clock.set("2026-12-18 01:01:00")
+    late = await bot.discord.click(card, texts.CONFIRM_BUTTON)
+    assert texts.STALE in bot.discord.private(late)

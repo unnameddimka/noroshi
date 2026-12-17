@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 import sqlite3
+from typing import Any
 
+import discord
 import pytest
 
-from noroshi.application.errors import DashboardChangedError
+from noroshi.application.errors import DashboardChangedError, DuplicateRequestError
 from noroshi.application.ports import Alert
-from noroshi.discord_adapter import texts
+from noroshi.discord_adapter import flows, texts
+from noroshi.discord_adapter.flows import Reply
 from noroshi.domain.schedule import State
 from tests.contract.conftest import Bot
 from tests.contract.fake_discord import http_error
@@ -15,6 +19,21 @@ from tests.support import ADMIN, CHANNEL, OTHER_PLAYER, PANEL_CHANNEL, jst
 
 async def edits(bot: Bot) -> int:
     return sum(method == "PATCH" for method, _, _ in bot.discord.requests)
+
+
+async def unchanging_panel(bot: Bot, content: str) -> int:
+    """A panel whose content does not depend on the time."""
+    if content == "suspended only":
+        boss = await bot.rig.add()
+        bot.rig.clock.set("2026-12-17 13:00:10")
+        await bot.rig.confirm(await bot.rig.not_appeared(boss))
+    return await bot.panel()
+
+
+async def refresh(bot: Bot, times: int = 3) -> None:
+    for _ in range(times):
+        bot.rig.clock.advance(60)
+        await bot.dashboard.publish()
 
 
 async def test_a21_panel_is_created_pinned_and_recorded(bot: Bot) -> None:
@@ -68,7 +87,7 @@ async def test_a22_restart_edits_the_same_message_and_pins_it_again(bot: Bot) ->
     panel = await bot.panel()
     bot.discord.messages[panel]["pinned"] = False
     await bot.restart()
-    await bot.dashboard.publish(repair=True)
+    await bot.dashboard.publish()
     assert (await bot.rig.tracker.settings()).dashboard_message_id == panel
     assert len(bot.discord.public(PANEL_CHANNEL)) == 1
     assert bot.discord.messages[panel]["pinned"]
@@ -90,6 +109,126 @@ async def test_a22_deleted_panel_is_recreated_once(bot: Bot) -> None:
     assert replacement is not None
     assert bot.discord.messages[replacement]["pinned"]
     assert "タラキン" in bot.discord.private(await bot.discord.select(replacement, "タラキン"))
+
+
+@pytest.mark.parametrize("content", ["empty", "suspended only"])
+async def test_a22_rev002_unchanged_panel_is_recreated_after_deletion(
+    bot: Bot, content: str
+) -> None:
+    panel = await unchanging_panel(bot, content)
+    await refresh(bot)
+    del bot.discord.messages[panel]
+    await refresh(bot)
+    (message,) = [m for m in bot.discord.messages.values() if m["channel_id"] == str(PANEL_CHANNEL)]
+    assert message["pinned"]
+    assert (await bot.rig.tracker.settings()).dashboard_message_id == int(message["id"])
+    assert bot.dashboard.problem is None
+    answer = await bot.discord.click(int(message["id"]), "ヘルプ")
+    assert bot.discord.private(answer) != texts.OLD_PANEL
+
+
+@pytest.mark.parametrize("content", ["empty", "suspended only", "changing"])
+async def test_a22_rev002_unpinned_panel_is_pinned_again(bot: Bot, content: str) -> None:
+    if content == "changing":
+        await bot.rig.add()
+    panel = await unchanging_panel(bot, content)
+    bot.discord.messages[panel]["pinned"] = False
+    await refresh(bot, 1)
+    assert bot.discord.messages[panel]["pinned"]
+    assert len(bot.discord.public(PANEL_CHANNEL)) == 1
+
+
+async def test_rev002_checking_an_intact_panel_changes_nothing(bot: Bot) -> None:
+    await unchanging_panel(bot, "empty")
+    bot.discord.requests.clear()
+    await refresh(bot, 5)
+    assert [method for method, _, _ in bot.discord.requests] == ["GET"] * 5
+
+
+async def test_a19_rev002_failed_check_degrades_and_recovers(bot: Bot) -> None:
+    await bot.rig.tracker.set_notification_channel(bot.rig.admin(), CHANNEL)
+    panel = await unchanging_panel(bot, "empty")
+    bot.discord.messages[panel]["pinned"] = False
+    bot.discord.fail("PUT", ".*/pins/.*", http_error(403, 50013), times=3)
+    await refresh(bot, 3)
+    assert bot.dashboard.problem == "pin"
+    assert len(bot.discord.public(CHANNEL)) == 1  # announced once
+    bot.discord.fail("GET", ".*", http_error(503))
+    await refresh(bot, 1)
+    assert bot.dashboard.problem == "http_503_0"
+    await refresh(bot, 1)
+    assert bot.dashboard.problem is None
+    assert bot.discord.messages[panel]["pinned"]
+    assert len(bot.discord.public(PANEL_CHANNEL)) == 1
+
+
+async def test_rev002_failed_edit_is_repeated_even_if_the_content_returns(bot: Bot) -> None:
+    boss = await bot.rig.add("元の名前", "2026-12-18 13:00")
+    panel = await bot.panel()
+    await bot.rig.tracker.edit(bot.rig.admin(), boss.id, name="別の名前")
+    bot.discord.fail("PATCH", ".*", http_error(503))
+    await bot.dashboard.publish()
+    # Discord had applied the edit although it answered with an error.
+    bot.discord.messages[panel]["embeds"][0]["description"] = "別の名前"
+    await bot.rig.tracker.edit(bot.rig.admin(), boss.id, name="元の名前")
+    await bot.dashboard.publish()
+    assert "元の名前" in bot.discord.text(panel)
+
+
+@pytest.mark.parametrize("target", [PANEL_CHANNEL, CHANNEL])
+@pytest.mark.parametrize("english", [False, True])
+async def test_a15_a22_a45_rev003_repeated_relocation_changes_nothing(
+    bot: Bot, target: int, english: bool
+) -> None:
+    await bot.rig.add()
+    await bot.panel()
+    options = {"チャンネル": target}
+    await bot.discord.command("パネル", by=ADMIN, options=options, interaction_id=42)
+    settings = await bot.rig.tracker.settings()
+    panel = settings.dashboard_message_id
+    assert panel is not None
+    messages, audit = dict(bot.discord.messages), await bot.rig.rows("SELECT * FROM action_audit")
+    bot.discord.english = english
+    again = await bot.discord.command("パネル", by=ADMIN, options=options, interaction_id=42)
+    assert bot.discord.private(again) == texts.DUPLICATE
+    assert await bot.rig.tracker.settings() == settings
+    assert await bot.rig.rows("SELECT * FROM action_audit") == audit
+    assert {k: v for k, v in bot.discord.messages.items() if k in messages} == messages
+    assert bot.discord.messages[panel]["pinned"]
+    answer = await bot.discord.click(panel, "一覧")
+    assert "タラキン" in bot.discord.private(answer)
+
+
+async def test_a15_rev003_simultaneous_deliveries_create_one_panel(bot: Bot) -> None:
+    old = await bot.panel()
+    channel = bot.client.get_channel(CHANNEL)
+    assert isinstance(channel, discord.TextChannel)
+    actor = bot.rig.admin()
+    results = await asyncio.gather(
+        *(bot.dashboard.relocate(actor, channel) for _ in range(4)), return_exceptions=True
+    )
+    assert results.count(True) == 1
+    assert sum(isinstance(result, DuplicateRequestError) for result in results) == 3
+    (message,) = [m for m in bot.discord.messages.values() if m["pinned"]]
+    settings = await bot.rig.tracker.settings()
+    assert settings.dashboard_message_id == int(message["id"]) != old
+    assert len(bot.discord.public(CHANNEL)) == 1
+
+
+async def test_rev003_panel_that_was_not_activated_is_removed(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def refused(*_: object) -> bool:
+        return False
+
+    await bot.rig.add()
+    panel = await bot.panel()
+    monkeypatch.setattr(bot.rig.tracker, "set_dashboard", refused)
+    answer = await bot.discord.command("パネル", by=ADMIN, options={"チャンネル": CHANNEL})
+    assert bot.discord.private(answer) == texts.DUPLICATE
+    assert bot.discord.public(CHANNEL) == []
+    assert bot.discord.messages[panel]["pinned"]
+    assert "タラキン" in bot.discord.text(panel)
 
 
 async def test_a22_relocation_retires_the_old_panel(bot: Bot) -> None:
@@ -262,6 +401,104 @@ async def test_a42_recorded_deletion_is_not_retargeted_by_relocation(bot: Bot) -
     assert (due.channel_id, due.message_id) == (PANEL_CHANNEL, row["message_id"])
     await clean_up(bot)
     assert row["message_id"] not in bot.discord.messages
+
+
+async def start_moving(bot: Bot, channel_id: int) -> asyncio.Task[bool]:
+    channel = bot.client.get_channel(channel_id)
+    assert isinstance(channel, discord.TextChannel)
+    task = asyncio.create_task(bot.dashboard.relocate(bot.rig.admin(), channel))
+    await asyncio.sleep(0.2)
+    return task
+
+
+@pytest.mark.parametrize("alerts_in", [CHANNEL, PANEL_CHANNEL])
+@pytest.mark.parametrize(("posted_in", "temporary"), [(PANEL_CHANNEL, True), (CHANNEL, False)])
+async def test_a41_rev005_panel_stays_until_feedback_is_posted(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch, alerts_in: int, posted_in: int, temporary: bool
+) -> None:
+    """The panel moves to the other channel while feedback is on its way."""
+    boss = await bot.rig.add()
+    await bot.panel()
+    await bot.rig.tracker.set_notification_channel(bot.rig.admin(), alerts_in)
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    original, moving = Reply.public, []
+
+    async def slow(reply: Reply, content: str) -> int | None:
+        moving.append(await start_moving(bot, CHANNEL))
+        settings = await bot.rig.tracker.settings()
+        assert settings.dashboard_channel_id == PANEL_CHANNEL  # the move is waiting
+        return await original(reply, content)
+
+    monkeypatch.setattr(Reply, "public", slow)
+    await bot.discord.command("討伐", options={"ボス": boss.name}, channel=posted_in)
+    assert await moving[0]
+    assert (await bot.rig.tracker.settings()).dashboard_channel_id == CHANNEL
+    rows = await bot.rig.rows("SELECT message_id, channel_id, delete_at FROM feedback_cleanup")
+    assert len(rows) == temporary
+    if temporary:
+        assert "討伐を登録しました" in bot.discord.text(rows[0]["message_id"])
+        assert rows[0]["channel_id"] == PANEL_CHANNEL
+        assert rows[0]["delete_at"] == jst("2026-12-17 13:05:10")
+
+
+@pytest.mark.parametrize(("posted_in", "temporary"), [(PANEL_CHANNEL, False), (CHANNEL, True)])
+async def test_a41_rev005_feedback_waits_for_the_panel_to_arrive(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch, posted_in: int, temporary: bool
+) -> None:
+    """Feedback is requested at the moment the new panel is being activated."""
+    boss = await bot.rig.add()
+    await bot.panel()
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    original, ready = bot.rig.tracker.set_dashboard, asyncio.Event()
+
+    async def slow(*arguments: Any) -> bool:
+        await ready.wait()
+        return await original(*arguments)
+
+    monkeypatch.setattr(bot.rig.tracker, "set_dashboard", slow)
+    moving = await start_moving(bot, CHANNEL)
+    command = asyncio.create_task(
+        bot.discord.command("討伐", options={"ボス": boss.name}, channel=posted_in)
+    )
+    await asyncio.sleep(0.2)
+    assert (await bot.rig.view(boss)).last_defeat_at is not None  # committed without waiting
+    assert not any("討伐を登録" in text for text in bot.discord.public(posted_in))
+    ready.set()
+    assert await moving
+    await command
+    assert any("討伐を登録" in text for text in bot.discord.public(posted_in))
+    rows = await bot.rig.rows("SELECT channel_id FROM feedback_cleanup")
+    assert rows == ([{"channel_id": CHANNEL}] if temporary else [])
+
+
+async def test_rev005_hanging_feedback_does_not_hold_the_panel(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def hang(*_: object) -> None:
+        await asyncio.Event().wait()
+
+    boss = await bot.rig.add()
+    await bot.panel()
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    monkeypatch.setattr(flows, "POST_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(Reply, "public", hang)
+    await bot.discord.command("討伐", options={"ボス": boss.name}, channel=PANEL_CHANNEL)
+    assert await (await start_moving(bot, CHANNEL))
+    assert (await bot.rig.view(boss)).last_defeat_at is not None
+
+
+async def test_rev005_feedback_appears_even_if_the_panel_channel_is_unknown(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken() -> None:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    boss = await bot.rig.add()
+    await bot.panel()
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    monkeypatch.setattr(bot.rig.tracker, "settings", broken)
+    answer = await bot.discord.command("討伐", options={"ボス": boss.name}, channel=PANEL_CHANNEL)
+    assert "討伐を登録しました" in bot.discord.text(answer.original)
 
 
 async def test_unrecorded_cleanup_does_not_look_like_a_failed_change(

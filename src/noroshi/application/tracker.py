@@ -238,26 +238,33 @@ class Tracker:
 
     async def set_dashboard(
         self, actor: Actor, channel_id: int, message_id: int, generation: int
-    ) -> None:
-        """Make a newly posted panel the active one, unless another was activated meanwhile."""
+    ) -> bool:
+        """Make a newly posted panel the active one, unless another was activated meanwhile.
+
+        False means that this interaction was handled before and nothing was changed.
+        """
         values: dict[str, int | None] = {
             "dashboard_channel_id": channel_id,
             "dashboard_message_id": message_id,
             "dashboard_generation": generation,
         }
-        await self._change_settings(actor, "dashboard", values)
+        return await self._change_settings(actor, "dashboard", values)
+
+    async def already_handled(self, actor: Actor) -> bool:
+        """Whether this very interaction has changed something before (a repeated delivery)."""
+        return await self._db.run(lambda db: self._repo(db).already_processed(actor.interaction_id))
 
     async def _change_settings(
         self, actor: Actor, operation: str, values: dict[str, int | None]
-    ) -> None:
+    ) -> bool:
         self.authorize(actor, admin=True)
         now = self._clock.now()
 
-        def work(db: sqlite3.Connection) -> None:
+        def work(db: sqlite3.Connection) -> bool:
             repo = self._repo(db)
             with transaction(db):
                 if repo.already_processed(actor.interaction_id):
-                    return
+                    return False
                 current = repo.settings()
                 generation = values.get("dashboard_generation")
                 if generation is not None and generation != current.dashboard_generation + 1:
@@ -275,8 +282,9 @@ class Tracker:
                     after=values,
                 )
                 repo.mark_processed(actor.interaction_id, operation, now)
+                return True
 
-        await self._db.run(work)
+        return await self._db.run(work)
 
     async def replace_dashboard_message(self, old_message_id: int, message_id: int) -> bool:
         """Record a recreated panel message; False if the panel was relocated meanwhile."""
@@ -530,7 +538,13 @@ class Tracker:
                     boss.expected_at, boss.basis_expected_at, boss.suspended, now
                 )
                 if target_id is None:
-                    target_id = boss.cycle_id if current else boss.basis_cycle_id
+                    # What the player saw stays the target, even if the next one has elapsed too.
+                    bound_to_basis = (
+                        binding is not None and binding.occurrence_id == boss.basis_cycle_id
+                    )
+                    target_id = (
+                        boss.cycle_id if current and not bound_to_basis else boss.basis_cycle_id
+                    )
                 target = repo.cycle(target_id)
                 if target is None or target.id not in (boss.cycle_id, boss.basis_cycle_id):
                     raise StaleActionError(boss)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sqlite3
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -13,6 +14,7 @@ from noroshi.application.errors import (
     BossGoneError,
     ConfirmationGoneError,
     DashboardChangedError,
+    DuplicateRequestError,
     NotAllowedError,
     StaleActionError,
 )
@@ -59,6 +61,8 @@ Interaction = discord.Interaction[discord.Client]
 
 # Discord drops an interaction that is not acknowledged within three seconds.
 DEFER_AFTER_SECONDS = 1.5
+# A panel that is being moved waits for feedback that is being posted, but not forever.
+POST_TIMEOUT_SECONDS = 30.0
 BOSS_VALUE = "id:"
 _MENTIONS = discord.AllowedMentions.none()
 
@@ -206,6 +210,8 @@ class Flows:
                     await self.show_boss(reply, actor, error.boss, f"⚠️ {texts.STALE}")
                 case ConfirmationGoneError():
                     await reply.private(texts.CONFIRMATION_GONE)
+                case DuplicateRequestError():
+                    await reply.private(texts.DUPLICATE)
                 case DashboardChangedError():
                     await reply.private(texts.DASHBOARD_CHANGED)
                 case _:
@@ -307,25 +313,39 @@ class Flows:
         channel, so that the pinned panel stays easy to find.
         """
         self._on_change()
+        if not temporary:
+            await self._post(reply, content)
+            return
         try:
-            message_id = await reply.public(content)
+            # Whether the feedback is temporary depends on where the panel is while it is posted.
+            async with self.dashboard.keep_place() as panel_channel_id:
+                message_id = await self._post(reply, content)
+        except sqlite3.Error:
+            log.exception("panel channel could not be read")
+            await self._post(reply, content)
+            return
+        channel_id = interaction.channel_id
+        if message_id is None or channel_id is None or channel_id != panel_channel_id:
+            return
+        try:
+            await self.tracker.schedule_cleanup(
+                channel_id, message_id, self._panel_feedback_seconds
+            )
+        except Exception:
+            # The change is committed and announced; the player must not be told otherwise.
+            log.exception("temporary message could not be recorded")
+
+    async def _post(self, reply: Reply, content: str) -> int | None:
+        """Post feedback on a committed change; None if Discord did not accept it in time."""
+        try:
+            async with asyncio.timeout(POST_TIMEOUT_SECONDS):
+                return await reply.public(content)
         except (discord.DiscordException, *NETWORK_ERRORS) as error:
             log.warning(
                 "committed change could not be announced",
                 extra={"error": classify(error).category},
             )
-            return
-        channel_id = interaction.channel_id
-        if not (temporary and message_id and channel_id):
-            return
-        try:
-            if channel_id == (await self.tracker.settings()).dashboard_channel_id:
-                await self.tracker.schedule_cleanup(
-                    channel_id, message_id, self._panel_feedback_seconds
-                )
-        except Exception:
-            # The change is committed and announced; the player must not be told otherwise.
-            log.exception("temporary message could not be recorded")
+            return None
 
     # Components and dialogs
 

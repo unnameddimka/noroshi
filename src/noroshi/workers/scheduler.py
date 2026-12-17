@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Protocol
 
 from noroshi.application.alerts import AlertOutbox
@@ -115,6 +116,10 @@ class Scheduler:
                 alert = await self._outbox.begin(cycle_id)
                 if alert is None:
                     return
+                now = self._clock.now()
+                if now >= alert.expected_at:
+                    return  # expired since it was validated; it stays unsent and is never retried
+                alert = replace(alert, now=now)
                 failure = None
                 try:
                     async with asyncio.timeout(SEND_TIMEOUT_SECONDS):

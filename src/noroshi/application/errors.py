@@ -29,5 +29,9 @@ class ConfirmationGoneError(RequestError):
     """The confirmation expired, was used, or did not survive a restart."""
 
 
+class DuplicateRequestError(RequestError):
+    """Discord delivered an interaction again that has already been carried out."""
+
+
 class DashboardChangedError(RequestError):
     """Another administrator created a panel at the same time."""

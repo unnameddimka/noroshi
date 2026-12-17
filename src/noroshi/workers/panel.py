@@ -12,9 +12,7 @@ COALESCE_SECONDS = 2.0
 
 
 class Panel(Protocol):
-    problem: str | None
-
-    async def publish(self, *, repair: bool = False) -> None: ...
+    async def publish(self) -> None: ...
 
 
 class PanelWorker:
@@ -37,9 +35,8 @@ class PanelWorker:
 
     async def run(self) -> None:
         while True:
-            # The first time, wait until Discord is ready and then repair whatever changed while
-            # the application was not running.
             await self._available.wait()
+            # The first update follows at once: much may have changed while the bot was stopped.
             if not self._first:
                 try:
                     async with asyncio.timeout(self._refresh_seconds):
@@ -49,7 +46,7 @@ class PanelWorker:
                 await asyncio.sleep(COALESCE_SECONDS)
             self._wanted.clear()
             try:
-                await self._panel.publish(repair=self._first or self._panel.problem is not None)
+                await self._panel.publish()
             except Exception:
                 log.exception("panel update failed")
             self._first = False
