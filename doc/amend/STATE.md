@@ -12,11 +12,11 @@ This is the sole current lifecycle register for amendments. Each numbered record
 | [002 — Container deployment](002-containerized-deployment.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; P07/A36 pending |
 | [003 — Pending actions and time input](003-pending-actions-and-time-input.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; REV-001 verified, P07 pending |
 | [004 — Temporary panel feedback](004-temporary-panel-channel-feedback.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; REV-002/003/005 verified, P07 pending |
-| [005 — English aliases](005-english-command-aliases.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; P07 live and remaining evidence pending |
+| [005 — English aliases](005-english-command-aliases.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; P07 remaining non-live and P08 live evidence pending |
 | [006 — Warning materiality](006-warning-materiality.md) | Accepted | N/A | Integrated | Integrated | Implemented | A46 delta independently reviewed; P07 pending |
-| [007 — Single-instance commissioning](007-single-instance-commissioning.md) | Accepted | N/A | Integrated | Pending | N/A anticipated | Pending; live/operational checks during commissioning |
+| [007 — Single-instance commissioning](007-single-instance-commissioning.md) | Accepted | N/A | Integrated | Integrated | R06 reconciliation pending; empty delta permitted | Pending; P07 non-live / P08 commissioning |
 
-007 is integrated in the specification; plan reconciliation remains pending. Deployment remains blocked until the applicable prerequisites and authorization are satisfied. Changes 001–006 are present in candidate `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. No amendment is marked fully verified, deployed or accepted by the user. Deployment and acceptance are pending for the product as a whole; the existing P07 gate and authorization boundaries remain in force.
+007 is integrated in both specifications and plans. R06 compatibility reconciliation remains pending; no application-code change is anticipated. Deployment remains blocked until the applicable pre-deployment prerequisites and authorization are satisfied. Changes 001–006 are present in candidate `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. No amendment is marked fully verified, deployed or accepted by the user. Deployment and acceptance are pending for the product as a whole; the existing P07 gate and authorization boundaries remain in force.
 
 ## Propagation references
 
@@ -30,11 +30,11 @@ All decisions were authorized on 2026-12-17. References below identify integrati
 | 004 | Triage `57a172d`, specification `2628b0e`, plan `37d7c6f`; D14, A21–A22, A41–A43 | R01 `974607a`, reconciled candidate `8c531dc`, correction `89f965c`; Review 001 REV-002/003/005 |
 | 005 | Triage `57a172d`, specification `2628b0e`, plan `37d7c6f`; D15, A44–A45 | R02 `5d4b614`, candidate `8c531dc`, regression `0d85e34`; both routes share handlers; live registration/locale evidence pending |
 | 006 | Triage `aba555a`, specification `847323b`, plan `abfc232`; D16, A46 | R04–R05 candidate `0d85e34`; `tests/integration/test_warning_reuse.py` (25 cases); CI [50080346367](https://github.com/unnameddimka/noroshi/actions/runs/50080346367) |
-| 007 | Human decision 2026-12-17; D17, §§7.1, 8, 9; specification blobs `8f811f31f088a532b08a50a76bf166648dd9afa6` (EN), `ee29972604a18679de3bb8b77c3c3bf49e54d836` (JA); plan integration pending | No code delta anticipated; existing candidate retained; commissioning evidence pending |
+| 007 | Human decision 2026-12-17; D17, §§7.1, 8, 9; specification blobs `8f811f31f088a532b08a50a76bf166648dd9afa6` (EN), `ee29972604a18679de3bb8b77c3c3bf49e54d836` (JA); plan blobs `bb694a456452aa2056a8d87a772492b24c5a0f7a` (EN), `4ebbe915d3283b1e7412c10ff71be0d4f52106b1` (JA) | R06 compatibility assessment pending; no code delta anticipated; P07 non-live and P08 commissioning evidence pending |
 
 For 006, ChatGPT independently inspected the single production-code condition change, the repository's successful-delivery copy rule, timestamp comparison, 25 new test cases and successful CI jobs. The A46 delta is consistent with the accepted specification; no new finding was identified in that delta. This is static review and CI-result inspection, not independent test execution or live verification. Claude's full regression (491 unit/integration/contract tests and six container tests) and isolated upgrade/restore remain implementation evidence. See root STATE.md for exact candidate/image identity and test evidence.
 
-For 001–005, preserve the prior independent review and implementation evidence; do not infer full P07 passage from a corrected finding or green CI. Remaining shared checks include the live Discord smoke, independent upgrade/rollback, complete acceptance traceability and other outstanding P07 evidence. User acceptance remains pending.
+For 001–005, preserve the prior independent review and implementation evidence; do not infer full P07 passage from a corrected finding or green CI. Remaining shared checks include complete acceptance traceability and other outstanding non-live P07 evidence, and live Discord smoke and independent upgrade/rollback during P08 commissioning. User acceptance remains pending.
 
 ## Register maintenance
 

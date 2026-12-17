@@ -1,39 +1,44 @@
 # STATE.md — Current development state
 
-**Active transition:** Specification → Plan  
-**Active stage:** Plan (single-instance commissioning)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to integrate the commissioning decision into both specifications, publish and move to Plan.  
-**Work status:** Intent unchanged; both specifications now define controlled commissioning of the single target instance (D17, §§7.1, 8, 9). All 46 acceptance criteria unchanged. Reconcile the remaining-work plan and gates. Prior implementation and static verification evidence retained; outstanding checks remain pending. See [amendment register](doc/amend/STATE.md) for individual amendment status.  
-**Next required transition:** On human authorization after both plans are reconciled, proceed to the earliest remaining applicable stage. No implementation stage is required solely for a delivery-procedure change if the reviewed candidate needs no code or supporting-asset delta.
+**Active transition:** Plan → Implementation  
+**Active stage:** Implementation (R06 commissioning compatibility reconciliation)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to publish the remaining-work plan and return to Implementation for Claude's additional compatibility assessment.  
+**Work status:** Intent unchanged; both specifications and plans reflect single-instance commissioning. All 46 acceptance criteria mapped. Existing reviewed candidate 0d85e34 retained pending R06; no code delta expected. Claude may report an empty delta and observations. Prior implementation and static verification evidence retained. See [amendment register](doc/amend/STATE.md) for per-amendment status.  
+**Next required transition:** Implementation → Verification, on human authorization after R06 completion report, subject to any required triage under the current methodology.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Current product purpose; unchanged |
+| doc/intent.md, doc/ja/intent.md | Current product purpose |
 | doc/spec.md, doc/ja/spec.md | Integrated commissioning contract; 46 acceptance criteria |
-| doc/amend/007-single-instance-commissioning.md, Japanese counterpart | Frozen accepted decision and impact |
-| Candidate 0d85e34, tests and operations | Existing implementation and retained evidence |
-| doc/review/, doc/ja/review/ | Prior independent review evidence |
+| doc/plan.md, doc/ja/plan.md | Remaining work: R06, P07–P09 |
+| Numbered amendment decision records | Frozen historical decisions, read-only |
+| Existing candidate 0d85e34, prior review and evidence | Baseline for compatibility assessment |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Plan work
+## Outgoing artifacts — READ-WRITE within authorized Implementation work
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md, doc/ja/plan.md | Reconcile remaining work, acceptance traceability and pre-deployment/commissioning gates |
-| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status; finalized decision records remain read-only |
-| STATE.md | Factual progress, blockers and next transition; transitions on human authorization |
+| Existing implementation, tests, configuration and packaging | Only evidenced necessary R06 changes; no rewrite or mandatory code delta |
+| Existing bilingual operations/help documentation | Reconcile inaccurate instructions with commissioning contract |
+| doc/obs/, doc/ja/obs/ | Observations, evidence and potential impact |
+| doc/review/, doc/ja/review/ | Shared review responses/evidence as applicable; no independent self-sign-off |
+| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status; finalized numbered records remain read-only |
+| STATE.md | Compatibility assessment, actual delta or empty delta, candidate and evidence, blockers; transitions on human authorization |
 
-Do not modify intent, specification, implementation, methodology or project rules in this stage. No live guild access, credential handling, production deployment or infrastructure changes are authorized.
+Do not modify intent, specification, plan, methodology or project rules in this stage. Claude may complete the bounded R06 work autonomously. No live guild access, credential handling, production deployment or infrastructure changes are authorized. Do not create a second staging instance. If new upstream issues are found, record observations; the human decides whether to initiate triage, and published unresolved amendment proposals follow the current methodology. Do not advance to Verification without human direction.
 
-## Actionable pending change and blocker
+## Remaining work and blockers
 
-The specification now permits live Discord and target-host operational verification during controlled commissioning of the actual single target instance, which remains production after successful checks. The old plan still requires a separate pre-production test guild. Reconcile P07 and P08: complete non-live prerequisites before deployment and retain the mandatory outstanding live and operational checks, including A36, during commissioning before unrestricted routine use and handover. Keep only remaining work, retain all 46 acceptance criteria and previous evidence, and identify the earliest remaining applicable stage without repeating completed implementation. No application-code or schema change is anticipated. A separate deployment authorization and actual target inputs remain necessary.
+R06: assess compatibility of application, Compose/configuration, maintenance commands, tests and both operations guides with the single-instance commissioning contract; correct only necessary discrepancies, report observations and actual evidence. An empty or documentation-only delta is valid. Retain the exact existing reviewed image if executable/packaged inputs do not change; if they change, run required checks and identify the new candidate. No repetition of completed implementation work.
+
+P07: independent review of R06, outstanding non-live dependency/image/security and acceptance evidence. P08: authorized single-instance deployment, live target-guild checks and independent sequential upgrade/rollback and restore checks; no separate staging service, no destructive tests on live player data. After successful commissioning the same instance remains production. P09: Irina's acceptance. Actual authorized target inputs, pre-deployment evidence and separate deployment authorization remain necessary.
 
 ## Review evidence and outstanding verification
 
-REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently inspected the source/test changes and confirmed successful CI runs 50065270189 and 50067262408. All five findings are Verified for the reviewed corrections; no new blocking findings identified in the correction diff. See Review 001 for the recheck and limitations. The reviewer did not independently run the suites or pull/run the image due to local repository/network limitations. No live Discord or independent upgrade/rollback performed. Prior review evidence is retained, not a blanket P07 sign-off. On candidate 0d85e34, ChatGPT independently inspected the warning-reuse code change, the 25 added test cases, and CI jobs in run 50080346367; the A46 delta is consistent with specification and no new finding was identified in that delta. CI for the subsequent evidence and state commits also succeeded. This was static review and CI-result inspection, not independent execution. Remaining work: complete acceptance traceability and outstanding dependency/image/security and other non-live checks before deployment; perform live Discord smoke in the authorized target guild and remaining target-host operational verification, including independent upgrade/rollback evidence, during controlled commissioning. The plan must reconcile the allocation of checks and gates; deployment remains blocked pending applicable prerequisites and human authorization. No live or operational check is marked passed by specification integration.
+REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently inspected the source/test changes and confirmed successful CI runs 50065270189 and 50067262408. All five findings are Verified for the reviewed corrections; no new blocking findings identified in the correction diff. See Review 001 for the recheck and limitations. The reviewer did not independently run the suites or pull/run the image due to local repository/network limitations. No live Discord or independent upgrade/rollback performed. Prior review evidence is retained, not a blanket P07 sign-off. On candidate 0d85e34, ChatGPT independently inspected the warning-reuse code change, the 25 added test cases, and CI jobs in run 50080346367; the A46 delta is consistent with specification and no new finding was identified in that delta. CI for the subsequent evidence and state commits also succeeded. This was static review and CI-result inspection, not independent execution. Remaining work: complete acceptance traceability and outstanding dependency/image/security and other non-live checks before deployment; perform live Discord smoke in the authorized target guild and remaining target-host operational verification, including independent upgrade/rollback evidence, during controlled commissioning. The current plan allocates non-live prerequisites to P07 and live/target operational checks to P08 commissioning. Deployment remains blocked pending applicable pre-deployment prerequisites and human authorization; unrestricted use and handover require successful commissioning. No live or operational check is marked passed by the documentation changes.
 
 ## Implementation evidence (current candidate, R04–R05)
 
@@ -91,11 +96,11 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 |---|---|
 | Intent | Current, unaffected |
 | Triage | Concluded; see amendment register |
-| Specification | Current; bilingual commissioning contract integrated; 46 criteria unchanged |
-| Plan | Active; remaining work and gate reconciliation pending |
-| Implementation | Completed candidate retained; no new code change anticipated |
-| Verification | Prior static review complete for reviewed changes; remaining non-live evidence pending |
-| Deployment | Pending; separate human authorization, applicable prerequisites and controlled commissioning |
-| Acceptance | Pending; actual confirmation by Irina after commissioning |
+| Specification | Current; 46 criteria unchanged |
+| Plan | Current; remaining work and commissioning gates reconciled |
+| Implementation | Active; Claude R06 bounded compatibility reconciliation, empty delta permitted |
+| Verification | Prior static review preserved; remaining non-live evidence pending, ChatGPT P07 |
+| Deployment | Pending; authorized single target instance and controlled commissioning, ChatGPT P08 |
+| Acceptance | Pending; actual confirmation by Irina after successful commissioning |
 
-At plan completion, report remaining work, evidence and blockers, then seek human authorization for the next applicable transition.
+At R06 completion report compatibility assessment, observations, actual delta or explicit empty delta, candidate/image identity, evidence and blockers, then seek human authorization for Verification.
