@@ -11,8 +11,10 @@ CREATE TABLE feedback_cleanup (
 
 INSERT INTO feedback_cleanup (message_id, guild_id, channel_id, delete_at, next_attempt_at)
 SELECT m.message_id,
-    (SELECT g.guild_id FROM guild_settings g
-     ORDER BY g.dashboard_channel_id IS m.channel_id DESC, g.updated_at DESC LIMIT 1),
+    COALESCE(
+        (SELECT guild_id FROM guild_settings WHERE dashboard_channel_id = m.channel_id LIMIT 1),
+        (SELECT guild_id FROM guild_settings ORDER BY updated_at DESC LIMIT 1)
+    ),
     m.channel_id, m.delete_at, m.delete_at
 FROM message_cleanup m;
 

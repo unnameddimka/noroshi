@@ -1,6 +1,6 @@
 # Noroshi operations guide
 
-This guide is for the operator who installs and maintains Noroshi, and for developers who run its checks. Players and Discord administrators find their instructions in the bot itself with `/ヘルプ`. Product behavior is defined in the [specification](spec.md).
+This guide is for the operator who installs and maintains Noroshi, and for developers who run its checks. Players and Discord administrators find their instructions in the bot itself with `/ヘルプ` or `/help`. Product behavior is defined in the [specification](spec.md).
 
 All paths, identifiers and digests below are placeholders. Keep the real ones, and above all the bot token, outside this public repository.
 
@@ -22,7 +22,7 @@ All paths, identifiers and digests below are placeholders. Keep the real ones, a
 1. In the Discord Developer Portal, create an application with a bot. Use separate applications for testing and production.
 2. Leave all privileged intents off, including Message Content. Turn off "Public Bot" if only the owner should be able to invite it.
 3. Invite the bot with the scopes `bot` and `applications.commands` and these permissions: View Channels, Send Messages, Embed Links, Read Message History, Pin Messages. Administrator is not needed.
-4. Make sure that the bot has these permissions in the notification channel and the panel channel as well. Pin Messages is needed only in the panel channel.
+4. Make sure that the bot has these permissions in the notification channel and the panel channel as well. Pin Messages is needed only in the panel channel. Separate channels are recommended, so that alerts do not push the panel out of sight; using one channel for both also works.
 5. For role mentions, enable "Allow anyone to @mention this role" on the notification role. Without it, alerts are sent without a mention.
 6. Copy the server ID (developer mode, right-click the server).
 
@@ -46,12 +46,33 @@ docker compose ps               # healthy after about a minute
 
 Then a Discord administrator (permission "Manage Server") configures the bot in Discord:
 
-1. `/通知先` — channel for the five-minute alerts.
-2. `/通知ロール` — optional role to mention.
-3. `/パネル` — channel for the pinned panel.
-4. `/登録` — one boss at a time.
+1. `/通知先` or `/channel` — channel for the five-minute alerts.
+2. `/通知ロール` or `/role` — optional role to mention.
+3. `/パネル` or `/panel` — channel for the pinned panel.
+4. `/登録` or `/add` — one boss at a time.
 
 These settings are stored in the database and survive restarts and updates.
+
+### Commands
+
+Every command has a Japanese and an English name. Both are always available, whatever the language of the Discord client, and do exactly the same; the bot always answers in Japanese. Parameters in brackets are optional.
+
+| Japanese | English | Who |
+|---|---|---|
+| `/次のボス` | `/next` | Everyone |
+| `/一覧` [`ページ`] | `/list` [`page`] | Everyone |
+| `/討伐` `ボス` [`討伐時刻`] | `/defeat` `boss` [`defeat_time`] | Everyone |
+| `/時刻修正` `ボス` `出現予定` | `/correct` `boss` `appearance_time` | Everyone |
+| `/未出現` `ボス` | `/missed` `boss` | Everyone |
+| `/登録` `名前` `リスポーン時間` `出現予定` [`討伐待機秒数`] | `/add` `name` `respawn_hours` `appearance_time` [`defeat_delay_seconds`] | Administrators |
+| `/編集` `ボス` [`名前`] [`リスポーン時間`] [`討伐待機秒数`] [`デフォルトに戻す`] | `/edit` `boss` [`name`] [`respawn_hours`] [`defeat_delay_seconds`] [`reset_delay`] | Administrators |
+| `/削除` `ボス` | `/remove` `boss` | Administrators |
+| `/通知先` `チャンネル` | `/channel` `channel` | Administrators |
+| `/通知ロール` [`ロール`] | `/role` [`role`] | Administrators |
+| `/パネル` `チャンネル` | `/panel` `channel` | Administrators |
+| `/ヘルプ` | `/help` | Everyone |
+
+Times are Japan time, as `21:30` or `2026-12-31 21:30`. `/missed` means that the boss did not appear, not that the group missed it: it pauses the timer and the alerts of that boss until a defeat or a new time is entered.
 
 ## 4. Settings
 
@@ -65,7 +86,7 @@ Compose reads these from `.env`. An empty optional value means the default.
 | `NOROSHI_HOST_TOKEN_FILE` | required | Host path of the token file |
 | `NOROSHI_HOST_BACKUP_DIR` | required | Existing host directory for backups |
 | `NOROSHI_DEFAULT_DELAY_SECONDS` | 30 | Global wait before a defeat is assumed. Applies to new cycles only |
-| `NOROSHI_PANEL_FEEDBACK_SECONDS` | 300 | When the bot deletes its own success messages in the panel channel |
+| `NOROSHI_PANEL_FEEDBACK_SECONDS` | 300 | Seconds until the bot deletes the result of a player action in the panel channel. Whole number from 10 to 86400; with any other value the bot refuses to start. It cannot be turned off |
 | `NOROSHI_HISTORY_DAYS` | 90 | Retention of replaced cycles and the audit log |
 | `NOROSHI_BACKUP_DAYS` | 14 | Retention of daily backups, at least 7 |
 | `NOROSHI_LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
@@ -96,7 +117,7 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 |---|---|
 | `worker_at`, `gateway_at` | Last completed scheduler round; last time Discord was connected (UTC epoch seconds) |
 | `oldest_pending_warning_at` | Start of the oldest alert window that has no delivered alert yet |
-| `notifications_configured`, `dashboard_configured` | Whether `/通知先` and `/パネル` have been used |
+| `notifications_configured`, `dashboard_configured` | Whether `/通知先` (`/channel`) and `/パネル` (`/panel`) have been used |
 | `dashboard_problem` | Why the panel cannot be updated; `null` when it is fine |
 | `commands_registered` | Whether the slash commands were accepted by Discord |
 | `last_backup_at`, `backup_problem` | Latest daily backup and the last failure |
@@ -111,7 +132,8 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 | `another Noroshi process is using this database` | A second container uses the same volume. Stop one |
 | `setup problem` | Missing channel, role or permission. Fix it in Discord; no restart needed |
 | Alerts arrive without a mention | The role cannot be mentioned, see section 2 |
-| Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` again. Commands and alerts work meanwhile |
+| Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` or `/panel` again. Commands and alerts work meanwhile |
+| `temporary message not deleted` | Discord refused to delete an old result in the panel channel or was not reachable. The bot keeps trying. If the log shows `http_403`, let the bot see that channel again |
 | `the database file system does not support WAL mode` | `/data` is on a network file system. Use a local volume |
 | `backup failed` | Usually ownership or free space of the backup directory |
 
@@ -148,7 +170,7 @@ Delete `/data/before-restore` once the restored state is confirmed. To practice 
 1. Note the current value of `NOROSHI_IMAGE`; it is the rollback target. Do not prune that image.
 2. Create an extra backup (section 6).
 3. Set `NOROSHI_IMAGE` to the reviewed digest, then run `docker compose pull` and `docker compose up --detach`. Compose stops the old container before it starts the new one.
-4. Check health and logs, then the panel and `/一覧` in Discord.
+4. Check health and logs, then the panel and `/一覧` or `/list` in Discord.
 
 To roll back, set the previous digest and run `docker compose up --detach`. If the log then says that the database schema is newer than the application, the update had changed the database: restore the `pre-migration` backup with the previous image.
 
@@ -171,7 +193,8 @@ The audit does not replace the restart policy.
 - Discord and the database cannot be updated in one step. If the process is killed between sending an alert and recording it, that alert can arrive twice. Normal restarts do not cause this.
 - After an outage that covers the whole five-minute window, the missed alert is not sent late.
 - A restart expires open confirmations (valid for 120 seconds). The player simply starts again; panel buttons and time dialogs keep working.
-- Success messages in the panel channel disappear after five minutes so that the panel stays visible. Messages in other channels remain.
+- Results of defeats, time corrections and non-appearance reports in the panel channel disappear after five minutes (`NOROSHI_PANEL_FEEDBACK_SECONDS`) so that the panel stays visible. Everything else remains: alerts, administrator notices and results, the panel itself, messages of other people, and all messages in other channels. The history in the database is not affected.
+- A deletion that is due while the bot or Discord is down happens afterwards, also after the panel has moved. Failed deletions are repeated after 30 seconds at first and then ever more rarely, at least once an hour, until the message is gone. If the process is killed between posting a result and recording it, that message stays; delete it by hand.
 
 ## 10. Development
 
