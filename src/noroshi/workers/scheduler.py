@@ -1,0 +1,183 @@
+"""The five-second heartbeat: advance timers and send due alerts."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from typing import Protocol
+
+from noroshi.application.alerts import AlertOutbox
+from noroshi.application.ports import AlertGateway, Clock, DeliveryError
+from noroshi.application.tracker import Tracker
+from noroshi.workers.health import Health
+
+log = logging.getLogger(__name__)
+
+MAX_CONCURRENT_SENDS = 5
+SEND_TIMEOUT_SECONDS = 30.0
+TICK_TIMEOUT_SECONDS = 60.0
+# Give up, so that the container restarts, when nothing has worked for this long.
+FATAL_AFTER_SECONDS = 120.0
+
+
+class WorkerFailedError(Exception):
+    """A worker cannot continue. The process should end with an error."""
+
+
+class SchedulerGateway(AlertGateway, Protocol):
+    def connected(self) -> bool:
+        """Whether the Discord connection is alive."""
+
+    async def delete_own_message(self, channel_id: int, message_id: int) -> bool:
+        """Delete a temporary message; False if it should be tried again."""
+
+
+class Scheduler:
+    def __init__(
+        self,
+        tracker: Tracker,
+        outbox: AlertOutbox,
+        gateway: SchedulerGateway,
+        clock: Clock,
+        health: Health,
+        *,
+        tick_seconds: float,
+        on_change: Callable[[], None],
+        on_tick: Callable[[], None],
+        fatal_after: float = FATAL_AFTER_SECONDS,
+    ) -> None:
+        self._tracker = tracker
+        self._outbox = outbox
+        self._gateway = gateway
+        self._clock = clock
+        self._health = health
+        self._tick_seconds = tick_seconds
+        self._on_change = on_change
+        self._on_tick = on_tick
+        self._fatal_after = fatal_after
+        self._unresolved: set[int] = set()
+        self._sending: dict[int, asyncio.Task[None]] = {}
+        self._slots = asyncio.Semaphore(MAX_CONCURRENT_SENDS)
+
+    async def run(self) -> None:
+        """Tick until cancelled. Single failures are survived, a lasting one is fatal."""
+        loop = asyncio.get_running_loop()
+        last_success = loop.time()
+        while True:
+            started = loop.time()
+            try:
+                async with asyncio.timeout(TICK_TIMEOUT_SECONDS):
+                    await self.tick()
+                last_success = loop.time()
+            except Exception as error:
+                self._health.database_ok = False
+                log.exception("scheduler tick failed")
+                if loop.time() - last_success >= self._fatal_after:
+                    raise WorkerFailedError("the scheduler keeps failing") from error
+            self._on_tick()
+            await asyncio.sleep(max(0.1, self._tick_seconds - (loop.time() - started)))
+
+    async def tick(self) -> None:
+        # Advance first: alerts and the panel must only ever see reconciled timers.
+        advanced = await self._tracker.reconcile_all()
+        overview = await self._tracker.overview()
+        unresolved = {boss.cycle_id for boss in overview.unresolved}
+        if advanced or unresolved != self._unresolved:
+            self._unresolved = unresolved
+            self._on_change()
+
+        health, settings = self._health, overview.settings
+        health.oldest_pending_warning_at = await self._outbox.oldest_unsent_window()
+        health.notifications_configured = settings.notification_channel_id is not None
+        health.dashboard_configured = settings.dashboard_message_id is not None
+        health.database_ok = True
+        health.worker_at = self._clock.now()
+        if self._gateway.connected():
+            health.gateway_at = health.worker_at
+
+        # While Discord is away nothing is attempted: alerts stay due until their window closes.
+        if self._gateway.available():
+            for cycle_id in await self._outbox.due():
+                self._start_sending(cycle_id)
+
+    def _start_sending(self, cycle_id: int) -> None:
+        if cycle_id in self._sending:
+            return
+        task = asyncio.create_task(self._send(cycle_id), name=f"alert-{cycle_id}")
+        self._sending[cycle_id] = task
+        task.add_done_callback(lambda _: self._sending.pop(cycle_id, None))
+
+    async def _send(self, cycle_id: int) -> None:
+        """Deliver one alert. Bosses are independent: nothing here reaches the scheduler."""
+        async with self._slots:
+            try:
+                alert = await self._outbox.begin(cycle_id)
+                if alert is None:
+                    return
+                failure = None
+                try:
+                    async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
+                        message_id = await self._gateway.send_alert(alert)
+                except DeliveryError as error:
+                    failure = error
+                except TimeoutError:
+                    failure = DeliveryError("timeout", transient=True)
+                if failure is None:
+                    await self._outbox.sent(cycle_id, message_id)
+                    log.info(
+                        "alert sent",
+                        extra={
+                            "cycle_id": cycle_id,
+                            "seconds_left": alert.expected_at - self._clock.now(),
+                        },
+                    )
+                    return
+                await self._outbox.failed(
+                    cycle_id,
+                    failure.category,
+                    transient=failure.transient,
+                    retry_after=failure.retry_after,
+                )
+                log.warning(
+                    "alert not delivered",
+                    extra={"cycle_id": cycle_id, "error": failure.category},
+                )
+            except Exception:
+                # The alert stays pending in the database and is tried again.
+                log.exception("alert processing failed", extra={"cycle_id": cycle_id})
+
+    async def clean_up(self) -> None:
+        """Delete temporary messages. Separate from the tick, which must never wait for Discord."""
+        if not self._gateway.available():
+            return
+        done = [
+            message_id
+            for channel_id, message_id in await self._tracker.due_cleanups()
+            if await self._gateway.delete_own_message(channel_id, message_id)
+        ]
+        if done:
+            await self._tracker.finish_cleanup(done)
+
+    async def drain(self, seconds: float) -> None:
+        """Let alerts that are being sent finish, so that a restart does not repeat them."""
+        if not self._sending:
+            return
+        _, unfinished = await asyncio.wait(list(self._sending.values()), timeout=seconds)
+        for task in unfinished:
+            task.cancel()
+        if unfinished:
+            log.warning("alerts left unfinished", extra={"count": len(unfinished)})
+
+
+async def every(
+    seconds: float, work: Callable[[], Awaitable[None]], *, name: str, first: float = 0
+) -> None:
+    """Repeat independent work forever; a failure is logged and the next round still happens."""
+    await asyncio.sleep(first)
+    while True:
+        try:
+            await work()
+        except Exception:
+            log.exception("background work failed", extra={"worker": name})
+        await asyncio.sleep(seconds)

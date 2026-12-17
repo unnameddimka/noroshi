@@ -16,6 +16,7 @@ LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 MIN_BACKUP_DAYS = 7
 MAX_SNOWFLAKE = 2**63 - 1
 MAX_SERVER_LABEL = 80
+STARTUP_FAILURE_DELAY_SECONDS = 30
 
 
 class ConfigError(Exception):
@@ -37,7 +38,7 @@ class Config:
     history_days: int = 90
     interaction_days: int = 7
     backup_days: int = 14
-    startup_failure_delay_seconds: int = 30
+    startup_failure_delay_seconds: int = STARTUP_FAILURE_DELAY_SECONDS
     log_level: str = "INFO"
 
 
@@ -96,7 +97,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         interaction_days=_integer(env, "NOROSHI_INTERACTION_DAYS", 7, 1, 365),
         backup_days=_integer(env, "NOROSHI_BACKUP_DAYS", 14, MIN_BACKUP_DAYS, 3650),
         startup_failure_delay_seconds=_integer(
-            env, "NOROSHI_STARTUP_FAILURE_DELAY_SECONDS", 30, 0, 600
+            env, "NOROSHI_STARTUP_FAILURE_DELAY_SECONDS", STARTUP_FAILURE_DELAY_SECONDS, 0, 600
         ),
         log_level=log_level,
     )

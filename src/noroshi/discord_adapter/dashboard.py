@@ -29,10 +29,11 @@ class Dashboard:
         # Why the panel cannot be kept up to date; None while it is healthy.
         self.problem: str | None = None
 
-    async def publish(self, *, startup: bool = False) -> None:
+    async def publish(self, *, repair: bool = False) -> None:
         """Bring the panel up to date. Failures degrade the panel and never stop the caller.
 
-        At startup the stored message is edited and pinned again instead of posting a new one.
+        `repair` edits and pins the stored message again even if nothing changed, which is needed
+        at startup and after problems. A new message is posted only if the old one is gone.
         """
         async with self._lock:
             overview = await self._tracker.overview()
@@ -42,7 +43,7 @@ class Dashboard:
                 self.problem = None
                 return
             try:
-                await self._update(overview, channel_id, message_id, repin=startup)
+                await self._update(overview, channel_id, message_id, repin=repair)
             except (discord.DiscordException, *NETWORK_ERRORS) as error:
                 await self._degrade(overview, channel_id, classify(error).category)
 
@@ -64,8 +65,8 @@ class Dashboard:
                 raise
             message_id, pinned = await self._recreate(channel_id, message_id, embed, view)
         self._published = (message_id, content)
-        self.problem = None if pinned else "pin"
         if pinned:
+            self.problem = None
             self._notified = False
         else:
             await self._degrade(overview, channel_id, "pin")
@@ -117,7 +118,7 @@ class Dashboard:
         try:
             await message.pin()
         except discord.HTTPException as error:
-            log.warning("panel could not be pinned", extra={"error": classify(error).category})
+            log.info("pinning failed", extra={"error": classify(error).category})
             return False
         return True
 

@@ -14,7 +14,7 @@ async def edits(bot: Bot) -> int:
     return sum(method == "PATCH" for method, _, _ in bot.discord.requests)
 
 
-async def test_a17_panel_is_created_pinned_and_recorded(bot: Bot) -> None:
+async def test_a21_panel_is_created_pinned_and_recorded(bot: Bot) -> None:
     await bot.rig.add()
     panel = await bot.panel()
     message = bot.discord.messages[panel]
@@ -60,12 +60,12 @@ async def test_panel_is_edited_only_when_something_changed(bot: Bot) -> None:
     assert "改名" in bot.discord.text(panel)
 
 
-async def test_a17_restart_edits_the_same_message_and_pins_it_again(bot: Bot) -> None:
+async def test_a22_restart_edits_the_same_message_and_pins_it_again(bot: Bot) -> None:
     await bot.rig.add()
     panel = await bot.panel()
     bot.discord.messages[panel]["pinned"] = False
     await bot.restart()
-    await bot.dashboard.publish(startup=True)
+    await bot.dashboard.publish(repair=True)
     assert (await bot.rig.tracker.settings()).dashboard_message_id == panel
     assert len(bot.discord.public(PANEL_CHANNEL)) == 1
     assert bot.discord.messages[panel]["pinned"]
@@ -74,7 +74,7 @@ async def test_a17_restart_edits_the_same_message_and_pins_it_again(bot: Bot) ->
     assert "出現予定：2026/12/17 13:00 JST" in bot.discord.private(answer)
 
 
-async def test_a17_deleted_panel_is_recreated_once(bot: Bot) -> None:
+async def test_a22_deleted_panel_is_recreated_once(bot: Bot) -> None:
     await bot.rig.add()
     panel = await bot.panel()
     del bot.discord.messages[panel]
@@ -89,7 +89,7 @@ async def test_a17_deleted_panel_is_recreated_once(bot: Bot) -> None:
     assert "タラキン" in bot.discord.private(await bot.discord.select(replacement, "タラキン"))
 
 
-async def test_relocation_retires_the_old_panel(bot: Bot) -> None:
+async def test_a22_relocation_retires_the_old_panel(bot: Bot) -> None:
     await bot.rig.add()
     old = await bot.panel()
     old_control = bot.discord.menu(old)
@@ -104,7 +104,7 @@ async def test_relocation_retires_the_old_panel(bot: Bot) -> None:
     assert bot.discord.private(late) == texts.OLD_PANEL
 
 
-async def test_old_panel_is_rejected_even_if_it_could_not_be_changed(bot: Bot) -> None:
+async def test_a22_old_panel_is_rejected_even_if_it_could_not_be_changed(bot: Bot) -> None:
     await bot.rig.add()
     old = await bot.panel()
     bot.discord.fail("PATCH", f".*/{old}", http_error(403, 50001))
@@ -154,7 +154,7 @@ async def test_unpinned_panel_still_works_and_says_so(bot: Bot) -> None:
     assert bot.dashboard.problem == "pin"
 
 
-async def test_a04_a05_crowded_panel_reaches_every_boss_privately(bot: Bot) -> None:
+async def test_a04_a21_crowded_panel_reaches_every_boss_privately(bot: Bot) -> None:
     for index in range(60):
         await bot.rig.add(f"{'長' * 70}{index:02}", f"2026-12-17 14:{index:02}")
     panel = await bot.panel()

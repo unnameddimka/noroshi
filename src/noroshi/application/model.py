@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from noroshi.domain.schedule import Reason, State
 from noroshi.domain.timeinput import DefeatTime
-from noroshi.storage.repository import Settings
+from noroshi.storage.repository import Settings as Settings
 
 
 @dataclass(frozen=True, slots=True)

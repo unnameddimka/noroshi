@@ -48,13 +48,15 @@ async def test_a16_probable_label_and_recalculated_countdown(bot: Bot) -> None:
 
 
 @pytest.mark.parametrize("role_id", [None, 4999, GUILD])
-async def test_alert_without_a_usable_role_mentions_nobody(bot: Bot, role_id: int | None) -> None:
+async def test_a17_alert_without_a_usable_role_mentions_nobody(
+    bot: Bot, role_id: int | None
+) -> None:
     message = bot.discord.messages[await bot.gateway.send_alert(alert(role_id=role_id))]
     assert "<@&" not in message["content"]
     assert message["allowed_mentions"] == {"parse": []}
 
 
-async def test_unmentionable_role_is_left_out(bot: Bot) -> None:
+async def test_a17_unmentionable_role_is_left_out(bot: Bot) -> None:
     guild = bot.client.get_guild(GUILD)
     assert guild is not None
     role = guild.get_role(ROLE)

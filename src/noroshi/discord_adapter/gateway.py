@@ -8,6 +8,7 @@ import math
 import aiohttp
 import discord
 
+from noroshi.application.model import Settings
 from noroshi.application.ports import Alert, DeliveryError
 from noroshi.discord_adapter import texts
 
@@ -58,11 +59,6 @@ class DiscordGateway:
         granted = channel.permissions_for(channel.guild.me)
         return [name for name in required if not getattr(granted, name)]
 
-    def channel_exists(self, channel_id: int) -> bool | None:
-        """None while the guild is not cached and nothing can be said."""
-        guild = self.guild
-        return None if guild is None else guild.get_channel(channel_id) is not None
-
     def role_mentionable(self, role: discord.Role, channel_id: int | None) -> bool:
         if role.mentionable:
             return True
@@ -84,6 +80,31 @@ class DiscordGateway:
             self._role_problem = alert.role_id
             log.warning("notification role cannot be mentioned; alerting without a mention")
         return None
+
+    def setup_problems(self, settings: Settings) -> list[str]:
+        """What an administrator should fix. Contains no identifiers."""
+        guild = self.guild
+        if guild is None:
+            return ["the bot is not a member of the configured server"]
+        problems = []
+        for name, channel_id, required in (
+            ("notification", settings.notification_channel_id, NOTIFICATION_PERMISSIONS),
+            ("panel", settings.dashboard_channel_id, PANEL_PERMISSIONS),
+        ):
+            channel = guild.get_channel(channel_id) if channel_id else None
+            if channel_id is None:
+                problems.append(f"the {name} channel is not configured")
+            elif not isinstance(channel, discord.TextChannel):
+                problems.append(f"the {name} channel is not available")
+            elif missing := self.missing_permissions(channel, required):
+                problems.append(f"the {name} channel lacks permissions: {', '.join(missing)}")
+        if settings.notification_role_id is not None:
+            role = guild.get_role(settings.notification_role_id)
+            if role is None:
+                problems.append("the notification role does not exist")
+            elif not self.role_mentionable(role, settings.notification_channel_id):
+                problems.append("the notification role cannot be mentioned")
+        return problems
 
     async def send_alert(self, alert: Alert) -> int:
         text = texts.alert(

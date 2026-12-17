@@ -134,7 +134,7 @@ async def test_a23_commands_elsewhere_reveal_nothing(bot: Bot, guild_id: int | N
     assert await bot.rig.dump() == before
 
 
-async def test_a03_a06_a07_defeat_by_command(bot: Bot) -> None:
+async def test_a07_a39_defeat_by_command(bot: Bot) -> None:
     await bot.rig.add("ボスA", hours=2)
     bot.rig.clock.set("2026-12-17 13:05")
     answer = await bot.discord.command(
@@ -191,7 +191,7 @@ async def test_a01_empty_server(bot: Bot) -> None:
         assert texts.NO_BOSSES in bot.discord.private(await bot.discord.command(name))
 
 
-async def test_next_boss_skips_unresolved_and_labels_probable(bot: Bot) -> None:
+async def test_a05_a32_next_boss_skips_unresolved_and_labels_probable(bot: Bot) -> None:
     suspended = await bot.rig.add("停止中")
     await bot.rig.add("推定", hours=2)
     bot.rig.clock.set("2026-12-17 13:00:10")
@@ -263,7 +263,7 @@ async def test_notification_channel_permissions_are_checked(bot: Bot) -> None:
     assert (await bot.rig.tracker.settings()).notification_channel_id is None
 
 
-async def test_role_configuration(bot: Bot) -> None:
+async def test_a17_role_configuration(bot: Bot) -> None:
     bad = await bot.discord.command("通知ロール", by=ADMIN, options={"ロール": GUILD})
     assert bot.discord.private(bad) == texts.ROLE_INVALID
     good = await bot.discord.command("通知ロール", by=ADMIN, options={"ロール": ROLE})

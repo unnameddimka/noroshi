@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -50,12 +51,24 @@ class FakeAlertGateway:
     sent: list[Alert] = field(default_factory=list)
     attempts: int = 0
     failures: list[DeliveryError | Exception] = field(default_factory=list)
+    deleted: list[tuple[int, int]] = field(default_factory=list)
+    # While set to an unset event, sending hangs like a slow network.
+    gate: asyncio.Event | None = None
 
     def available(self) -> bool:
         return self.ready
 
+    def connected(self) -> bool:
+        return self.ready
+
+    async def delete_own_message(self, channel_id: int, message_id: int) -> bool:
+        self.deleted.append((channel_id, message_id))
+        return True
+
     async def send_alert(self, alert: Alert) -> int:
         self.attempts += 1
+        if self.gate is not None:
+            await self.gate.wait()
         if self.failures:
             raise self.failures.pop(0)
         self.sent.append(alert)
