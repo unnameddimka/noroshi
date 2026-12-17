@@ -59,3 +59,11 @@ The integrated design retains atomic revision checks, uses a durable human-mutat
 The specification integration is included in the same commit as this history entry and the state transition. English specification blob: `52f593e0509b3d35dc6f65e767266e51752c0003`; Japanese specification blob: `e2a4befaf9ea39c4cf968fbdb5b04b8dbb14cc89`. The original amendment publication is commit `ce2b82f49af8e550b8b329fc07c501eca4d767d3`.
 
 Planning is now the active stage; the existing plan is not changed by this integration. Plan propagation remains pending, and implementation remains blocked until the plan is reconciled and implementation is authorized. Independent review remains pending. The current process status is maintained in the root STATE.md, not inferred from this historical record.
+
+## Plan integration — 2026-12-17
+
+The developer authorized integration of the specification changes into both plans, publication, and transition to Implementation. Both living plans now cover the three approved changes through P02–P05, P07 and the affected user guidance in P09. The acceptance traceability matrix matches all 40 specification acceptance cases, including revised A14–A15 and new A37–A40. Architecture, nine work packages, dependency ordering, CI/CD and manual deployment strategy are unchanged.
+
+Specification integration was committed as `0fa79bd8802f277c06d78d56abec7dec25bf3dc2`. Plan integration is included in the same commit as this history entry and state transition. English plan blob: `feb9ca2ff5c8728edf6f7bf1bc216ccf3c01a51b`; Japanese plan blob: `5970a669393fde564b58292c949909c2a4c0a341`.
+
+Document propagation is complete; no amendment-related inconsistency remains known. Implementation may now proceed within its authorized scope. Implementation and verification of the changed behavior have not yet been performed. Independent review, live testing, deployment and user acceptance remain subject to their own gates and actual evidence. Current status and permissions are in STATE.md, not this historical record.
