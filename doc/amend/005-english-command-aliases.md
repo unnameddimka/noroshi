@@ -59,3 +59,7 @@ English specification blob: `a7c3e2f45fd107f71ad1f156942239b965b18872`; Japanese
 The developer authorized the remaining-work plan, publication and transition to Implementation. R02 implements the English aliases using the existing logical handlers and verifies all 12 command pairs; R03 updates bilingual operations guidance, reruns the candidate regression and publishes the public multi-platform image. P07 retains independent review and live verification. All 45 acceptance criteria remain mapped, including A44–A45. Implementation of the aliases remains pending at this transition.
 
 English plan blob: `2ea1ce7dd049f03f1b63cc0ed3b07ae1de99f6a9`; Japanese plan blob: `01e6769ce2614cd912fb5a1387e1a9eb97ac3597`. The plans and state transition are included in the same commit as this history entry.
+
+## Implementation — 2026-12-17
+
+Implemented in R02, candidate commit `8c531dc`. The developer reviewed the possible misreading of `/missed` as "we missed the boss" and kept the name; its English description states that the boss did NOT appear and that its timer and alerts are paused. Evidence is recorded in STATE.md. No independent verification is claimed.

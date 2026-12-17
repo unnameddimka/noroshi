@@ -54,3 +54,7 @@ English specification blob: `a7c3e2f45fd107f71ad1f156942239b965b18872`; Japanese
 The developer authorized a remaining-work plan rather than repeating completed work packages, publication and transition to Implementation. R01 reconciles the already implemented cleanup behavior against the current specification, including configuration, persistence, retry and deletion safety. R03 updates operations guidance and reruns the candidate checks; P07 retains independent verification, including live evidence. All 45 acceptance criteria remain mapped, including A21–A22 and A41–A43. Prior evidence is preserved in STATE.md. No implementation delta or verification was performed in this planning step.
 
 English plan blob: `2ea1ce7dd049f03f1b63cc0ed3b07ae1de99f6a9`; Japanese plan blob: `01e6769ce2614cd912fb5a1387e1a9eb97ac3597`. The plans and state transition are included in the same commit as this history entry.
+
+## Implementation — 2026-12-17
+
+Implemented in R01, candidate commit `8c531dc`. The developer confirmed that "player action" covers defeat, time correction and non-appearance, whoever reports them; the results of registering, editing and deleting a boss stay visible. Evidence and corrected discrepancies are recorded in STATE.md. No independent verification is claimed.
