@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
-**Active transition:** Implementation → Verification  
-**Active stage:** Verification (P07)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move to Verification after the R01–R03 completion report.  
-**Work status:** R01–R03 completed by Claude; candidate commit 8c531dc. No unresolved amendments, so Triage was not required. P07 has not started.  
-**Next required transition:** Verification → Triage if unresolved amendments have been published; otherwise Verification → Deployment, on explicit human instruction after the P07 gate.
+**Active transition:** Verification → Implementation  
+**Active stage:** Implementation (local review correction cycle)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 approving the local review cycle and publication of review and separate observation.  
+**Work status:** Independent static review of 8c531dc completed with five open findings. P07 incomplete. Claude is to respond and correct the implementation.  
+**Next required transition:** Implementation → Verification, on human authorization after corrections and evidence; Triage only if separately directed by the human.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -12,31 +12,27 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose and requirements |
 | doc/spec.md, doc/ja/spec.md | Integrated technical specification, 45 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Remaining-work plan: R01–R03 and P07–P09 |
-| Candidate implementation | Commit 8c531dc with its source, tests, migrations, packaging, CI and operations guides; image `ghcr.io/unnameddimka/noroshi@sha256:e1b5ed98903e1c35921f3986c0805aab6696b1ede7b8400358db43ad4c6051a5` |
-| METHODOLOGY.md, AGENTS.md | Project collaboration and lifecycle rules |
+| doc/plan.md, doc/ja/plan.md | Existing delivery plan and P07 correction gate |
+| METHODOLOGY.md, AGENTS.md | Current project collaboration and lifecycle rules |
+| doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Separate observation, not an accepted amendment |
 
 ## Outgoing artifacts — READ-WRITE within authorized work
 
 | Artifact | Role |
 |---|---|
-| Verification evidence and independent review findings | Results for the 45 acceptance cases with command, commit/image identity and severity of findings; factual summary in this file |
-| doc/amend/, doc/ja/amend/ | Amendment proposals and factual propagation records |
+| Existing implementation, tests, necessary supporting assets | Corrections for REV-001–REV-005 and targeted/full regression |
+| doc/review/001-candidate-8c531dc.md, doc/ja/review/001-candidate-8c531dc.md | Shared review; append implementer responses, fix evidence or reasoned disagreements |
+| Candidate evidence and STATE.md factual progress | New commit, checks, image identity, remaining issues |
+| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
 
-P07 follows the plan. The independent review is performed by ChatGPT; Claude wrote the implementation and does not sign off its own work. Corrections of blocking findings, as foreseen by P07, are made on the developer's direction and produce a new candidate identity with rerun checks. Live tests require a separate authorized test guild, test application and token; until these are provided, live cases stay pending. No live Discord guild access, production deployment, credential creation or unrelated infrastructure change is authorized by this stage alone.
+The human authorized this local correction cycle. Claude may work through the review findings within existing contracts, and provide reasoned disputes in the shared review. Preserve original reviewer evidence. Independent Verification alone can confirm resolution as Verified. The current observation is not an amendment proposal requiring triage under the existing methodology. No Triage has been initiated. Do not modify intent, specification, plan, methodology or project rules in this cycle. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
 
-## Remaining verification scope (P07)
+## Review and outstanding verification
 
-- Run all automated suites and record evidence for the acceptance cases at their designated stages, distinguishing simulated, live and pending results.
-- Independent review of the entire candidate, including feedback cleanup, both command names, workflow security, image and Compose.
-- Live smoke test in an authorized test guild, with Japanese and English commands.
-- Independent confirmation of upgrade and rollback between identifiable images (A36).
-
-## Pending changes and blockers
-
-No known pending upstream amendment propagation. Amendments 004 and 005 are incorporated in both active specifications and plans, and implemented in the current candidate. The intent is unchanged. Current specification and plan suffice without historical amendment records.
-
-All 45 specification acceptance cases are mapped to remaining work. Independent review, live Discord smoke, production deployment and actual user acceptance remain pending. Live testing requires authorized application/guild access and appropriate credentials; host architecture, resources and deployment inputs must still be verified. Preserve earlier evidence without treating it as proof of the amended behavior.
+- Review 001: REV-001 pending non-appearance retargeting (High); REV-002 unchanged deleted/unpinned panel (High); REV-003 duplicate relocation (High); REV-004 stale alert dispatch clock (Medium); REV-005 feedback/relocation race (Medium).
+- OBS-001: same-minute warning reuse; human decision on triage remains pending. It is not an accepted amendment or an instruction to change the contract. No automatic triage.
+- Reviewer independently confirmed successful CI run 50056403121 for 8c531dc, but did not independently execute the full suite, pull/run the image, conduct live Discord tests or complete independent upgrade/rollback and acceptance evidence. The findings are static-analysis scenarios, not executed reproductions.
+- At correction completion, record responses and new candidate commit, regression results and image digest. P07 then rechecks findings and the corrected candidate. Live testing requires separately authorized test guild/application/token; independent upgrade/rollback, remaining acceptance evidence and production deployment prerequisites are pending. Deployment remains blocked.
 
 ## Implementation evidence (current candidate)
 
@@ -75,13 +71,11 @@ All 45 specification acceptance cases are mapped to remaining work. Independent 
 
 | Stage | Status |
 |---|---|
-| Intent | Current |
-| Triage | Completed for 004 and 005 |
-| Specification | Current; 45 acceptance criteria |
-| Plan | Current; remaining-work plan, all 45 criteria mapped |
-| Implementation | Completed by Claude; R01–R03 and prior P01–P06 |
-| Verification | Active, not started; P07 independent review by ChatGPT and authorized live tests |
-| Deployment | Pending; P08 separately authorized manual Hetzner deployment by ChatGPT |
-| Acceptance | Pending; P09 actual confirmation by Irina |
+| Intent, Specification, Plan | Current; unchanged |
+| Triage | Not initiated for OBS-001 |
+| Implementation | Active; Claude; local corrections to Review 001 |
+| Verification | P07 incomplete; independent reviewer ChatGPT |
+| Deployment | Pending; separately authorized manual Hetzner deployment |
+| Acceptance | Pending; actual confirmation by Irina |
 
-At verification completion, report findings, candidate identity, executed checks/results, pending live cases, new amendments and blockers. The human directs Triage or Deployment as applicable. Existing evidence and publication do not establish independent verification, live testing, deployment or user acceptance.
+At implementation completion, report findings addressed or disputed, candidate identity, executed checks, observations and blockers. The human directs the next transition. The shared review records implementer responses and independent verification; a passing build does not authorize deployment.
