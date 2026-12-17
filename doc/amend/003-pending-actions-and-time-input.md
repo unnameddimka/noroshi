@@ -49,3 +49,13 @@ The documentation was reviewed before implementation. Two specification rules we
 Propagation is expected to affect specification sections 2, 2.2, 3.1, 3.2, 3.4 and 6, the acceptance cases in section 8, and the corresponding plan stages and traceability table.
 
 The historical reasoning may inform future discussions. It does not override the active documents.
+
+## Specification integration — 2026-12-17
+
+The developer explicitly approved the minute-precision refinement as well as the previously selected pending-action and short-input changes, authorized their integration into both specifications and directed the transition to Planning. All three changes are integrated in the active specifications. The original intent remains unchanged.
+
+The integrated design retains atomic revision checks, uses a durable human-mutation marker or equivalent evidence and stable occurrence binding, and permits the automatic-only exception only while the original occurrence remains eligible. The short-form appearance time is strictly future, including at exact minute equality; defeat input is nonfuture. Resolved timestamps are frozen at receipt. Manual minute comparisons apply also to the late-report exception, while now-reports and scheduling retain second precision. The updated acceptance cases A14–A15 and new A37–A40 cover these contracts.
+
+The specification integration is included in the same commit as this history entry and the state transition. English specification blob: `52f593e0509b3d35dc6f65e767266e51752c0003`; Japanese specification blob: `e2a4befaf9ea39c4cf968fbdb5b04b8dbb14cc89`. The original amendment publication is commit `ce2b82f49af8e550b8b329fc07c501eca4d767d3`.
+
+Planning is now the active stage; the existing plan is not changed by this integration. Plan propagation remains pending, and implementation remains blocked until the plan is reconciled and implementation is authorized. Independent review remains pending. The current process status is maintained in the root STATE.md, not inferred from this historical record.
