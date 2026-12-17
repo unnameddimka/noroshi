@@ -2,6 +2,8 @@
 
 **Status:** Living methodology, to be refined through practical use.
 
+**Scope:** This document defines a project-level collaboration and artifact lifecycle. Its normative terms describe project procedures, not the configuration or capabilities of an AI service. Project roles, stage approvals and write scopes apply only within the permissions, policies and capabilities independently provided by the execution environment. If an operation is unavailable or not permitted, record the limitation and use an authorized alternative or leave the operation pending. The same scope applies to project-specific state markers and amendment records.
+
 ## 1. Persistent product intent
 
 The product exists to meet human needs. Its intent describes the purpose, target users, desired outcomes, constraints and known reasons for those outcomes, independently of implementation choices where possible.
