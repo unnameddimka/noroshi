@@ -1,0 +1,50 @@
+# One long-running bot. Settings come from .env (see .env.example and doc/operations.md).
+name: noroshi
+
+services:
+  noroshi:
+    # An immutable reference: ghcr.io/unnameddimka/noroshi@sha256:...
+    image: ${NOROSHI_IMAGE:?set NOROSHI_IMAGE in .env}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      NOROSHI_GUILD_ID: ${NOROSHI_GUILD_ID:?set NOROSHI_GUILD_ID in .env}
+      NOROSHI_SERVER_LABEL: ${NOROSHI_SERVER_LABEL:?set NOROSHI_SERVER_LABEL in .env}
+      NOROSHI_DEFAULT_DELAY_SECONDS: ${NOROSHI_DEFAULT_DELAY_SECONDS:-}
+      NOROSHI_PANEL_FEEDBACK_SECONDS: ${NOROSHI_PANEL_FEEDBACK_SECONDS:-}
+      NOROSHI_HISTORY_DAYS: ${NOROSHI_HISTORY_DAYS:-}
+      NOROSHI_BACKUP_DAYS: ${NOROSHI_BACKUP_DAYS:-}
+      NOROSHI_LOG_LEVEL: ${NOROSHI_LOG_LEVEL:-}
+    secrets:
+      - noroshi_token
+    volumes:
+      - data:/data
+      - type: bind
+        source: ${NOROSHI_HOST_BACKUP_DIR:?set NOROSHI_HOST_BACKUP_DIR in .env}
+        target: /backups
+        bind:
+          create_host_path: false
+    # No ports: the bot only makes outgoing connections.
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+secrets:
+  noroshi_token:
+    file: ${NOROSHI_HOST_TOKEN_FILE:?set NOROSHI_HOST_TOKEN_FILE in .env}
+
+volumes:
+  data:

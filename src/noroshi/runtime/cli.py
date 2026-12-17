@@ -18,10 +18,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import FrameType
 
-import discord
-
 from noroshi.application.ports import SystemClock
-from noroshi.runtime.app import Application
 from noroshi.runtime.config import (
     STARTUP_FAILURE_DELAY_SECONDS,
     Config,
@@ -35,7 +32,6 @@ from noroshi.storage import backup
 from noroshi.storage.backup import BackupError
 from noroshi.storage.schema import SchemaError
 from noroshi.workers import health
-from noroshi.workers.scheduler import WorkerFailedError
 
 log = logging.getLogger(__name__)
 
@@ -43,18 +39,21 @@ EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_CONFIG = 2
 
-# Failures whose reason says everything; anything else is logged with a traceback.
-EXPECTED_FAILURES = (
-    AlreadyRunningError,
-    BackupError,
-    SchemaError,
-    WorkerFailedError,
-    discord.LoginFailure,
-    sqlite3.Error,
-)
+
+def _is_expected(error: Exception) -> bool:
+    """Whether the reason says everything, so that a traceback would only be noise."""
+    import discord
+
+    from noroshi.workers.scheduler import WorkerFailedError
+
+    known = (AlreadyRunningError, BackupError, SchemaError, WorkerFailedError, sqlite3.Error)
+    return isinstance(error, (*known, discord.LoginFailure))
 
 
 async def _serve(config: Config, token: str) -> None:
+    # Imported here because the healthcheck runs often and must stay light.
+    from noroshi.runtime.app import Application
+
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
 
@@ -91,11 +90,11 @@ def _run(env: Mapping[str, str]) -> int:
     except ConfigError as error:
         log.critical("configuration error", extra={"error": str(error)})
         code = EXIT_CONFIG
-    except EXPECTED_FAILURES as error:
-        log.critical("failed", extra={"error": f"{type(error).__name__}: {error}"})
-        code = EXIT_FAILURE
-    except Exception:
-        log.critical("failed unexpectedly", exc_info=True)
+    except Exception as error:
+        if _is_expected(error):
+            log.critical("failed", extra={"error": f"{type(error).__name__}: {error}"})
+        else:
+            log.critical("failed unexpectedly", exc_info=True)
         code = EXIT_FAILURE
     _pause(delay)
     return code

@@ -1,0 +1,193 @@
+# Noroshi operations guide
+
+This guide is for the operator who installs and maintains Noroshi, and for developers who run its checks. Players and Discord administrators find their instructions in the bot itself with `/ヘルプ`. Product behavior is defined in the [specification](spec.md).
+
+All paths, identifiers and digests below are placeholders. Keep the real ones, and above all the bot token, outside this public repository.
+
+## 1. What runs
+
+- One container with one process. It opens no ports and only makes outgoing connections to Discord (HTTPS and Gateway) and DNS.
+- It runs as UID/GID 10001 with a read-only root file system, no Linux capabilities, and limits for memory, CPU, processes and logs (see `compose.yaml`).
+- The host needs Docker with Compose and a synchronized clock. No Python or systemd service is installed on the host.
+
+| Location in the container | Content | Storage |
+|---|---|---|
+| `/data` | SQLite database `noroshi.sqlite3` with its WAL files, lock file | Named volume `noroshi_data` |
+| `/backups` | Verified backups | Host directory of your choice |
+| `/run/secrets/noroshi_token` | Bot token, read-only | Protected host file |
+| `/tmp/health.json` | Health report | Temporary memory |
+
+## 2. Prepare Discord
+
+1. In the Discord Developer Portal, create an application with a bot. Use separate applications for testing and production.
+2. Leave all privileged intents off, including Message Content. Turn off "Public Bot" if only the owner should be able to invite it.
+3. Invite the bot with the scopes `bot` and `applications.commands` and these permissions: View Channels, Send Messages, Embed Links, Read Message History, Pin Messages. Administrator is not needed.
+4. Make sure that the bot has these permissions in the notification channel and the panel channel as well. Pin Messages is needed only in the panel channel.
+5. For role mentions, enable "Allow anyone to @mention this role" on the notification role. Without it, alerts are sent without a mention.
+6. Copy the server ID (developer mode, right-click the server).
+
+## 3. Install
+
+Choose an image digest that has passed review. The CI run of each commit on `main` lists the digest in its summary; the image is also tagged `sha-<full commit SHA>`. Publication is not an approval for production.
+
+```bash
+# In a new directory that belongs only to Noroshi, with compose.yaml and .env.example copied there
+cp .env.example .env            # then replace every placeholder
+sudo install -d -o 10001 -g 10001 -m 0700 /path/to/noroshi-backups
+sudo install -o 10001 -g 10001 -m 0400 /dev/null /path/to/noroshi-token
+sudo nano /path/to/noroshi-token    # paste the token, nothing else
+
+docker compose config --quiet   # reports missing settings without printing anything
+docker compose pull
+docker compose run --rm noroshi check-config
+docker compose up --detach
+docker compose ps               # healthy after about a minute
+```
+
+Then a Discord administrator (permission "Manage Server") configures the bot in Discord:
+
+1. `/通知先` — channel for the five-minute alerts.
+2. `/通知ロール` — optional role to mention.
+3. `/パネル` — channel for the pinned panel.
+4. `/登録` — one boss at a time.
+
+These settings are stored in the database and survive restarts and updates.
+
+## 4. Settings
+
+Compose reads these from `.env`. An empty optional value means the default.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `NOROSHI_IMAGE` | required | Image reference with digest |
+| `NOROSHI_GUILD_ID` | required | The only Discord server the bot serves |
+| `NOROSHI_SERVER_LABEL` | required | Game server name shown in alerts and the panel |
+| `NOROSHI_HOST_TOKEN_FILE` | required | Host path of the token file |
+| `NOROSHI_HOST_BACKUP_DIR` | required | Existing host directory for backups |
+| `NOROSHI_DEFAULT_DELAY_SECONDS` | 30 | Global wait before a defeat is assumed. Applies to new cycles only |
+| `NOROSHI_PANEL_FEEDBACK_SECONDS` | 300 | When the bot deletes its own success messages in the panel channel |
+| `NOROSHI_HISTORY_DAYS` | 90 | Retention of replaced cycles and the audit log |
+| `NOROSHI_BACKUP_DAYS` | 14 | Retention of daily backups, at least 7 |
+| `NOROSHI_LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
+
+The application accepts a few more settings for unusual installations; they are validated in `src/noroshi/runtime/config.py`. Apply a change with `docker compose up --detach`.
+
+**Changing the token.** Replace the content of the token file, keeping its owner and mode, then run `docker compose up --detach --force-recreate`. Data is not affected. If a token may have leaked, reset it in the Developer Portal first.
+
+## 5. Health and logs
+
+```bash
+docker compose ps
+docker compose exec noroshi python -m noroshi healthcheck
+docker compose exec noroshi cat /tmp/health.json
+docker compose logs --since 1h noroshi
+docker stats --no-stream
+```
+
+Logs are one JSON object per line and never contain the token. The healthcheck reports a problem when
+
+- the scheduler has not completed its work for 60 seconds or the report is that old,
+- the database is not usable, or
+- Discord has not been reachable for 5 minutes.
+
+"Unhealthy" is a diagnosis; Docker does not restart the container because of it. After a fatal failure, such as a rejected token or a database that stays unusable for two minutes, the process waits 30 seconds, exits with an error, and Docker starts it again. Short Discord outages are handled without a restart.
+
+| Field in `health.json` | Meaning |
+|---|---|
+| `worker_at`, `gateway_at` | Last completed scheduler round; last time Discord was connected (UTC epoch seconds) |
+| `oldest_pending_warning_at` | Start of the oldest alert window that has no delivered alert yet |
+| `notifications_configured`, `dashboard_configured` | Whether `/通知先` and `/パネル` have been used |
+| `dashboard_problem` | Why the panel cannot be updated; `null` when it is fine |
+| `commands_registered` | Whether the slash commands were accepted by Discord |
+| `last_backup_at`, `backup_problem` | Latest daily backup and the last failure |
+
+### Common problems
+
+| Sign | Cause and remedy |
+|---|---|
+| `configuration error` in the log, container restarts | The message names the setting. For the token file, also check owner 10001 and mode 0400 |
+| `login was refused` | Invalid token. Replace it as described above |
+| `commands cannot be registered` | The bot is not on the configured server or was invited without `applications.commands`. Invite it again; it registers by itself |
+| `another Noroshi process is using this database` | A second container uses the same volume. Stop one |
+| `setup problem` | Missing channel, role or permission. Fix it in Discord; no restart needed |
+| Alerts arrive without a mention | The role cannot be mentioned, see section 2 |
+| Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` again. Commands and alerts work meanwhile |
+| `the database file system does not support WAL mode` | `/data` is on a network file system. Use a local volume |
+| `backup failed` | Usually ownership or free space of the backup directory |
+
+## 6. Backups
+
+The bot creates a verified backup every day, and another one before each database migration. Daily backups are deleted after the configured number of days; manual and pre-migration backups are kept until you delete them. Never copy `noroshi.sqlite3` itself while the bot is running: recent changes may be missing from the copy.
+
+```bash
+# Extra backup, safe while the bot is running
+docker compose exec noroshi python -m noroshi backup
+
+# Check a backup
+docker compose run --rm noroshi verify-backup /backups/<file>
+```
+
+Backups contain Discord user, channel and role IDs and the history of actions. Protect the directory, and copy backups to another machine if the loss of this host matters.
+
+### Restore
+
+A restore returns the timers to the time of the backup; everything reported later is lost. Nothing is overwritten: the current files are moved aside first.
+
+```bash
+docker compose down             # never add --volumes
+docker compose run --rm --entrypoint sh noroshi -c \
+  'mkdir /data/before-restore && mv /data/noroshi.sqlite3* /data/before-restore/'
+docker compose run --rm noroshi restore /backups/<file> /data/noroshi.sqlite3
+docker compose up --detach
+```
+
+Delete `/data/before-restore` once the restored state is confirmed. To practice without touching anything, restore to another path such as `/data/drill.sqlite3` while the bot is running.
+
+## 7. Update and rollback
+
+1. Note the current value of `NOROSHI_IMAGE`; it is the rollback target. Do not prune that image.
+2. Create an extra backup (section 6).
+3. Set `NOROSHI_IMAGE` to the reviewed digest, then run `docker compose pull` and `docker compose up --detach`. Compose stops the old container before it starts the new one.
+4. Check health and logs, then the panel and `/一覧` in Discord.
+
+To roll back, set the previous digest and run `docker compose up --detach`. If the log then says that the database schema is newer than the application, the update had changed the database: restore the `pre-migration` backup with the previous image.
+
+Never use `docker compose down --volumes` and never delete the volume `noroshi_data`: it holds all timers and settings.
+
+## 8. Daily audit
+
+Suggested read-only checks for an existing infrastructure audit:
+
+- container state, health and restart count: `docker inspect --format '{{.State.Health.Status}} {{.RestartCount}}' noroshi-noroshi-1`
+- age of the newest `noroshi-daily-*.sqlite3` file: below 26 hours
+- free disk space for Docker volumes and the backup directory
+- `WARNING`, `ERROR` and `CRITICAL` lines of the last day
+- time synchronization of the host
+
+The audit does not replace the restart policy.
+
+## 9. Known limits
+
+- Discord and the database cannot be updated in one step. If the process is killed between sending an alert and recording it, that alert can arrive twice. Normal restarts do not cause this.
+- After an outage that covers the whole five-minute window, the missed alert is not sent late.
+- A restart expires open confirmations (valid for 120 seconds). The player simply starts again; panel buttons and time dialogs keep working.
+- Success messages in the panel channel disappear after five minutes so that the panel stays visible. Messages in other channels remain.
+
+## 10. Development
+
+Requirements: [uv](https://docs.astral.sh/uv/), and Docker for the container tests. Tests use a fake clock and a fake Discord; they need no token and send nothing.
+
+```bash
+uv sync --locked
+uv run ruff format --check . && uv run ruff check . && uv run mypy
+uv run pytest -m "not container"
+
+docker build --tag noroshi:test .
+NOROSHI_TEST_IMAGE=noroshi:test uv run pytest -m container
+```
+
+CI runs the same checks for every push and pull request. On `main` it then publishes the image for linux/amd64 and linux/arm64 to the GitHub Container Registry. It has no access to any host and deploys nothing. After the very first publication, the package owner must set the package visibility to public once, or hosts must log in to the registry to pull.
+
+**Dependencies.** `uv lock --upgrade` updates the locked packages. Base images in the `Dockerfile` and actions in `.github/workflows/ci.yml` are pinned by digest or commit; update the pin together with its version comment or tag.
+
+**Database changes.** Add a new numbered file to `src/noroshi/storage/migrations/`. Never edit a published one: the application detects this and refuses to start.
