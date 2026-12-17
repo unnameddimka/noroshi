@@ -1,0 +1,104 @@
+# AI-native product development methodology
+
+**Status:** Living methodology, to be refined through practical use.
+
+## 1. Persistent product intent
+
+The product exists to meet human needs. Its intent describes the purpose, target users, desired outcomes, constraints and known reasons for those outcomes, independently of implementation choices where possible.
+
+- MUST preserve access to the current product intent throughout the lifecycle. Every substantive artifact, decision and engineering action must be traceable to that intent, directly or through its upstream contracts.
+- MUST distinguish product needs from technical solutions, assumptions and preferences. Do not silently rewrite the purpose to accommodate implementation.
+- MAY revisit any requirement, including the product intent itself, when new information or human judgment warrants a change. Intent is persistent in context, not immutable.
+
+## 2. Artifact hierarchy and lifecycle
+
+A project uses an explicit hierarchy of artifacts, each transforming upstream information into a more concrete output. The default lifecycle is:
+
+| Transition / active stage | Inputs (read-only) | Primary outputs (writable within authorization) |
+|---|---|---|
+| Needs → Intent | User needs, evidence, constraints | Product intent |
+| Intent → Specification | Current intent | Product and technical specification |
+| Specification → Plan | Intent, specification | Implementation and delivery plan |
+| Plan → Implementation | Intent, specification, plan | Source, tests, build and deployment assets |
+| Implementation → Verification | Intent, specification, plan, candidate implementation | Test evidence, independent review and verification results |
+| Verification → Deployment | Current contracts, verified release and evidence | Authorized deployed system, deployment and operational evidence |
+| Deployment → Acceptance | Current contracts, deployed product and verification evidence | User acceptance, feedback and remaining issues |
+
+This hierarchy defines authority and dependencies, not a one-pass waterfall. Projects may adapt stage names, artifact paths, roles and internal work breakdowns while preserving explicit ownership and upstream/downstream boundaries. Technical tests are produced with implementation; independent verification evaluates the resulting candidate. User acceptance is an actual human judgment, not a substitute for technical tests.
+
+## 3. Human-controlled stage transitions
+
+- MUST maintain a single explicit current process-state marker (for example STATE.md). It identifies the active transition/stage, read-only inputs, authorized writable outputs, relevant scope, pending changes, blockers and next required transition. Project-specific paths belong in that marker or project rules.
+- MUST switch lifecycle stages only on explicit human instruction. Authorization to finish one stage does not imply authorization to start another. A stage transition is not evidence that the prior stage actually passed its checks.
+- MUST verify current state and applicable artifact authority before acting. If state is missing, ambiguous or inconsistent with the requested action, resolve that discrepancy before modifying protected artifacts.
+- MAY complete internal tasks, perform relevant checks and make bounded engineering choices autonomously within the active stage and explicit scope. Internal steps of an implementation plan do not require individual lifecycle transitions unless the human has chosen to treat them as such.
+- MUST distinguish recording progress, blockers or amendment proposals from switching the stage. An agent may update factual process status but must not use that ability to grant itself permissions, clear unresolved blockers, or authorize a transition.
+
+## 4. Agent write boundaries
+
+- MUST treat upstream/input artifacts as read-only during the active stage. Reading, reviewing and reporting defects in them is allowed; modifying them is not.
+- MAY create or modify the designated outputs and their subordinate implementation artifacts within the authorized scope. Downstream position is a necessary permission boundary, not blanket authorization to execute all later stages. A separately gated artifact or external action still requires its own authorization.
+- MAY publish amendment proposals concerning any artifact level, including protected upstream inputs. Publishing a proposal does not change current requirements or authorize its integration.
+- MUST NOT bypass the boundary by editing project instructions, methodology, state permissions, translations, generated derivatives or equivalent copies of protected inputs. Changes to process rules themselves require explicit human authorization.
+- MUST respect additional project rules, access permissions and safety requirements. If they conflict with the current task, report the conflict rather than expanding authority.
+
+## 5. Iteration and amendment propagation
+
+The lifecycle is iterative at every level. Discovery during design, implementation, review, deployment or use may expose a better solution or a flaw in an earlier decision.
+
+1. Identify the issue, affected artifacts, proposed change, known rationale, alternatives and implications; publish an amendment record when appropriate.
+2. Present material choices to the human and distinguish a proposal, a human decision, permission to integrate it, and completed integration.
+3. Identify the earliest affected stage. Record any blocking inconsistency and required return in the current state marker outside the historical archive. A pending change must remain discoverable even if the archive is unavailable; include a sufficient summary of its agreed content.
+4. On explicit human instruction, return to that stage. Integrate the authorized change into the active output and update its checks. Leave upstream inputs unchanged.
+5. Review the result, report readiness and remaining discrepancies, and propagate to affected downstream stages in dependency order, each under appropriate human authorization. Do not treat agreement with a change as permission to modify every stage at once.
+6. Reconcile all affected contracts and verification evidence before resuming work that depends on them. Unaffected work may continue only if authorized and demonstrably independent of the unresolved change.
+
+Do not reopen unaffected stages merely to repeat the procedure. If a change affects only specification, return to specification rather than rewriting intent. If a change affects intent, reconsider all dependent artifacts. Temporary divergence during authorized propagation is acceptable only when explicit, bounded and not used to justify implementing against outdated requirements.
+
+## 6. Living documentation
+
+- MUST maintain active artifacts as integrated descriptions of the current agreed state within their scope, rather than a baseline plus a patch stack.
+- MUST incorporate accepted changes directly in the appropriate requirements, design, plan, code, tests and operational instructions as each authorized stage is reconciled. Remove obsolete and contradictory statements.
+- MUST keep the active documents technically sufficient and mutually consistent when propagation is complete. A reader must not reconstruct the current design by replaying the change history.
+- MUST keep process status separate from product requirements. Record pending stage transitions in the state marker; preserve actual design rationale where it helps the reader understand the current artifact.
+
+## 7. Historical memory
+
+- MUST keep historical amendment records in a designated archive separate from active documents. Records contain identifiers, date, scope, known reason, proposed/agreed change, decisions, alternatives where known, authorization and available propagation/commit references. Distinguish proposals from approved decisions.
+- MAY consult the archive to recover the reasoning behind decisions, previous constraints, rejected alternatives and product evolution.
+- MUST NOT treat historical records as authoritative current contracts. An old decision may have been superseded.
+- MUST preserve technical consistency, current requirements, verification criteria and operational usability independently of the archive. Removing the archive may lose historical reasoning and provenance but must not lose necessary technical information, including the existence and content of unresolved blocking changes.
+- MUST test or review this independence when appropriate. The archive is memory of evolution, not a dependency of build, runtime, tests, deployment or current design.
+
+## 8. Decision rationale
+
+Known decision rationale is valuable context. Preserve it alongside significant current decisions or in historical records, without converting documentation into a mandatory justification exercise for every choice.
+
+- SHOULD capture reliably known motives, constraints and alternatives from dialogue or evidence when useful. The agent may ask for clarification; the human is free not to provide a rationale.
+- MUST NOT invent motives, attribute inferred preferences to the human as fact, or present agent-selected engineering details as explicit human requirements.
+- MUST distinguish confirmed facts, inferred rationale, engineering recommendations and unresolved uncertainty.
+- The absence of a known motivation is not a defect in an otherwise valid requirement or decision.
+
+## 9. Optimization of human attention
+
+The objective is to optimize the use of human attention, not minimize human participation.
+
+- MUST support the human's ability to make competent decisions. When a decision requires human judgment, provide the relevant context, viable alternatives, consequences, trade-offs, risks, material uncertainty and an argued recommendation where justified.
+- MUST calibrate detail to the importance of the decision and the human's needs. Surface consequential information, not indiscriminate logs or routine questions. Avoid hiding uncertainty or using a recommendation as a substitute for informed choice.
+- MAY autonomously perform routine engineering work within explicitly granted authority. Reduce unnecessary interruptions by resolving reversible, low-impact details competently.
+- MUST respect the human's right to participate at any level of detail, change priorities, request evidence or revise earlier decisions. Silence or lack of objections is not permission to exceed authority.
+- Measure success by the value of the human attention used and the quality of the resulting decisions, not by the number of questions avoided or the amount of human involvement eliminated.
+
+## 10. Independent review and evidence
+
+- SHOULD separate design, implementation and independent review roles where practical; a reviewer should not be the same author validating their own work. If independence is unavailable, state that limitation explicitly.
+- MUST review against the current intent, specification and applicable plan, including traceability, correctness, safety, usability, consistency and relevant verification evidence. Reviewers report findings and propose amendments without rewriting protected artifacts.
+- MUST distinguish actual executed checks from planned tests, simulated results, assumptions and human acceptance. Record reproducible evidence, severity, impact and blockers; never claim an unperformed verification.
+- MUST return substantive upstream defects through the amendment and stage-transition procedure. Implementers may correct implementation defects within their authorized stage; reviewers must not silently expand their write scope.
+- MUST obtain the required human decision before proceeding through gated transitions, including deployment and acceptance. A successful build, passing tests or completed review is not itself permission to release.
+
+## 11. Project adoption and evolution
+
+Keep this methodology reusable and technology-neutral. A project defines concrete artifact paths, languages, tools, environments, security rules, role assignments and verification procedures in its own instructions. The current state marker applies those rules to the current work. Project-specific decisions do not become universal rules merely because they worked once.
+
+This methodology is itself a living document. Refine it explicitly with human authorization as experience reveals better practices. Do not silently change process rules to make a particular action permissible.
