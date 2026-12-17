@@ -43,7 +43,7 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "SIM", "RUF", "PT", "DTZ"
 ignore = ["RUF001", "RUF002", "RUF003", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "RUF012"]
+"tests/**" = ["S", "RUF012", "PT012"]
 "src/noroshi/runtime/cli.py" = ["T20"]
 
 [tool.mypy]
