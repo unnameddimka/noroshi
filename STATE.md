@@ -1,34 +1,34 @@
 # STATE.md — Current development state
 
-**Active transition:** Implementation → Verification  
-**Active stage:** Verification (P07, candidate 0d85e34)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move to Verification after the R04–R05 completion report.  
-**Work status:** Claude completed R04–R05 in 0d85e34; all 46 acceptance criteria mapped. Independent static recheck of the delta is complete, with no new findings. P07 remains incomplete. Current amendment dispositions and propagation are maintained in [doc/amend/STATE.md](doc/amend/STATE.md).  
-**Next required transition:** On human authorization: Verification → Implementation if corrections are needed, or Verification → Deployment after the P07 gate. Triage first if amendment proposals have been published.
+**Active transition:** Intent → Specification  
+**Active stage:** Specification (single-instance commissioning)  
+**Transition authority:** Human project developer on 2026-12-17 accepted the decision to combine live verification with target deployment, authorized Amendment 007, publication and return to Specification.  
+**Work status:** Intent unchanged. Reconcile the specification's mandatory separate pre-production test guild with the accepted single-instance commissioning approach, then reconcile the plan. Prior implementation and static verification evidence remain valid for the reviewed candidate; outstanding P07 checks remain unperformed. See [amendment register](doc/amend/STATE.md) for per-amendment status.  
+**Next required transition:** Specification → Plan, on human authorization after both specifications are reconciled.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose; unchanged |
-| doc/spec.md, doc/ja/spec.md | Integrated specification, 46 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Remaining-work plan; P07 defines this stage |
-| Numbered amendment decision records | Historical decision rationale, read-only |
-| doc/obs/, doc/ja/obs/ | Observations and historical triage decisions, read-only as inputs |
-| Candidate implementation | Commit 0d85e34 with its source, tests, migrations, packaging, CI and operations guides; image identity below |
+| doc/amend/007-single-instance-commissioning.md, Japanese counterpart | Accepted decision and impact |
+| Existing plan, candidate 0d85e34, tests and operations | Context and retained evidence |
+| doc/review/, doc/ja/review/ | Prior independent review evidence |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Verification work
+## Outgoing artifacts — READ-WRITE within authorized Specification work
 
 | Artifact | Role |
 |---|---|
-| doc/review/, doc/ja/review/ | Independent review of the R04 delta and the outstanding P07 work; new findings, preserved earlier rounds |
-| Verification evidence and STATE.md factual progress | Results for the 46 acceptance cases with command, commit/image identity; pending live and operational cases |
-| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
-| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; finalized decision records remain read-only |
-| doc/amend/STATE.md, doc/ja/amend/STATE.md | Amendment register: factual decision/propagation status and evidence references; no lifecycle authorization |
+| doc/spec.md, doc/ja/spec.md | Reconcile live verification and commissioning contract; preserve existing product behavior and verification requirements |
+| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status; finalized decision record remains read-only |
+| STATE.md | Factual progress, blockers and next transition; transitions on human authorization |
 
-P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and does not mark findings Verified. Corrections of the implementation require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized. The human decides whether to initiate triage of observations; any published unresolved amendment proposals follow the current methodology.
+Do not modify intent, plan, implementation, methodology or project rules in this stage. No live guild access, credential handling, production deployment or infrastructure changes are authorized.
+
+## Actionable pending change and blocker
+
+The existing specification and plan require a separate pre-production test guild. The accepted change permits live Discord and target-host operational verification during controlled commissioning of the actual single target instance, which remains production after successful checks. Complete non-live prerequisites before deployment, preserve the required checks including A36, and keep unrestricted routine use and handover gated by actual commissioning evidence. No separate continuously running staging instance is required. Specification and plan reconciliation remain necessary before proceeding. No application-code or schema change is anticipated; do not redo completed implementation merely because the delivery procedure changes.
 
 ## Review evidence and outstanding verification
 
@@ -89,12 +89,12 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 | Stage | Status |
 |---|---|
 | Intent | Current, unaffected |
-| Triage | No pending transition; see amendment register |
-| Specification | Current; bilingual integration complete; 46 acceptance criteria |
-| Plan | Current; remaining-work delta, all 46 criteria mapped |
-| Implementation | R04–R05 and prior corrections completed by Claude |
-| Verification | Active; independent reviewer ChatGPT; five findings Verified on 89f965c; static recheck of 0d85e34 complete; remaining P07 evidence pending |
-| Deployment | Pending; separately authorized manual Hetzner deployment |
+| Triage | Concluded; see amendment register |
+| Specification | Active; commissioning contract reconciliation pending |
+| Plan | Pending remaining-work and gate reconciliation |
+| Implementation | R04–R05 and prior corrections completed; no new code change anticipated |
+| Verification | Prior static review complete for reviewed changes; remaining evidence pending; commissioning allocation to be reconciled |
+| Deployment | Pending; separate human authorization and applicable pre-deployment prerequisites |
 | Acceptance | Pending; actual confirmation by Irina |
 
-At verification completion, report candidate identity, the status of each finding, executed checks, pending live cases, observations and blockers, then seek human authorization for the next transition.
+At specification completion, report changes and outstanding propagation, then seek human authorization for the next transition.
