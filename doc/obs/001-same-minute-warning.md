@@ -1,7 +1,7 @@
 # OBS-001 — Same-minute correction and warning identity
 
 **Date:** 2026-12-17. **Origin:** Verification of candidate `8c531dc`.  
-**Status:** Observed; no triage initiated; no accepted amendment.
+**Status:** Triage concluded; accepted as [Amendment 006](../amend/006-warning-materiality.md); specification integration pending.
 
 ## Observation
 
@@ -9,8 +9,12 @@
 
 Section 4 says a correction inside the warning window is eligible immediately and a materially revised cycle has its own notification. Section 2.1 distinguishes exact same-value no-ops from actual corrections. A10 requires an independent notification cycle on manual recovery. The contract does not explicitly define materiality by displayed minute. A same-minute correction can change stored seconds, or change a probable estimate into an ordinary estimate without changing the displayed minute.
 
-## Possible dispositions
+## Possible dispositions before triage
 
 Retain the optimization and explicitly define when warning reuse is acceptable (including treatment of changes in probability), or enforce independent notification eligibility for corrections that create a new cycle. Consider avoiding unnecessary role pings while keeping useful notifications and the existing seconds-precision scheduling contract. Reviewer preference: consider the optimization in triage rather than assume it is inherently wrong.
 
-The current implementation is not authorized to change the specification. This observation is separate from the five review findings; no amendment has been accepted and no triage has been requested. The human decides whether and when to investigate the contract. Pending observation alone is not a request to stop the local correction cycle. Any actual contract discrepancy that blocks readiness must still be reported before verification sign-off.
+At discovery, no amendment was accepted. This observation was separate from the five review findings and did not stop the local correction cycle.
+
+## Triage decision — 2026-12-17
+
+The human developer initiated and concluded triage after Review 001's five fixes were independently rechecked. Accepted [Amendment 006](../amend/006-warning-materiality.md): reuse an already successful warning on manual correction only when displayed JST date/minute, probable attribute and active/suspended status are unchanged. Material changes retain independent warning eligibility within the existing window. Intent unaffected; earliest affected stage Specification. The human authorized publication and return to Intent → Specification; integration remains pending.

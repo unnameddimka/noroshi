@@ -1,41 +1,43 @@
 # STATE.md — Current development state
 
-**Active transition:** Implementation → Verification  
-**Active stage:** Verification (P07, recheck after Review 001)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move back to Verification after the Review 001 correction report.  
-**Work status:** Claude accepted and corrected all five findings of Review 001 in 89f965c and answered them in the review. The independent recheck has not started. P07 incomplete.  
-**Next required transition:** On human authorization: Verification → Implementation if corrections are needed, or Verification → Deployment after the P07 gate. Triage only if separately directed by the human or if amendments have been published.
+**Active transition:** Intent → Specification  
+**Active stage:** Specification (Amendment 006 integration)  
+**Transition authority:** Human project developer on 2026-12-17 concluded triage of OBS-001, accepted Amendment 006 and explicitly authorized publication and return to Specification.  
+**Work status:** Intent unchanged. Amendment 006 accepted; both active specifications await integration. Plan and implementation propagation pending. Prior local review cycle completed for its five findings; P07 as a whole remains incomplete.  
+**Next required transition:** Specification → Plan, on explicit human authorization after both living specifications are reconciled.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Current product purpose and requirements |
-| doc/spec.md, doc/ja/spec.md | Integrated technical specification, 45 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Existing delivery plan and P07 correction gate |
-| Candidate implementation | Commit 89f965c with its source, tests, migrations, packaging, CI and operations guides; image identity below |
-| METHODOLOGY.md, AGENTS.md | Current project collaboration and lifecycle rules |
-| doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Separate observation, not an accepted amendment |
+| doc/intent.md, doc/ja/intent.md | Current product purpose; unchanged |
+| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and impact assessment |
+| doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Observation and concluded triage |
+| doc/review/001-candidate-8c531dc.md, doc/ja/review/001-candidate-8c531dc.md | Completed static recheck of the five local findings |
+| Existing plan, candidate 89f965c, tests and operations | Read-only context for reconciliation |
+| METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized work
+## Outgoing artifacts — READ-WRITE within authorized Specification work
 
 | Artifact | Role |
 |---|---|
-| doc/review/, doc/ja/review/ | Shared review: recheck of REV-001–REV-005 against 89f965c, new findings, preserved earlier rounds |
-| Verification evidence and STATE.md factual progress | Results for the acceptance cases with command, commit/image identity; pending live and operational cases |
-| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
-| doc/amend/, doc/ja/amend/ | Amendment proposals, if a contract itself proves wrong |
+| doc/spec.md, doc/ja/spec.md | Integrate the accepted contract and acceptance coverage |
+| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Factual integration record |
+| STATE.md | Factual progress and remaining propagation; transitions on human authorization |
 
-P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and the corrections and does not mark findings Verified. Corrections of the implementation require a return to Implementation directed by the human. No Triage has been initiated for OBS-001. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
+Do not modify intent, plan, implementation, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
 
-## Review and outstanding verification
+## Pending propagation and rationale
 
-- Review 001: REV-001 pending non-appearance retargeting (High); REV-002 unchanged deleted/unpinned panel (High); REV-003 duplicate relocation (High); REV-004 stale alert dispatch clock (Medium); REV-005 feedback/relocation race (Medium). All marked Resolved by the implementer, none disputed, none Verified yet.
-- OBS-001: same-minute warning reuse; not acted upon; human decision on triage remains pending. It is not an accepted amendment or an instruction to change the contract. No automatic triage.
-- Reviewer independently confirmed successful CI run 50056403121 for 8c531dc, but did not independently execute the full suite, pull/run the image, conduct live Discord tests or complete independent upgrade/rollback and acceptance evidence. The findings are static-analysis scenarios, not executed reproductions.
-- Responses are in the review; the new candidate is recorded below. P07 then rechecks findings and the corrected candidate. Live testing requires separately authorized test guild/application/token; independent upgrade/rollback, remaining acceptance evidence and production deployment prerequisites are pending. Deployment remains blocked.
+Amendment 006 is accepted, not yet integrated. For a manual correction creating a replacement cycle, materiality for notifications is a change in the full displayed JST calendar date/minute, probable attribute, or recovery of a suspended timer. Material changes have independent eligibility in the normal warning window. Otherwise a recorded successful warning may satisfy the replacement cycle; absent successful delivery, normal eligibility remains. Retain all exact-second scheduling, ordinary no-op, actual-defeat, automatic advancement, confirmation and durable delivery rules. Avoid redundant role pings for hidden-second adjustments while making certainty changes meaningful. No schema or UI change anticipated.
 
-## Implementation evidence (current candidate, Review 001 corrections)
+Specification: clarify §4 and correction relationship, add acceptance coverage. Plan: remaining delta only. Implementation: tighten existing manual-correction delivery reuse condition, extend tests, run regression and publish corrected candidate. Verification: check affected behavior and prior evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending. The 45 existing acceptance criteria remain binding until specification integration adds coverage.
+
+## Review evidence and outstanding verification
+
+REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently inspected the source/test changes and confirmed successful CI runs 50065270189 and 50067262408. All five findings are Verified for the reviewed corrections; no new blocking findings identified in the correction diff. See Review 001 for the recheck and limitations. The reviewer did not independently run the suites or pull/run the image due to local repository/network limitations. No live Discord or independent upgrade/rollback performed. Prior review evidence is retained, not a blanket P07 sign-off. Recheck affected behavior and regressions after Amendment 006. Deployment remains blocked pending verification and human authorization.
+
+## Implementation evidence (candidate 89f965c, Review 001 corrections; preserved)
 
 - Candidate commit: `89f965ce9da116bdb46bfb977aa88f74162d8b23`.
 - Candidate image: `ghcr.io/unnameddimka/noroshi@sha256:5c6fc6c406d05ea80bb6f3edf92106faacf99abb51f2c62d0ae64ee16f3178b0`, linux/amd64 and linux/arm64, pulled anonymously.
@@ -80,11 +82,13 @@ P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the impl
 
 | Stage | Status |
 |---|---|
-| Intent, Specification, Plan | Current; unchanged |
-| Triage | Not initiated for OBS-001 |
-| Implementation | Review 001 corrections completed by Claude |
-| Verification | Active; P07 recheck of 89f965c not started; independent reviewer ChatGPT |
+| Intent | Current, unaffected |
+| Triage | Concluded; OBS-001 accepted as Amendment 006 |
+| Specification | Active; bilingual integration pending |
+| Plan | Pending remaining-work delta |
+| Implementation | Prior corrections complete; Amendment 006 delta pending |
+| Verification | Five findings Verified on 89f965c; P07 incomplete, recheck affected behavior on next candidate |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
 
-At verification completion, report the status of each finding, candidate identity, executed checks, pending live cases, observations and blockers. The human directs the next transition. The shared review records implementer responses and independent verification; a passing build does not authorize deployment.
+At specification completion, report changes and remaining propagation; the human authorizes the next stage.

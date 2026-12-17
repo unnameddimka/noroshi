@@ -4,7 +4,7 @@
 **Date:** 2026-12-17.  
 **Reviewed commit:** `8c531dc000410d382f6076b0b16b8b48c9b0e51f`.  
 **Candidate image (implementer record):** `ghcr.io/unnameddimka/noroshi@sha256:e1b5ed98903e1c35921f3986c0805aab6696b1ede7b8400358db43ad4c6051a5`.  
-**Disposition:** Changes requested; P07 incomplete; deployment not approved.
+**Disposition:** Five findings verified against corrected candidate 89f965c; P07 incomplete; deployment not approved.
 
 ## Evidence and scope
 
@@ -14,11 +14,11 @@ The architecture is coherent: pure schedule calculations, serialized transaction
 
 ## Findings
 
-All findings are Open. Reproduction scenarios are derived from source inspection, not executed tests. High findings block release; Medium findings need resolution or an explicit documented disposition before P07 sign-off.
+Initially all findings were Open. Reproduction scenarios are derived from source inspection, not executed tests. High findings block release; Medium findings need resolution or an explicit documented disposition before P07 sign-off.
 
 ### REV-001 — Pending non-appearance action silently retargets
 
-**Severity:** High. **Status:** Resolved. **Contract:** §§2.1, 3.4; A37–A38.  
+**Severity:** High. **Status:** Verified. **Contract:** §§2.1, 3.4; A37–A38.  
 **Location:** `src/noroshi/application/tracker.py:500–544`, `src/noroshi/domain/schedule.py:91–102`.
 
 A pending card's bound occurrence can remain the latest automatically advanced basis and pass _check_binding. Yet _evaluate chooses a target anew if ReportNonAppearance.occurrence_id is None, even with an existing binding. With a short respawn interval, the new cycle may have elapsed but not yet advanced. For example, original T=13:00:00, D=30 seconds, R=36 seconds, next T=13:01:06; submit from the original card at 13:01:10. The binding is eligible but the new cycle is chosen. The resulting confirmation silently targets a different occurrence.
@@ -29,7 +29,7 @@ A pending card's bound occurrence can remain the latest automatically advanced b
 
 ### REV-002 — Unchanged panel content hides deletion or unpinning
 
-**Severity:** High. **Status:** Resolved. **Contract:** §3.2; A22.  
+**Severity:** High. **Status:** Verified. **Contract:** §3.2; A22.  
 **Location:** `src/noroshi/discord_adapter/dashboard.py:53–66`; `src/noroshi/workers/panel.py:38–55`.
 
 The cached render comparison returns before a Discord operation when content is unchanged. An empty panel or a panel containing only suspended bosses can remain unchanged indefinitely after external deletion or unpinning. The existing deletion test advances time on a panel containing a future boss; it does not exercise unchanged content.
@@ -40,7 +40,7 @@ The cached render comparison returns before a Discord operation when content is 
 
 ### REV-003 — Duplicate panel relocation creates an inactive replacement
 
-**Severity:** High. **Status:** Resolved. **Contract:** §§3.2, 3.4; A15, A22, A45.  
+**Severity:** High. **Status:** Verified. **Contract:** §§3.2, 3.4; A15, A22, A45.  
 **Location:** `src/noroshi/discord_adapter/dashboard.py:86–110`; `src/noroshi/application/tracker.py:250–279`.
 
 Relocation posts a new message before calling set_dashboard. On an already processed interaction ID, _change_settings returns normally without changing settings. The caller treats this as successful activation, pins the new message and retires the actual active panel. A duplicate interaction can therefore leave stored active identity pointing to a retired panel.
@@ -51,7 +51,7 @@ Relocation posts a new message before calling set_dashboard. On an already proce
 
 ### REV-004 — Stale clock at warning dispatch
 
-**Severity:** Medium. **Status:** Resolved. **Contract:** §4; A18–A20.  
+**Severity:** Medium. **Status:** Verified. **Contract:** §4; A18–A20.  
 **Location:** `src/noroshi/application/alerts.py:39–72`; `src/noroshi/workers/scheduler.py:111–125`.
 
 AlertOutbox.begin captures now before awaiting serialized database execution. A delayed database task can validate an expired warning using the earlier timestamp. E.g. enqueue begin just before T, hold the DB worker until T or later, then release; the warning may start after expiry even though no network call was in flight at T.
@@ -62,7 +62,7 @@ AlertOutbox.begin captures now before awaiting serialized database execution. A 
 
 ### REV-005 — Feedback eligibility races panel relocation
 
-**Severity:** Medium. **Status:** Resolved. **Contract:** §3.4; A41–A42.  
+**Severity:** Medium. **Status:** Verified. **Contract:** §3.4; A41–A42.  
 **Location:** `src/noroshi/discord_adapter/flows.py:309–325`; `src/noroshi/discord_adapter/dashboard.py:86–110`.
 
 The feedback is posted before the current panel channel is read. Relocation between posting and settings lookup can cause qualifying feedback to remain or nonqualifying feedback to be deleted. The existing relocation test checks an already recorded deletion, not relocation during publication/classification.
@@ -86,4 +86,8 @@ This is implementer evidence. Confirmation as Verified, live Discord tests and t
 
 Implementation and Verification may both update this review within their authorized stages. Keep findings and reviewer evidence intact; append implementer responses, rationale, fix commit/test evidence or reasoned disagreement under each finding. Suggested statuses: Open, Resolved (implementer claims a fix), Disputed, Verified (independent reviewer confirms), Reopened. Only independent Verification confirms Verified. Preserve prior rounds and exact candidate identity. A new review round must evaluate the corrected candidate and unresolved evidence; this review does not itself authorize a lifecycle transition.
 
-Separate observation: [OBS-001](../obs/001-same-minute-warning.md). It is not an accepted amendment or an instruction to alter a contract. Triage is a human decision.
+Separate observation: [OBS-001](../obs/001-same-minute-warning.md); subsequently accepted in triage as Amendment 006 (see below).
+
+## Independent recheck — 2026-12-17
+
+ChatGPT inspected the source and regression-test changes in `89f965ce9da116bdb46bfb977aa88f74162d8b23`, independently confirmed all three CI jobs succeeded in [run 50065270189](https://github.com/unnameddimka/noroshi/actions/runs/50065270189), and confirmed [run 50067262408](https://github.com/unnameddimka/noroshi/actions/runs/50067262408) succeeded for the state-transition commit. REV-001–REV-005 are Verified for the reviewed corrections: preserved occurrence binding, existence/pin checks on unchanged panels, serialized duplicate relocation handling, clock revalidation before dispatch, and coordination of feedback publication with panel activation. The added regression tests cover the reported failure paths. No new blocking findings were identified in the correction diff. This is static recheck plus CI-result inspection, not independent execution of the suites or live Discord/upgrade tests. P07 remains incomplete; the five findings need not be reopened solely because another contract changes. The human subsequently accepted OBS-001 as [Amendment 006](../amend/006-warning-materiality.md) and directed return to Specification. Preserve this evidence and recheck affected behavior on the next candidate.
