@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
-**Active transition:** Specification → Plan  
-**Active stage:** Plan (remaining-work delta for Amendment 006)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to integrate Amendment 006 into both specifications, publish and move to Plan.  
-**Work status:** Intent unchanged; Amendment 006 integrated in both living specifications (D16, §2.1, §4/§4.1, A46). Plan and implementation propagation pending. Prior local review cycle completed for its five findings; P07 as a whole remains incomplete.  
-**Next required transition:** Plan → Implementation, on explicit human authorization after both remaining-work plans are reconciled.
+**Active transition:** Plan → Implementation  
+**Active stage:** Implementation (R04–R05, Amendment 006 delta)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 approving the remaining-work plan, publication and transition to Implementation.  
+**Work status:** Intent unchanged; Amendment 006 integrated in both living specifications and plans. All 46 acceptance criteria mapped. Claude may implement R04–R05 autonomously within the approved scope. Prior local review cycle completed for its five findings; P07 remains incomplete.  
+**Next required transition:** Implementation → Verification, on explicit human authorization after reporting the new candidate and evidence, subject to any required triage under the current methodology.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -12,27 +12,29 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose; unchanged |
 | doc/spec.md, doc/ja/spec.md | Integrated specification, 46 acceptance criteria |
-| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and completed specification integration record |
+| doc/plan.md, doc/ja/plan.md | Remaining-work plan, R04–R05 and P07–P09 |
+| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and completed upstream integration records |
 | doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Observation and concluded triage |
-| doc/review/001-candidate-8c531dc.md, doc/ja/review/001-candidate-8c531dc.md | Completed static recheck of the five local findings |
-| Candidate 89f965c, tests and operations | Existing implementation and evidence; read-only context |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Plan work
+## Outgoing artifacts — READ-WRITE within authorized Implementation work
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md, doc/ja/plan.md | Reconcile remaining-work plan and traceability for all 46 acceptance criteria |
-| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Factual plan integration record |
-| STATE.md | Factual progress and remaining propagation; transitions on human authorization |
+| Existing implementation, tests, necessary supporting assets | R04 targeted correction and R05 regression/publication |
+| Existing bilingual operations/help documentation | Only changes necessary to preserve accuracy |
+| doc/review/, doc/ja/review/ | Shared review responses/evidence if affected; no independent self-sign-off |
+| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Factual implementation integration record |
+| doc/obs/, doc/ja/obs/ | Observations, evidence and potential impact |
+| STATE.md | Factual progress, release identity, blockers; transitions on human authorization |
 
-Do not modify intent, specification, implementation, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized.
+Do not modify intent, specification, plan, methodology or project rules in this stage. Claude may complete R04–R05 without intermediate approvals. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized. The human decides whether to initiate triage of observations; any published unresolved amendment proposals follow the current methodology. Do not advance to Verification without human direction.
 
-## Pending propagation and rationale
+## Pending implementation and rationale
 
-The active specifications now define materiality for notification purposes after manual correction creating a replacement cycle. Changes in full displayed JST calendar date/minute, probable attribute, or recovery of a suspended timer require independent eligibility in the normal warning window. Otherwise reuse a durably recorded successful warning; absent recorded success, normal eligibility remains. Retain exact-second scheduling, ordinary no-op, actual-defeat, automatic advancement, confirmation and durable delivery rules. Avoid redundant role pings for hidden-second adjustments while making certainty changes meaningful. No schema or UI change anticipated.
+For a manual correction creating a replacement cycle, changes in full displayed JST calendar date/minute, probable attribute, or recovery of a suspended timer require independent eligibility in the normal warning window. Otherwise reuse a durably recorded successful warning; absent recorded success, normal eligibility remains. Retain exact-second scheduling, ordinary no-op, actual-defeat, automatic advancement, confirmation and durable delivery rules. Avoid redundant role pings for hidden-second adjustments while making certainty changes meaningful. No schema or UI change anticipated.
 
-Plan: remaining delta only, with all 46 criteria mapped to retained evidence and outstanding work; do not repeat completed R01–R03 as new implementation work. Implementation: tighten existing manual-correction delivery reuse condition, extend tests, run regression and publish corrected candidate. Verification: check affected behavior and prior evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending. A01–A45 are unchanged; A46 is new. The previous plan predates A46 and must be reconciled before implementation.
+R04: tighten the existing manual-correction delivery reuse condition and extend tests for A46 and affected contracts. R05: full regression, record exact new candidate, CI and immutable published image, verify anonymous pull. Completed R01–R03 and prior review fixes are not scheduled anew. P07 must independently recheck the delta and remaining evidence; live Discord, independent upgrade/rollback, complete acceptance evidence and production prerequisites remain pending.
 
 ## Review evidence and outstanding verification
 
@@ -86,10 +88,10 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 | Intent | Current, unaffected |
 | Triage | Concluded; OBS-001 accepted as Amendment 006 |
 | Specification | Current; bilingual integration complete; 46 acceptance criteria |
-| Plan | Active; remaining-work delta pending |
-| Implementation | Prior corrections complete; Amendment 006 delta pending |
-| Verification | Five findings Verified on 89f965c; P07 incomplete, recheck affected behavior on next candidate |
+| Plan | Current; remaining-work delta, all 46 criteria mapped |
+| Implementation | Active; Claude R04–R05; prior corrections complete |
+| Verification | Five findings Verified on 89f965c; P07 incomplete; independent recheck of delta and remaining evidence |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
 
-At plan completion, report remaining work, acceptance traceability and outstanding blockers; the human authorizes the next stage.
+At implementation completion, report candidate identity, tests/results, observations and blockers, then seek human authorization for the next transition.

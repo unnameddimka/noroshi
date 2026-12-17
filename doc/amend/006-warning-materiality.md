@@ -51,3 +51,9 @@ On 2026-12-17 the human developer concluded triage, accepted this amendment and 
 The developer authorized integration of the accepted change and transition to Planning. D16 records the decision and rationale; §2.1 links correction cycle creation to §4.1; §4 and §4.1 define materiality, durable reuse of recorded successful delivery, independent eligibility otherwise, existing warning-window and second-precision constraints, and unchanged in-flight limitations. A46 covers the accepted scenarios; A01–A45 remain unchanged. The independent review scope includes A46. No intent, plan or implementation change is made by this integration.
 
 English specification blob: `fb185dca86dd26263d3b66b9f509372b569c7748`; Japanese specification blob: `11e817092810bb318a73ceaead119cab8be8ce6f`. Both are included in the same commit as this record. Plan propagation, implementation delta and subsequent verification remain pending.
+
+## Plan integration — 2026-12-17
+
+The developer approved the remaining-work plan and transition to Implementation. R04 covers the targeted warning-reuse correction and A46 tests; R05 covers full regression, documentation consistency and candidate publication. Completed packages are no longer scheduled as implementation work. P07 retains independent review and outstanding live/upgrade evidence, P08 deployment and P09 acceptance. All 46 acceptance criteria are mapped to remaining work. Prior review evidence is retained; no implementation or new verification is claimed by this plan integration.
+
+English plan blob: `1ca63aa99ff7b32ddc04842cff9f540d57e692f2`; Japanese plan blob: `da06bd97e1d2ba535a3d07745cccde158cea637c`. Both are included in the same commit as this record. Implementation remains pending.
