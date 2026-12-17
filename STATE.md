@@ -56,9 +56,9 @@ Live Discord testing and deployment require actual authorized application/guild 
 | Package | Commit | Result |
 |---|---|---|
 | P01 Foundation | 2b61547 | CI passed |
-| P02 Domain rules | ccfc52f | Local checks passed; covered again by every later CI run |
+| P02 Domain rules | ccfc52f | CI passed |
 | P03 Persistence and use cases | 24baf8a | CI passed |
-| P04 Discord interface | 76549d4 | Local checks passed; covered again by every later CI run |
+| P04 Discord interface | 76549d4 | CI passed |
 | P05 Workers and runtime | 03b9bf2 | CI passed |
 | P06 Container, release pipeline, operations guide | cd9f536 | CI passed, image published |
 

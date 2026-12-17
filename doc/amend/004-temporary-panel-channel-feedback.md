@@ -31,7 +31,7 @@ Players are expected to use the buttons of the pinned panel, so most feedback ap
 | Intent | Not affected. |
 | Specification | The developer chose this behavior from the presented alternatives before implementation started. Propagation pending; the specification is read-only during implementation. |
 | Plan | Not changed. Propagation pending, after the specification. |
-| Implementation | Included in P03–P05 with automated tests, because the specification leaves the lifetime of feedback open and the behavior does not contradict it. Setting a very long duration effectively restores permanent feedback if the proposal is rejected. |
+| Implementation | Included in P03–P05 with automated tests, because the specification leaves the lifetime of feedback open and the behavior does not contradict it. If the proposal is rejected, a small code change restores permanent feedback; the setting alone allows at most one day. |
 
 Propagation is expected to affect specification sections 3.2, 3.4 and 6, acceptance case A21, and plan stages P04 and P05.
 
