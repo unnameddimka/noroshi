@@ -3,7 +3,7 @@
 **Active transition:** Verification → Implementation  
 **Active stage:** Implementation (local review correction cycle)  
 **Transition authority:** Explicit instruction from the human project developer on 2026-12-17 approving the local review cycle and publication of review and separate observation.  
-**Work status:** Independent static review of 8c531dc completed with five open findings. P07 incomplete. Claude is to respond and correct the implementation.  
+**Work status:** Claude accepted and corrected all five findings of Review 001 in 89f965c and answered them in the review. P07 incomplete; the corrections await independent verification. Awaiting human direction for the next transition.  
 **Next required transition:** Implementation → Verification, on human authorization after corrections and evidence; Triage only if separately directed by the human.
 
 ## Incoming artifacts — READ-ONLY
@@ -29,12 +29,20 @@ The human authorized this local correction cycle. Claude may work through the re
 
 ## Review and outstanding verification
 
-- Review 001: REV-001 pending non-appearance retargeting (High); REV-002 unchanged deleted/unpinned panel (High); REV-003 duplicate relocation (High); REV-004 stale alert dispatch clock (Medium); REV-005 feedback/relocation race (Medium).
-- OBS-001: same-minute warning reuse; human decision on triage remains pending. It is not an accepted amendment or an instruction to change the contract. No automatic triage.
+- Review 001: REV-001 pending non-appearance retargeting (High); REV-002 unchanged deleted/unpinned panel (High); REV-003 duplicate relocation (High); REV-004 stale alert dispatch clock (Medium); REV-005 feedback/relocation race (Medium). All marked Resolved by the implementer, none disputed, none Verified yet.
+- OBS-001: same-minute warning reuse; not acted upon; human decision on triage remains pending. It is not an accepted amendment or an instruction to change the contract. No automatic triage.
 - Reviewer independently confirmed successful CI run 50056403121 for 8c531dc, but did not independently execute the full suite, pull/run the image, conduct live Discord tests or complete independent upgrade/rollback and acceptance evidence. The findings are static-analysis scenarios, not executed reproductions.
-- At correction completion, record responses and new candidate commit, regression results and image digest. P07 then rechecks findings and the corrected candidate. Live testing requires separately authorized test guild/application/token; independent upgrade/rollback, remaining acceptance evidence and production deployment prerequisites are pending. Deployment remains blocked.
+- Responses are in the review; the new candidate is recorded below. P07 then rechecks findings and the corrected candidate. Live testing requires separately authorized test guild/application/token; independent upgrade/rollback, remaining acceptance evidence and production deployment prerequisites are pending. Deployment remains blocked.
 
-## Implementation evidence (current candidate)
+## Implementation evidence (current candidate, Review 001 corrections)
+
+- Candidate commit: `89f965ce9da116bdb46bfb977aa88f74162d8b23`.
+- Candidate image: `ghcr.io/unnameddimka/noroshi@sha256:5c6fc6c406d05ea80bb6f3edf92106faacf99abb51f2c62d0ae64ee16f3178b0`, linux/amd64 and linux/arm64, pulled anonymously.
+- Checks, locally and in CI run 50065270189: formatting, lint, strict type check, 466 unit, integration and contract tests, 6 container tests. All findings were reproduced before they were corrected; 36 of the new test cases fail on the previous source.
+- Repeated locally with the published image (amd64): container tests, and the isolated upgrade from the image of 4ebb24e with rollback and restore. No database change since 8c531dc.
+- Not covered: A26, every live aspect of the remaining cases, and running the arm64 image. No Discord server, token or production host was used.
+
+## Implementation evidence (candidate 8c531dc, reviewed; preserved)
 
 | Package | Commit | Result |
 |---|---|---|
@@ -73,7 +81,7 @@ The human authorized this local correction cycle. Claude may work through the re
 |---|---|
 | Intent, Specification, Plan | Current; unchanged |
 | Triage | Not initiated for OBS-001 |
-| Implementation | Active; Claude; local corrections to Review 001 |
+| Implementation | Review 001 corrections completed by Claude; awaiting human decision |
 | Verification | P07 incomplete; independent reviewer ChatGPT |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
