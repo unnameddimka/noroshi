@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
-**Active transition:** Plan → Implementation  
-**Active stage:** Implementation (R04–R05, Amendment 006 delta)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 approving the remaining-work plan, publication and transition to Implementation.  
-**Work status:** Intent unchanged; Amendment 006 integrated in both living specifications and plans. All 46 acceptance criteria mapped. Claude completed R04–R05 in 0d85e34; no open implementation blocker, new observation or amendment proposal. P07 remains incomplete, including the independent recheck of this delta. Awaiting human direction for the next transition.  
-**Next required transition:** Implementation → Verification, on explicit human authorization after reporting the new candidate and evidence, subject to any required triage under the current methodology.
+**Active transition:** Implementation → Verification  
+**Active stage:** Verification (P07, candidate 0d85e34)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to record the move to Verification after the R04–R05 completion report.  
+**Work status:** Intent unchanged; Amendment 006 integrated in specification, plan and implementation. All 46 acceptance criteria mapped. Claude completed R04–R05 in 0d85e34 without open implementation blockers, new observations or unresolved amendment proposals, so no triage was required. The independent recheck of this delta has not started. P07 incomplete.  
+**Next required transition:** On human authorization: Verification → Implementation if corrections are needed, or Verification → Deployment after the P07 gate. Triage first if amendment proposals have been published.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -12,23 +12,22 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose; unchanged |
 | doc/spec.md, doc/ja/spec.md | Integrated specification, 46 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Remaining-work plan, R04–R05 and P07–P09 |
-| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and completed upstream integration records |
+| doc/plan.md, doc/ja/plan.md | Remaining-work plan; P07 defines this stage |
+| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Accepted change and completed integration records |
 | doc/obs/001-same-minute-warning.md, doc/ja/obs/001-same-minute-warning.md | Observation and concluded triage |
+| Candidate implementation | Commit 0d85e34 with its source, tests, migrations, packaging, CI and operations guides; image identity below |
 | METHODOLOGY.md, AGENTS.md | Current collaboration and lifecycle rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation work
+## Outgoing artifacts — READ-WRITE within authorized Verification work
 
 | Artifact | Role |
 |---|---|
-| Existing implementation, tests, necessary supporting assets | R04 targeted correction and R05 regression/publication |
-| Existing bilingual operations/help documentation | Only changes necessary to preserve accuracy |
-| doc/review/, doc/ja/review/ | Shared review responses/evidence if affected; no independent self-sign-off |
-| doc/amend/006-warning-materiality.md, doc/ja/amend/006-warning-materiality.md | Factual implementation integration record |
-| doc/obs/, doc/ja/obs/ | Observations, evidence and potential impact |
-| STATE.md | Factual progress, release identity, blockers; transitions on human authorization |
+| doc/review/, doc/ja/review/ | Independent review of the R04 delta and the outstanding P07 work; new findings, preserved earlier rounds |
+| Verification evidence and STATE.md factual progress | Results for the 46 acceptance cases with command, commit/image identity; pending live and operational cases |
+| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
+| doc/amend/, doc/ja/amend/ | Amendment proposals, if a contract itself proves wrong |
 
-Do not modify intent, specification, plan, methodology or project rules in this stage. Claude may complete R04–R05 without intermediate approvals. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized. The human decides whether to initiate triage of observations; any published unresolved amendment proposals follow the current methodology. Do not advance to Verification without human direction.
+P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and does not mark findings Verified. Corrections of the implementation require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, production deployment, credential creation or unrelated infrastructure change is authorized. The human decides whether to initiate triage of observations; any published unresolved amendment proposals follow the current methodology.
 
 ## Completed implementation delta and rationale
 
@@ -98,9 +97,9 @@ REV-001–REV-005 were accepted and corrected in 89f965c. ChatGPT independently 
 | Triage | Concluded; OBS-001 accepted as Amendment 006 |
 | Specification | Current; bilingual integration complete; 46 acceptance criteria |
 | Plan | Current; remaining-work delta, all 46 criteria mapped |
-| Implementation | R04–R05 and prior corrections completed by Claude; awaiting human decision |
-| Verification | Five findings Verified on 89f965c; P07 incomplete; independent recheck of delta and remaining evidence |
+| Implementation | R04–R05 and prior corrections completed by Claude |
+| Verification | Active; independent reviewer ChatGPT; five findings Verified on 89f965c; recheck of 0d85e34 not started; remaining P07 evidence pending |
 | Deployment | Pending; separately authorized manual Hetzner deployment |
 | Acceptance | Pending; actual confirmation by Irina |
 
-At implementation completion, report candidate identity, tests/results, observations and blockers, then seek human authorization for the next transition.
+At verification completion, report candidate identity, the status of each finding, executed checks, pending live cases, observations and blockers, then seek human authorization for the next transition.
