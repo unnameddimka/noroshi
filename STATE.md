@@ -1,50 +1,43 @@
 # STATE.md — Current development state
 
-**Active transition:** Specification → Plan  
-**Active stage:** Planning (amendment reconciliation)  
-**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to integrate both accepted amendments, publish and advance the stage.  
-**Work status:** Amendments 004 and 005 integrated into both specifications; plan reconciliation pending. Prior implementation and evidence preserved.  
-**Next required transition:** Plan → Implementation, on explicit human instruction after plan reconciliation and gate assessment. If new unresolved amendments are published, Triage takes priority.
+**Active transition:** Plan → Implementation  
+**Active stage:** Implementation (remaining delta)  
+**Transition authority:** Explicit instruction from the human project developer on 2026-12-17 to write the remaining-work plan, advance the stage and publish.  
+**Work status:** Specification and plan reconciled for accepted amendments 004 and 005. Prior P01–P06 work preserved. R01–R03 pending execution by Claude.  
+**Next required transition:** Implementation → Triage if unresolved amendments have been published; otherwise Implementation → Verification, on explicit human instruction after the implementation gate.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Current product purpose and requirements; unchanged |
-| doc/spec.md, doc/ja/spec.md | Current integrated technical specification; 45 acceptance criteria |
+| doc/intent.md, doc/ja/intent.md | Current product purpose and requirements |
+| doc/spec.md, doc/ja/spec.md | Integrated technical specification, 45 acceptance criteria |
+| doc/plan.md, doc/ja/plan.md | Remaining-work plan: R01–R03 and P07–P09 |
 | METHODOLOGY.md, AGENTS.md | Project collaboration and lifecycle rules |
-
-Existing implementation, tests, release assets and operations documentation remain read-only reference artifacts during Planning. The current specifications are authoritative. The accepted changes are summarized below independently of historical records.
 
 ## Outgoing artifacts — READ-WRITE within authorized work
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md, doc/ja/plan.md | Reconciled bilingual implementation and delivery plan |
+| Existing application source, tests and migrations | Required implementation delta, reconciliation and regression coverage |
+| Existing packaging, configuration examples, container and CI assets | Necessary supporting updates within R01–R03 |
+| doc/operations.md, doc/ja/operations.md | Updated bilingual operations guidance |
+| Test and release evidence | Candidate checks, CI results and immutable published image identity |
 | doc/amend/, doc/ja/amend/ | Amendment proposals and factual propagation records |
 
-Reconcile the plan and acceptance traceability with the current specification, preserving the existing nine work packages and prior evidence where applicable. Distinguish the already implemented behavior that needs reconciliation from the new implementation delta. The user decides when to integrate the plan and advance to Implementation. No product intent, specification, code, tests, configuration or operations documentation changes are authorized by Planning. Subsequent implementation, verification, live testing and deployment retain their separate scopes. Record factual progress and any new amendments or blockers; lifecycle transitions remain human-directed within the available project permissions.
+Claude may carry out R01–R03 autonomously within the approved plan and available permissions. Reuse existing implementation; no requirement to redo P01–P06. Product documents changed during implementation must remain bilingual. New upstream findings are recorded as amendment proposals; dependent work stops if continuing cannot satisfy current contracts. At completion publish the outputs, evidence and amendments together. The human directs the next transition; unresolved published amendments require Triage first. No independent review sign-off, live Discord guild access, production deployment, credential creation or unrelated infrastructure change is authorized by this stage.
+
+## Remaining implementation scope
+
+- **R01:** Reconcile existing temporary public success feedback cleanup against current specification. Default 300 seconds, valid 10–86400 inclusive; only recorded bot-owned qualifying player success feedback in current panel channel, independent notification setting, preserved other messages/audit/timers, durable original identity and deadline, restart/relocation/retry, already absent completion, least privilege. Change code only for discovered discrepancies; verify A21–A22 and A41–A43.
+- **R02:** Implement all 12 English aliases alongside all 12 Japanese names, exact English parameter names from spec §3.1, equivalent inputs, common logical handlers, authorization, confirmation, idempotency, effects and Japanese output/help. Verify A44–A45 and applicable existing contracts.
+- **R03:** Update bilingual operations instructions and affected examples; run full candidate regression, lint, formatting, strict typing and container tests, publish the public linux/amd64 and linux/arm64 image via existing CI, confirm anonymous pull, record commit and image digest. Record remaining live/upgrade/user acceptance evidence separately.
 
 ## Pending changes and blockers
 
-### Amendment 004 — temporary feedback in the panel channel
+No known pending upstream amendment propagation. Amendments 004 and 005 are incorporated in both active specifications and plans; implementation reconciliation and delta remain pending. The intent is unchanged. Current specification and plan suffice without historical amendment records.
 
-Accepted at triage and integrated in both active specifications (D14, sections 3.2, 3.4, 5 and 6; revised A21–A22 and new A41–A43). Prefer separate panel and notification channels, independently configured; they may be the same channel. Only recorded bot-owned public success feedback for player actions posted in the current panel channel is deleted at or after the configured lifetime from posting. Default 300 seconds, valid whole seconds 10–86400 inclusive, no disable setting. Other feedback, alerts, administrator notices, primary panel, pins and unrelated messages remain; audit and timer state are preserved. Durable cleanup retains due time and original message identity through restart/relocation, retries transient failures with bounded work, treats already absent messages as complete and isolates failures. No additional broad deletion permission or channel purge.
-
-Plan impact: P01, P03–P07 and acceptance traceability. Previously implemented and tested according to Claude; reconcile the precise contract, configuration, migration, worker behavior, operations guidance and evidence during downstream work. Preserve prior evidence without assuming it proves the clarified contract.
-
-### Amendment 005 — English aliases for Japanese slash commands
-
-Accepted at triage and integrated in both active specifications (D15, sections 3 and 5, A44–A45). Register 24 simultaneous names for 12 operations independently of Discord locale. English names are /next, /list, /defeat, /correct, /missed, /add, /edit, /remove, /channel, /role, /panel, /help; retain all Japanese names. English parameters and descriptions are English; exact parameter correspondence and common semantics are defined in specification section 3.1. Both routes share logical handlers, authorization, validation, autocomplete, confirmation, idempotency and side effects. Japanese responses, dashboards, errors, alerts and help remain; help lists both names.
-
-Plan impact: P04, P06 operations documentation, P07 and relevant acceptance traceability. English aliases remain unimplemented in the prior candidate. Add the necessary Discord adapter, help, contract/regression tests and operations examples during authorized implementation.
-
-### Remaining reconciliation
-
-- Specifications are current; obsolete implementation-authorization status headings have been removed. Intent, plan and implementation were not changed at Specification.
-- Reconcile all 45 acceptance criteria in both plans, preserving all prior cases and accounting for revised A21–A22 and new A41–A45. Review relevant Japanese-only command wording, feedback lifecycle, deployment configuration and verification evidence.
-- Retain the prior P01–P06 work and reconcile the delta after Planning. Independent Verification must evaluate the reconciled candidate, not the previous candidate against superseded requirements.
-- No known new unresolved amendment has been introduced at this stage. Independent review, live Discord testing and deployment remain pending. Actual authorized application/guild access and deployment inputs are required. GHCR anonymous pull and linux/amd64 and linux/arm64 builds were previously reported; host architecture and resource limits still need validation.
+No fresh implementation or verification results are claimed by this transition. All 45 specification acceptance cases are mapped to remaining work. Independent review, live Discord smoke, isolated image upgrade/rollback evidence, production deployment and actual user acceptance remain pending. Live testing requires authorized application/guild access and appropriate credentials; host architecture, resources and deployment inputs must still be verified. Preserve earlier evidence without treating it as proof of the amended behavior.
 
 ## Implementation evidence (prior candidate; preserved)
 
@@ -67,13 +60,13 @@ Plan impact: P04, P06 operations documentation, P07 and relevant acceptance trac
 
 | Stage | Status |
 |---|---|
-| Intent | Current; unchanged |
+| Intent | Current |
 | Triage | Completed for 004 and 005 |
-| Specification | Reconciled; 45 acceptance criteria |
-| Plan | Active; bilingual reconciliation pending |
-| Implementation | Prior P01–P06 complete; Claude; reconcile and implement delta after Plan authorization |
-| Verification | Pending; independent review by ChatGPT; live tests subject to authorized access |
-| Deployment | Pending; manual Hetzner deployment by ChatGPT, separately authorized |
-| Acceptance | Pending; actual confirmation by Irina |
+| Specification | Current; 45 acceptance criteria |
+| Plan | Current; remaining-work plan, all 45 criteria mapped |
+| Implementation | Active; Claude; R01–R03 authorized |
+| Verification | Pending; P07 independent review by ChatGPT and authorized live tests |
+| Deployment | Pending; P08 separately authorized manual Hetzner deployment by ChatGPT |
+| Acceptance | Pending; P09 actual confirmation by Irina |
 
-At completion of Planning, report the reconciled plan, acceptance traceability, remaining implementation delta and any new amendments or blockers. Prior automated results are not fresh implementation or verification evidence. Do not claim independent review, live testing, deployment or acceptance before the corresponding work and evidence exist.
+At implementation completion, report changes, candidate identity, executed checks/results, new amendments and blockers. The human directs Triage or Verification as applicable. Existing evidence and publication do not establish independent verification, live testing, deployment or user acceptance.

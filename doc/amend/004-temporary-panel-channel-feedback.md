@@ -48,3 +48,9 @@ The expanded impact includes specification §§3.2, 3.4, 5 and 6, acceptance cov
 The developer authorized integration of the accepted triage decisions into both living specifications and transition to Planning. The specification now defines independent panel/notification channel settings, temporary recorded bot-owned player success feedback only, the 300-second default and 10–86400-second deployment setting, durable cleanup and retry across restart/relocation, already absent message handling, preservation of other messages and audit, and least-privilege deletion. D14, revised A21–A22 and A41–A43 document the decision and acceptance contract.
 
 English specification blob: `a7c3e2f45fd107f71ad1f156942239b965b18872`; Japanese specification blob: `172951035e4dd4da84842869ecb07a60984c608e`. Both are included in the same commit as this entry. Plan propagation and implementation reconciliation remain pending. The existing implementation and tests are retained, but do not constitute independent verification of the clarified contract.
+
+## Plan integration — 2026-12-17
+
+The developer authorized a remaining-work plan rather than repeating completed work packages, publication and transition to Implementation. R01 reconciles the already implemented cleanup behavior against the current specification, including configuration, persistence, retry and deletion safety. R03 updates operations guidance and reruns the candidate checks; P07 retains independent verification, including live evidence. All 45 acceptance criteria remain mapped, including A21–A22 and A41–A43. Prior evidence is preserved in STATE.md. No implementation delta or verification was performed in this planning step.
+
+English plan blob: `2ea1ce7dd049f03f1b63cc0ed3b07ae1de99f6a9`; Japanese plan blob: `01e6769ce2614cd912fb5a1387e1a9eb97ac3597`. The plans and state transition are included in the same commit as this history entry.

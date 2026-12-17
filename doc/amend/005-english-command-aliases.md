@@ -53,3 +53,9 @@ On 2026-12-17 the developer accepted English and Japanese aliases and explicitly
 The developer authorized integration into both living specifications and transition to Planning. D15 and section 3 define the accepted 12 pairs of simultaneously registered Japanese and English command names, corresponding English parameter names, equivalent parameter and operation contracts, common authorization and confirmation rules, and Japanese responses/help. A44–A45 cover registration, locale independence, parameter/description contracts and operation equivalence. The English parameter names were selected as a bounded engineering detail during integration.
 
 English specification blob: `a7c3e2f45fd107f71ad1f156942239b965b18872`; Japanese specification blob: `172951035e4dd4da84842869ecb07a60984c608e`. Both are included in the same commit as this entry. Plan propagation and implementation of English aliases remain pending. No new implementation or independent verification is claimed.
+
+## Plan integration — 2026-12-17
+
+The developer authorized the remaining-work plan, publication and transition to Implementation. R02 implements the English aliases using the existing logical handlers and verifies all 12 command pairs; R03 updates bilingual operations guidance, reruns the candidate regression and publishes the public multi-platform image. P07 retains independent review and live verification. All 45 acceptance criteria remain mapped, including A44–A45. Implementation of the aliases remains pending at this transition.
+
+English plan blob: `2ea1ce7dd049f03f1b63cc0ed3b07ae1de99f6a9`; Japanese plan blob: `01e6769ce2614cd912fb5a1387e1a9eb97ac3597`. The plans and state transition are included in the same commit as this history entry.

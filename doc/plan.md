@@ -1,145 +1,69 @@
-# Noroshi (ノロシ) — Implementation and delivery plan
+# Noroshi (ノロシ) — Remaining implementation and delivery plan
 
-**Status:** Current implementation and delivery plan. Implementation scope and lifecycle gates are governed by STATE.md; production deployment requires separate authorization.
-
-**Authority:** [Product intent](intent.md), [product and technical specification](spec.md), and repository-wide `AGENTS.md`. This plan describes how to deliver the current design, not new product requirements. It is self-contained with the active documentation and does not depend on historical amendment records.
+**Authority:** [Product intent](intent.md), [product and technical specification](spec.md), and repository-wide AGENTS.md. Current authorization, completed work and evidence are recorded in STATE.md. This plan specifies remaining work, not a reconstruction of past implementation. The active specification defines the complete product.
 
 ## 1. Goal and delivery strategy
 
-Deliver a working Japanese-language Discord bot for Irina's Lineage2M group that runs continuously on Hetzner, reduces manual timer maintenance, continues useful tracking when defeats go unreported, and allows players to recover timers without developer intervention.
+Deliver the existing Noroshi bot in conformity with the current specification, including temporary panel-channel feedback and simultaneous Japanese/English command names. Preserve its Python/discord.py/SQLite architecture, single Docker Compose application container, current repository layout, persistent data and established build/test process.
 
-Implement a new Python application rather than porting the reference bot. Use a single SQLite database and one long-running application container. Keep game/server data, credentials and persistent state outside the image. Develop and verify independently of the production Discord guild and existing Hetzner workloads.
+Reconcile the existing candidate against the current contracts instead of rebuilding it. Address only the required changes, defects discovered while reconciling, and remaining verification and delivery work. Retain unaffected code, tests and evidence; rerun regression checks on the final candidate. Earlier evidence is not proof of the new requirements.
 
-The implementation follows stages P01–P09. Each stage has a defined result, verification and exit gate. Use small reviewable commits and keep tests with the behavior they verify. A stage is complete only when its required evidence is available, not when files merely exist. Once implementation is authorized, routine engineering choices within this plan may be made autonomously; do not solicit approval for each low-level task. Escalate conflicting requirements, substantial scope changes, unsafe operations and decisions that require human access or consent. Do not silently change intent or specification to accommodate code.
+Claude performs the implementation delta (R01–R03). ChatGPT performs independent review (P07) and separately authorized manual deployment (P08). Irina decides user acceptance (P09). Stage transitions and triage follow STATE.md and METHODOLOGY.md; internal implementation tasks may proceed autonomously within the approved scope.
 
-## 2. Proposed repository and implementation conventions
+## 2. Implementation constraints
 
-The following layout is an engineering choice for implementation; module names may be refined without changing the architecture or interfaces in the specification.
+- Retain the established domain/application/storage/Discord/worker boundaries, pinned compatible dependencies, injected clock and test adapters. Keep SQL parameterized, transactions short and network I/O outside transactions. No additional runtime service, database server or application container.
+- Preserve all existing timer, permission, interaction, notification and persistence contracts. Reuse shared logical handlers rather than duplicate domain behavior. Keep Japanese UI and the exact probable label.
+- Keep production tokens, guild data, host addresses and database contents out of Git, CI and images; use synthetic identifiers and temporary databases in automated tests. Keep all changed product documentation bilingual in the same commit.
+- Preserve least privilege, bounded background work, durable external data, backup/restore and reproducible builds. Existing functionality is not scheduled for reimplementation merely because its tests must be rerun.
+- Publish any new upstream issue as an amendment, with its evidence and proposed impact; stop only dependent work that cannot proceed safely or consistently. At completion, unresolved published amendments require Triage before ordinary verification.
 
-```text
-AGENTS.md
-doc/
-  intent.md
-  spec.md
-  plan.md
-  operations.md              # created during P06
-  ja/                        # mirrored Japanese documentation
-src/noroshi/
-  domain/
-  application/
-  storage/
-  discord_adapter/
-  workers/
-  runtime/
-  __main__.py
-tests/
-  unit/
-  integration/
-  contract/
-  container/
-migrations/
-pyproject.toml
-Dockerfile
-compose.yaml
-.dockerignore
-.gitignore
-.env.example
-.github/workflows/
-  ci.yml
-```
+## 3. Remaining work and gates
 
-Historical amendment directories may exist but are not needed by any build, test, deployment or runtime path. Every new or changed project document under doc/ must have its Japanese counterpart in the same commit.
+### R01 — Reconcile temporary panel-channel feedback
 
-- Use Python 3.12 or newer supported baseline and compatible discord.py 2.x; resolve and pin exact runtime and test dependency versions during P01. Use a standard Python packaging/locking approach and document repeatable install commands. Prefer pytest for tests, with async test support as required, and Ruff for lint/format checks. Select compatible versions and verify them rather than assuming current versions.
-- Domain code is pure and free of Discord, SQLite, network and wall-clock dependencies. Application services own permissions, revision checks, idempotency and transaction boundaries. Use a dedicated serialized SQLite worker or async storage adapter to avoid blocking the event loop; do not await Discord network requests inside database transactions.
-- Inject the clock and Discord delivery adapter. Use isolated temporary databases and synthetic guild, channel, role and boss identifiers for tests. Keep all Japanese player-facing text in a consistent presentation layer; preserve exact specification command names and the literal probable label.
-- Use explicit types, checked time calculations, parameterized SQL, structured redacted logs and clear failure paths. Do not introduce a web service, AI runtime, game API, additional database server or a second continuously running container.
-- Prefer a single production instance and one active process per database. Keep tests, build and deployment usable without the history archive. No actual token, host address, SSH material, guild data or production database content may enter the public repository, CI logs or images.
+**Depends on:** existing candidate and current specification.
 
-## 3. Stages and deliverables
+- Inspect existing configuration, migrations/storage, feedback classification, deletion scheduling and worker implementation against spec §§3.2, 3.4, 5 and 6. The behavior already exists; change code only where evidence shows a discrepancy.
+- Verify the deployment setting accepts whole seconds 10–86400 inclusive, default 300, no disable setting. Only recorded bot-owned public success feedback for player actions posted in the current panel channel qualifies. Separate and shared notification/panel channels both work; never delete alerts, administrator notices, primary panel, pins or unrelated messages.
+- Verify original message identity and due instant survive restart and relocation. Already absent messages complete cleanup; transient failure retries with bounded work/backoff. Outstanding records survive retention; failed cleanup does not interrupt timers/alerts/dashboard or alter audit and committed mutations. No extra broad deletion permission or purge.
+- Inspect and extend existing configuration, persistence, contract and fake-clock worker tests as necessary; cover A21–A22 and A41–A43. If any schema change is necessary, preserve existing data and test migration from the prior schema.
 
-### P01 — Foundation and local development
+**Gate:** precise current cleanup contract satisfied by evidence and targeted checks; any discrepancy corrected or reported as a blocker. No unnecessary rewrite of already compliant code.
 
-**Depends on:** approval to implement this plan.
+### R02 — Implement English aliases
 
-- Initialize package, entry point, dependency lock/pins, development and test configuration, generic configuration loader, secret-file reader, logging and clock/adapter contracts.
-- Set required configuration validation (guild ID, game-server label, DB path, token source); preserve defaults of 30-second assumed-defeat delay, five-minute notice, five-second scheduler tick and 60-second dashboard refresh. Keep actual deployment values outside Git.
-- Establish reproducible local test and lint commands, a minimal fake Discord adapter and a temporary SQLite fixture. Start the basic GitHub Actions check workflow from section 4 without enabling publication until the image is ready.
-- Add ignore rules for local settings, credentials, data, caches and build outputs. Verify startup error messages do not reveal secrets.
+**Depends on:** existing candidate; use R01 feedback contract.
 
-**Gate:** clean checkout can install pinned dependencies and run the test/check commands without Discord credentials; invalid configuration fails safely. No production resources are touched.
+- Register all 12 English names specified in §3.1 alongside the existing Japanese names, for 24 guild slash commands simultaneously and independently of client locale. Use the exact English parameter names, equivalent types, units, defaults, required/optional status, autocomplete and validation; English descriptions for English routes, Japanese descriptions for Japanese routes.
+- Route both names through the same logical operation, including server-side guild/member/admin checks, confirmation binding and expiry, idempotency, transaction boundaries, pending same-occurrence rules, late-report handling, time precision, feedback and side effects. Preserve Japanese routes, dashboard components and all Japanese output.
+- Update Japanese help to show both names. Add parametrized contract tests for all 12 command pairs, registration metadata and locale independence; valid/invalid inputs, applicable player/admin/DM/foreign guild contexts, autocomplete, confirmation, equivalent committed state and feedback. Keep existing regression tests. Cover A44–A45 and related cases in section 5.
+- Use the existing Discord adapter and application use cases. Do not introduce a second authorization or timer implementation.
 
-### P02 — Domain and time model
+**Gate:** 24 names correctly registered in automated contract tests, equivalent logical effects and permissions, Japanese output unchanged; live Discord confirmation remains P07.
 
-**Depends on:** P01.
+### R03 — Candidate regression, operations and release
 
-- Implement stable boss/cycle identities, normalized unique names (NFKC and casefold), respawn interval parsing and validation, JST input/output and UTC integer-second storage contracts.
-- Implement a pure parser for YYYY-MM-DD HH:MM and 24-hour HH:MM, taking an explicit input-received instant and operation type. Resolve short defeat input to the latest nonfuture matching JST minute; short appearance input to the earliest strictly future matching minute, including exact equality. Return the full resolved instant with zero seconds for manual input; retain full-form past appearances, reject future defeats and invalid values, and never resolve again at confirmation or retry.
-- Implement confirmation-time comparisons per spec §3.4: manual defeat input compares JST calendar minutes, including the late-report exception and last actual defeat; now-reports use seconds. Preserve second precision in future-time validation, storage and all scheduling arithmetic.
-- Implement all state transitions in spec §§2–2.2: reported defeat K + R; provisional advancement T + D + R; independent probable flag; per-boss delay override and snapshotted deadline; manual correction, explicit non-appearance suspension including late reports, deletion and edit semantics.
-- Implement checked bounded catch-up with the first cycle's snapshotted D0 and current subsequent D and R. Return resulting cycle, last assumed occurrence reference and count without allocating a row per skipped occurrence. Keep assumptions and reported facts separate.
-- Implement due-window calculation, countdown and nearest/list ordering contracts; handle exact deadlines and past manual inputs. Test the arithmetic against a simple repeated-transition oracle over bounded ranges, plus large-gap and overflow cases.
+**Depends on:** R01 and R02.
 
-**Gate:** deterministic fake-clock unit tests pass for normal, overdue, suspended, backdated, equality-boundary and repeated reconciliation cases, both time formats, midnight/date rollover, exact-minute boundaries and manual-vs-now comparison precision. No dependency on Discord or real time.
+- Update both active operations guides and configuration examples where affected: feedback lifetime, independent channel setup, cleanup/retry semantics and limits, both command names and parameters, Japanese help, public image pull and manual update. Keep prior operational safeguards intact.
+- Run formatting, lint, strict type checks, all existing and added unit/integration/contract tests, and container tests (including backup/restore, recreation, graceful stop, single-instance protection and hardening). Record commands, counts, failures and exact candidate commit; do not infer pass from older results. Cover all applicable automated cases in section 5; identify live, upgrade and acceptance evidence still pending.
+- Use the existing CI workflow and release contract in section 4. Build and publish the candidate for linux/amd64 and linux/arm64 after checks; verify public anonymous pull and record immutable image digest and full commit tag. No production host action.
+- Report new amendment proposals and unresolved issues with candidate identity, affected-test results and remaining evidence. Keep prior evidence distinguishable in STATE.md.
 
-### P03 — Persistence and application use cases
-
-**Depends on:** P02.
-
-- Implement versioned migrations and the specification's logical schema for guild settings, bosses, cycles, delivery, audit and processed interactions. Enable foreign keys, WAL, busy timeout and durable synchronization. Use stable IDs, lossless Discord ID storage, UTC epoch seconds, soft deletion and bounded history retention.
-- Implement transactional repository and application use cases for list/read, registration, edits, defeat, manual correction, non-appearance, settings and automatic progression. Use revision compare-and-set, durable interaction idempotency, confirmation binding to user/guild/boss/original occurrence/expected revision/human-mutation evidence/resolved payload, single use and 120-second expiry. Recheck permissions at execution.
-- Persist a human-mutation marker or equivalent durable evidence alongside the ordinary revision; automatic-only advancement must be distinguishable from any committed human mutation of the affected boss, including same-player/admin changes. Preserve ordinary administrative revision and dashboard-generation checks. Do not rely on replaying audit history.
-- Implement the spec §3.4 exception as an atomic application operation: read current state, verify original occurrence is current or latest automatically advanced occurrence retained as the basis of the provisional chain and no intervening human mutation occurred, then compare-and-set using the current revision. Reject deletion, lost occurrence reference, or advancement beyond the bound occurrence. Preserve the target and frozen timestamp, recheck all confirmation conditions, request new confirmation if a condition is unconfirmed or meaning materially changed, and never silently extend existing confirmation expiry. If another mutation wins, re-evaluate or reject; do not blindly overwrite.
-- Persist cycle advancement, supersession, cancellation of pending delivery, audit and interaction outcomes atomically. Keep the latest assumed occurrence, actual-defeat reference and bounded eligibility metadata available even after retention pruning; compact catch-up must not make older skipped occurrences eligible. Implement bounded automatic maintenance without deleting current state or current-cycle deduplication.
-- Implement pending/sent/expired/superseded delivery state and test the database transition contract. Keep network I/O out of transactions. Verify that database failure rolls back the full mutation.
-
-**Gate:** integration tests with real temporary SQLite databases prove clean migrations, restart persistence, rollback, idempotency, valid automatic-only same-occurrence revalidation and invalidated-action rejection, unchanged expiry, new confirmation when needed, competing user/worker writes, retention safety and independent per-boss state. No live Discord access needed.
-
-### P04 — Discord interaction and Japanese presentation
-
-**Depends on:** P03.
-
-- Implement guild-only Gateway slash commands: /次のボス, /一覧, /討伐, /時刻修正, /未出現, /登録, /編集, /削除, /通知先, /通知ロール, /パネル, /ヘルプ. Use the exact parameters, permissions and semantics of spec §3.
-- Use stable-ID autocomplete with exact/prefix/substring ranking, 25-choice bounds and explicit selection for ambiguity. Implement current-time default for defeat reports and both manual JST formats for defeat, correction and registration. Capture receipt time once, freeze the resolved full timestamp in the action payload, apply the specified minute/second comparisons and late-report exception without bypassing other confirmation rules.
-- Implement Japanese presentation, help and validation errors, explicit 推定（討伐未確認） everywhere a probable time is shown, and clear suspended/waiting states. Explain both time formats and their date interpretation; show the resolved full JST date/time in confirmation when required and successful feedback. Use private ephemeral confirmation and selection, public concise success feedback after commit, safe Markdown escaping and restricted mentions.
-- Implement persistent pinned dashboard, per-user selection/modal interactions, generation-based stale control rejection, bounded summaries and pagination/refined search. Carry original occurrence, revision and human-mutation evidence through the interaction flow; allow automatic-only advancement under the application contract without forcing reselection or silently retargeting. Refresh invalidated operations with clear retry guidance; present updated confirmation when required. Reconcile or recreate the stored primary message, relocate safely and retain slash-command fallback when dashboard permissions fail.
-- Register commands on controlled initialization and persistent views on startup, not on every reconnect. Validate guild, channel, role, access and admin Manage Guild permissions server-side for every interaction path, including autocomplete and components. Never request Message Content Intent or Administrator just for convenience.
-
-**Gate:** fake Discord adapter/contract tests verify every command and action, Japanese output, authorization, duplicate/expired/invalidated confirmations, same-occurrence automatic advancement during selection/modal/confirmation, date resolution and display across midnight, minute-vs-second confirmation behavior, large lists, message limits and dashboard repair. A live test guild is reserved for P07/P08 and requires authorization.
-
-### P05 — Workers, scheduling and resilience
-
-**Depends on:** P03 and P04 contracts.
-
-- Implement a five-second scheduler using an injectable clock. Reconcile due provisional transitions before selecting alerts or publishing the authoritative dashboard. Use stable cycle IDs, compact catch-up audit records and per-boss isolation. Advance through the shared transactional application contract without changing the human-mutation marker for automatic-only transitions; retain the latest occurrence evidence and do not keep older skipped occurrences eligible.
-- Implement notification window [T - 300 seconds, T), Japanese copy and actual remaining time for late alerts. Initiate eligible sends within 15 seconds of window opening in healthy conditions; network delivery is not guaranteed. Verify current cycle, channel, role and expiry immediately before sending.
-- Persist pending delivery before sending and mark sent/message ID after success. Bound concurrency and backoff; honor rate limits; do not replay expired or superseded alerts. Document the rare duplicate risk when a crash occurs between network send and durable success record. Do not hold database transactions across network calls.
-- Coalesce dashboard refreshes after mutations and state transitions, plus the 60-second periodic refresh. Avoid unchanged edits; isolate missing permissions and deleted messages. Implement startup reconciliation, reconnect-safe single worker lifecycle, health heartbeat and graceful shutdown.
-- Wire runtime configuration, storage, adapters and workers into a single asyncio application. Fatal unrecoverable failures exit nonzero; transient Discord outages remain retryable. Add bounded retention and backup scheduling hooks for P06.
-
-**Gate:** fake-clock and fault-injection tests cover restart windows, outages, delayed sends, concurrent bosses, notification cancellation, provisional catch-up, eligible pending operations racing automatic advancement, rejection after further advancement or human mutation, missing configuration, reconnect and shutdown. Healthy timing meets spec; no real messages sent by automated tests.
-
-### P06 — Container, operations and release pipeline
-
-**Depends on:** P05; CI checks may have been introduced in P01.
-
-- Build a reproducible Docker image using a pinned compatible Python base and locked dependencies. Run under a dedicated non-root UID/GID; use an exec-form entry point, graceful SIGTERM handling, no-new-privileges, drop unnecessary capabilities, no privileged mode, no host network and no Docker socket. Prefer read-only root filesystem with explicit writable mounts/temp paths.
-- Provide Compose for a single long-running container, isolated persistent SQLite/WAL/SHM and runtime-state storage, separate backup storage and a read-only host-provided token file. No published ports. Use restart policy unless-stopped, bounded stop grace period, CPU/memory and log limits; concrete values and host UID/GID/mount ownership must be validated against Hetzner before deployment. Do not install Noroshi-specific Python or systemd application service on the host.
-- Implement local health status and container healthcheck without a listener. Distinguish unhealthy diagnostics from process exit/restart; test stale heartbeat and unrecoverable failures. Protect logs and do not expose secrets.
-- Implement SQLite online backup, integrity checks, at least seven daily backups by default, safe retention and restore to a separate path. Schedule daily backup within the existing application/runtime or use an authorized operator maintenance invocation of the same image. Never raw-copy an active WAL database. Make upgrade/restore commands explicit; never delete persistent volumes.
-- Create bilingual doc/operations.md with installation, configuration, commands for local tests, deployment and rollback, backup/restore, health/log inspection, Discord permission/setup guidance, common failures and daily audit integration instructions. Keep real paths and secret values out of the public documents.
-- Complete CI image build and GHCR publication flow as specified in section 4. Exercise container and Compose configuration in a disposable local or CI environment before publishing deployable images.
-
-**Gate:** tests and lint pass; image runs non-root; configuration and image inspection show no exposed ports, secrets, excessive privileges or unrelated mounts; container recreation preserves test data; restore test passes; an identifiable image can be published by the main workflow. Production host is unchanged.
+**Gate:** R01–R02 satisfied, automated checks and candidate image verification pass, bilingual operations instructions current, release identity recorded, no unresolved implementation blocker. If unresolved amendments exist, Triage is the next stage; otherwise seek authorization for P07. Publication alone does not establish verification or deployment approval.
 
 ### P07 — Verification and independent review
 
-**Depends on:** P01–P06.
+**Depends on:** R01–R03 gate and explicit transition authorization.
 
-- Run all automated suites and the acceptance traceability matrix (section 5), covering all 40 specification acceptance cases with appropriate automated, live, operational or user evidence at their designated stages. Record pass/fail, command, commit/image identity and evidence; distinguish simulated results from live tests and pending acceptance.
+- Run all automated suites and the acceptance traceability matrix (section 5), covering all 45 specification acceptance cases with appropriate automated, live, operational or user evidence at their designated stages. Record pass/fail, command, commit/image identity and evidence; distinguish simulated results from live tests and pending acceptance.
 - Conduct independent review using a reviewer that did not author the implementation. Review intent/spec/plan consistency, timing formula and state transitions, SQL transactions, authorization, Japanese UX and translations, Discord delivery/retry limitations, container hardening, secrets, upgrades and recovery. Specifically inspect same-occurrence binding and human-mutation evidence, transactional revalidation, expiry and confirmation safety, short-time resolution and minute/second comparison boundaries. Verify independence from the history archive.
 - Review workflow security and build reproducibility; check dependency and base-image compatibility/security against current sources at implementation time. Inspect release image and Compose. Resolve blocking findings and rerun affected tests; document unresolved nonblocking findings for explicit release consideration.
 - In an authorized separate test guild, perform live smoke tests against the candidate image using a test application/token and isolated test data. Verify actual slash registration, UI labels, permissions, pin/refresh, notification/role behavior and recovery, including both time formats and a pending player interaction spanning eligible automatic advancement. If access is not available, mark live cases pending; do not claim readiness for production acceptance.
+
+- Review the entire reconciled candidate, not just the delta: trace all 45 criteria to evidence. Specifically inspect feedback classification, recorded identity, due times, retry, relocation and permission boundaries; both alias registration metadata and shared handlers, validation, authorization, confirmation, idempotency and Japanese responses.
+- In the authorized live test guild exercise both Japanese and English command paths, locale independence, actual parameter names/descriptions, Japanese help, panel cleanup with separate/shared channel settings, restart and preserved alerts/admin messages. Verify candidate image upgrade and rollback between identifiable images in an isolated environment (A36); do not claim a first-install rollback drill proves a production upgrade.
 
 **Gate:** no unresolved blocking findings, deterministic tests pass, independent review evidence exists, live smoke test passes or is explicitly recorded as a blocker to production deployment. Report remaining inputs and obtain separate production deployment authorization.
 
@@ -160,7 +84,7 @@ Historical amendment directories may exist but are not needed by any build, test
 
 **Depends on:** P08.
 
-- Provide Irina with Japanese onboarding and help in the active operations document or bot help: installation, common actions, probable times, non-appearance, manual recovery, both time input formats and their date interpretation, role options and per-boss delay settings.
+- Provide Irina with Japanese onboarding and help in the active operations document or bot help: installation, both command names, common actions, panel feedback lifetime and channel setup, probable times, non-appearance, manual recovery, both time input formats and their date interpretation, role options and per-boss delay settings.
 - Let the group exercise real usage. Confirm actual feedback rather than interpreting successful technical smoke tests as user acceptance.
 - Record A26 as passed only after Irina confirms the working product meets her needs. Record remaining defects and proposed changes separately; follow the repository's staged change process and keep the live documents consistent.
 - Hand over operator procedures, image/version identity, backup/restore evidence and known limitations. Routine timer management stays with players and guild administrators.
@@ -173,10 +97,10 @@ The developer agreed to GitHub Actions for checks/build/publication and GHCR for
 
 ### 4.1 Workflow contract
 
-- On pull requests and pushes, run lint/format checks and unit/integration/contract tests without production secrets. Use a GitHub-hosted runner and pinned compatible actions (prefer immutable commit SHAs); do not use pull_request_target to execute untrusted code with elevated credentials. Build the image and run non-network container checks after tests once P06 is implemented.
+- On pull requests and pushes, run lint/format checks and unit/integration/contract tests without production secrets. Use a GitHub-hosted runner and pinned compatible actions (prefer immutable commit SHAs); do not use pull_request_target to execute untrusted code with elevated credentials. Build the image and run non-network container checks after tests using the established pipeline.
 - Publish only on successful pushes to main after all required checks and image verification pass. Use the repository's GITHUB_TOKEN with contents: read and packages: write only in the publishing job; other jobs have read-only access. No Hetzner credentials or production Discord token in GitHub Actions.
-- Publish under ghcr.io/unnameddimka/noroshi, subject to package permissions and visibility verification during implementation. Tag with the full Git commit SHA (for example sha-<full-commit-sha>), record the immutable image digest and OCI source/revision labels. Deploy by digest, not a mutable latest tag. Keep the previous deployed image available for rollback. Do not treat successful publication as production approval.
-- Build the architecture supported by the actual Hetzner host; check architecture before finalizing the release target. Pin dependency/base-image versions and record resolved build inputs. If GHCR publication/access is restricted, report the blocker and resolve package permissions without weakening repository or host security. Do not assume registry visibility from repository visibility.
+- Publish under ghcr.io/unnameddimka/noroshi, as a public package with verified anonymous pull access. Tag with the full Git commit SHA (for example sha-<full-commit-sha>), record the immutable image digest and OCI source/revision labels. Deploy by digest, not a mutable latest tag. Keep the previous deployed image available for rollback. Do not treat successful publication as production approval.
+- Build linux/amd64 and linux/arm64 using the established multi-platform workflow; validate actual Hetzner architecture before deployment. Retain pinned build inputs. If public GHCR publication or anonymous pull fails, report the blocker; do not silently change the intended visibility.
 - Make the pipeline inspectable with clear test logs and image metadata; do not upload credentials, production data or unredacted logs. Protect main through available required-check settings if separately authorized; do not change repository protections as part of this plan-writing stage.
 
 ### 4.2 Operator release procedure
@@ -185,50 +109,55 @@ The operator selects a reviewed commit/image digest, verifies the test and indep
 
 ## 5. Acceptance traceability
 
-The specification defines the acceptance criteria. The table identifies the primary implementation stage(s) and required verification. P07 reviews every technical case; P08 verifies production-relevant checks on the authorized deployment and P09 owns user acceptance. Test IDs should appear in test names or a maintained mapping; not every assertion needs its own test file.
+The specification defines the acceptance criteria. The table identifies remaining reconciliation, regression and verification work, not the original implementation packages. R03 reruns applicable automated evidence; P07 evaluates the full candidate. P07 reviews every technical case; P08 verifies production-relevant checks on the authorized deployment and P09 owns user acceptance. Test IDs should appear in test names or a maintained mapping; not every assertion needs its own test file.
 
-| Case | Implementation | Verification evidence |
+| Case | Remaining work | Verification evidence |
 |---|---|---|
-| A01 | P01, P04, P06 | Configuration and Japanese help checks; live installation in test/target guild. |
-| A02 | P02, P03, P04 | Fractional hours/JST conversion and durable add test. |
-| A03 | P02, P03, P04 | Invalid values, duplicate names, Japanese rejection without mutation. |
-| A04 | P02, P04 | Stable search and more-than-25 selection contract. |
-| A05 | P02, P04 | Nearest/list sorting and no negative countdown. |
-| A06 | P02, P03, P04 | Actual now report, K + R and durable feedback. |
-| A07 | P02, P03, P04 | Manual past JST report calculation. |
-| A08 | P02, P05 | Fake-clock waiting/deadline state, no invented actual event. |
-| A09 | P02, P03, P04, P05 | Early/late non-appearance suspension, cancelled alerts, restart persistence. |
-| A10 | P02, P03, P04 | Manual recovery and fresh delivery cycle. |
-| A11 | P02, P05 | Repeated probable cycles and independent suspended bosses. |
-| A12 | P02, P03, P04 | Edit preserves existing estimate and correct future behavior. |
-| A13 | P03, P04 | Player/admin permission tests across command/component paths. |
-| A14 | P03, P04 | Cancel, expiry, invalidated revision and recovery message; A37 covers the automatic-only exception. |
-| A15 | P03, P04 | Duplicate interaction, concurrent transactional writes, stale human mutation rejection and no double reset. |
-| A16 | P04, P05 | Fake-clock alert timing and Japanese copy; live smoke. |
-| A17 | P04, P05 | Role off/on/invalid and restricted mentions; live smoke. |
-| A18 | P03, P05 | Restart at each window boundary, no stale replay. |
-| A19 | P05 | Fault injection, backoff and isolated simultaneous bosses. |
-| A20 | P03, P05 | Correction/removal races with delivery and in-flight caveat. |
-| A21 | P04, P05 | Pinned dashboard, refresh, large lists and per-user controls. |
-| A22 | P03, P04, P05 | Dashboard deletion/restart/relocation and stale controls. |
-| A23 | P03, P04 | DM/foreign guild, malicious names/mentions and SQL binding. |
-| A24 | P03, P06, P08 | Restart/recreation, migrations, backup integrity and restore drill. |
-| A25 | P05, P06, P08 | Crash/reconnect/restart policy, worker uniqueness and health. |
+| A01 | R02, R03, P07, P08 | Configuration and Japanese help checks; live installation in test/target guild. |
+| A02 | R02, R03, P07 | Fractional hours/JST conversion and durable add test. |
+| A03 | R02, R03, P07 | Invalid values, duplicate names, Japanese rejection without mutation. |
+| A04 | R02, R03, P07 | Stable search and more-than-25 selection contract. |
+| A05 | R02, R03, P07 | Nearest/list sorting and no negative countdown. |
+| A06 | R01, R02, R03, P07 | Actual now report, K + R and durable feedback. |
+| A07 | R02, R03, P07 | Manual past JST report calculation. |
+| A08 | R03, P07 | Fake-clock waiting/deadline state, no invented actual event. |
+| A09 | R01, R02, R03, P07 | Early/late non-appearance suspension, cancelled alerts, restart persistence. |
+| A10 | R01, R02, R03, P07 | Manual recovery and fresh delivery cycle. |
+| A11 | R03, P07 | Repeated probable cycles and independent suspended bosses. |
+| A12 | R02, R03, P07 | Edit preserves existing estimate and correct future behavior. |
+| A13 | R02, R03, P07 | Player/admin permission tests across command/component paths. |
+| A14 | R02, R03, P07 | Cancel, expiry, invalidated revision and recovery message; A37 covers the automatic-only exception. |
+| A15 | R01, R02, R03, P07 | Duplicate interaction, concurrent transactional writes, stale human mutation rejection and no double reset. |
+| A16 | R03, P07, P08 | Fake-clock alert timing and Japanese copy; live smoke. |
+| A17 | R02, R03, P07, P08 | Role off/on/invalid and restricted mentions; live smoke. |
+| A18 | R03, P07 | Restart at each window boundary, no stale replay. |
+| A19 | R01, R03, P07 | Fault injection, backoff and isolated simultaneous bosses. |
+| A20 | R03, P07 | Correction/removal races with delivery and in-flight caveat. |
+| A21 | R01, R02, R03, P07 | Pinned dashboard, refresh, large lists and per-user controls. |
+| A22 | R01, R02, R03, P07 | Dashboard deletion/restart/relocation and stale controls. |
+| A23 | R01, R02, R03, P07 | DM/foreign guild, malicious names/mentions and SQL binding. |
+| A24 | R01, R03, P07, P08 | Restart/recreation, migrations, backup integrity and restore drill. |
+| A25 | R01, R03, P07, P08 | Crash/reconnect/restart policy, worker uniqueness and health. |
 | A26 | P09 | Actual confirmation from Irina; not automated. |
-| A27 | P02, P05 | Default T + 30 deadline and delayed worker, assumed time separate. |
-| A28 | P02, P03, P04 | Override/set/clear, validation, stable existing deadline and access. |
-| A29 | P02, P03, P05 | Catch-up oracle, boundary cases, initial D0, suspended state. |
-| A30 | P02, P03, P04 | Late actual report now/past, confirmation exception and replacement. |
-| A31 | P02, P03, P04 | Equal probable correction, clearing flags, past-time catch-up. |
-| A32 | P04, P05 | Japanese probable label on every applicable output and help. |
-| A33 | P03, P05 | Competing worker/report/correction and repeated reconciliation. |
-| A34 | P02, P03, P05 | Large-gap bounded arithmetic/history and latest occurrence reference. |
-| A35 | P06, P08 | Image/Compose/host inspection, privilege, secret, port and health checks. |
-| A36 | P06, P08 | Identifiable image upgrade/rollback and backup/restore evidence. |
-| A37 | P03, P04, P05 | Pending selection/modal/confirmation across eligible automatic advancement; current-revision atomicity, preserved target/time/expiry, new confirmation if needed, permissions and idempotency; defeat/correction/non-appearance with applicable preconditions. |
-| A38 | P03, P04, P05 | Reject intervening same-player/admin changes, deletion, further advancement and compact catch-up beyond the target; concurrent race tests, fresh state and no silent retarget or lost/duplicate mutation. |
-| A39 | P02, P03, P04 | Fake-clock full/short JST parsing, midnight and exact equality, invalid/future defeat rejection, full-form past appearance, frozen resolution through confirmation/retry, displayed full timestamp and calculation. |
-| A40 | P02, P03, P04 | Manual calendar-minute confirmation comparisons for appearance/latest assumed occurrence and last actual defeat; now-report second boundaries; stored seconds and scheduling unchanged. |
+| A27 | R03, P07 | Default T + 30 deadline and delayed worker, assumed time separate. |
+| A28 | R02, R03, P07 | Override/set/clear, validation, stable existing deadline and access. |
+| A29 | R03, P07 | Catch-up oracle, boundary cases, initial D0, suspended state. |
+| A30 | R02, R03, P07 | Late actual report now/past, confirmation exception and replacement. |
+| A31 | R02, R03, P07 | Equal probable correction, clearing flags, past-time catch-up. |
+| A32 | R02, R03, P07 | Japanese probable label on every applicable output and help. |
+| A33 | R03, P07 | Competing worker/report/correction and repeated reconciliation. |
+| A34 | R03, P07 | Large-gap bounded arithmetic/history and latest occurrence reference. |
+| A35 | R01, R03, P07, P08 | Image/Compose/host inspection, privilege, secret, port and health checks. |
+| A36 | P07, P08 | Identifiable image upgrade/rollback and backup/restore evidence. |
+| A37 | R02, R03, P07 | Pending selection/modal/confirmation across eligible automatic advancement; current-revision atomicity, preserved target/time/expiry, new confirmation if needed, permissions and idempotency; defeat/correction/non-appearance with applicable preconditions. |
+| A38 | R02, R03, P07 | Reject intervening same-player/admin changes, deletion, further advancement and compact catch-up beyond the target; concurrent race tests, fresh state and no silent retarget or lost/duplicate mutation. |
+| A39 | R02, R03, P07 | Fake-clock full/short JST parsing, midnight and exact equality, invalid/future defeat rejection, full-form past appearance, frozen resolution through confirmation/retry, displayed full timestamp and calculation. |
+| A40 | R02, R03, P07 | Manual calendar-minute confirmation comparisons for appearance/latest assumed occurrence and last actual defeat; now-report second boundaries; stored seconds and scheduling unchanged. |
+| A41 | R01, R03, P07 | Feedback classification and configured due time, separate/shared channels; retain other messages, audit and state. |
+| A42 | R01, R03, P07 | Durable original identity, restart/relocation, bounded retry, already absent completion, no disruption. |
+| A43 | R01, R03, P07 | Setting boundaries, invalid startup config, least privilege and no purge. |
+| A44 | R02, R03, P07 | 24 simultaneous names, parameter/description contracts and Japanese help/output, live locale check. |
+| A45 | R02, R03, P07 | All 12 pairs: equivalent authorization, validation, autocomplete, confirmation, idempotency and mutations; existing paths unchanged. |
 
 ## 6. Inputs, risks and authorization boundaries
 
@@ -244,4 +173,4 @@ The specification defines the acceptance criteria. The table identifies the prim
 | SQLite migration may prevent simple image rollback | Pre-upgrade backup and compatibility check; explicit restore only when necessary and authorized. |
 | Shared host disk/memory and logs | Bounded usage, backups, audit and isolation; avoid unrelated changes. |
 
-No known product requirement prevents implementation under the reconciled plan. Live testing, deployment and final acceptance remain gated by the real inputs and explicit authorization. This document does not itself grant permission to modify infrastructure, access a guild, create credentials, deploy or start implementation; consult STATE.md and the human's authorization. No tests, images or service are claimed to exist merely because this plan has been written.
+No known product requirement prevents the planned delta. Live testing, deployment and final acceptance remain gated by actual inputs and explicit authorization. STATE.md records completed work and evidence; this plan does not itself authorize external actions or claim that future checks have passed.
