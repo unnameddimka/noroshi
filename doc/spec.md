@@ -33,6 +33,7 @@ The initial deployment serves one configured Discord guild and one configured ga
 | D14 | Keep public player-action success feedback temporary in the panel channel, but preserve other messages and audit | Approved by developer; keep the pinned interface easy to find, independently of notification channel configuration. |
 | D15 | Register Japanese and English names for every logical slash command simultaneously | Approved by developer; allow English command input without changing the Japanese user experience. |
 | D16 | Reuse a recorded successful warning after a manual correction only when its displayed JST date/minute and probable attribute remain unchanged and no suspended timer is recovered | Approved by developer; avoid repeated role pings for hidden-second adjustments while preserving meaningful changes in the certainty or availability of a timer. |
+| D17 | Commission the single target instance in the authorized target Discord guild; retain it as production after successful checks | Approved by developer; avoid disproportionate staging infrastructure for a small single-guild bot without waiving verification, isolation, security or recovery. |
 
 The remaining detailed contracts are engineering decisions derived from these requirements. They are subject to review and are not represented as explicit statements from Irina. Unknown motivations are not invented.
 
@@ -240,9 +241,19 @@ Log startup, connectivity, failed interactions, migrations, delivery attempts an
 
 Back up the live SQLite database using SQLite's online backup API (not a raw copy of the active WAL database); retain daily backups for at least seven days by default, protect access and verify integrity. Test restoration to a separate path before production acceptance. Backups and operator config remain outside Git. Run backup operations through the same application image or an operator-invoked maintenance command with access only to Noroshi data and backup storage; no second continuously running application container is required. Deployment must preserve DB/settings, take a pre-upgrade backup before migrations and retain an identifiable previous image version (immutable tag or digest) for rollback. Stop the previous application instance before starting its replacement. Roll back to a compatible image or perform the documented backup restore when schema compatibility requires it; never silently roll back data. Image build, registry and deployment automation details remain for the separately authorized plan. The service must not affect other Hetzner workloads or expose their credentials.
 
+### 7.1 Controlled commissioning of the target instance
+
+Deploy the approved image as one Noroshi application instance using the actual authorized Discord application and target guild. A separate staging instance, test application/token or test guild is not required. Complete the pre-deployment checks described in section 8 and obtain deployment authorization before starting the target instance.
+
+During controlled commissioning, perform the required live Discord smoke test and target-host operational verification on the deployed instance before unrestricted routine use and handover. Coordinate authorized test actions that send alerts or modify guild configuration. Use clearly identified temporary data as necessary and remove it through supported procedures without deleting genuine user data or audit history.
+
+Preserve the backup, restore, upgrade and rollback requirements, including A36. Where isolated operational evidence is needed, use temporary data and bounded sequential maintenance/test procedures instead of a second continuously running staging service. Do not share an active database between instances, perform destructive drills on live player data, or claim that a first installation demonstrates an upgrade. Test restoration to a separate path before production acceptance as required above.
+
+After successful commissioning, retain the same deployed instance, application, guild and persistent data as production; a second deployment merely to change its designation is unnecessary. If a readiness-blocking defect is found, stop or restrict affected operation, preserve data and evidence and return to the applicable correction or amendment cycle with human direction. Record actual verification evidence and outstanding blockers. Irina's user acceptance remains a separate decision.
+
 ## 8. Acceptance and verification
 
-Tests use a fake clock and Discord test adapter for deterministic scenarios; perform a live smoke test in an authorized test guild before production. Cover domain, storage transactions/migrations, application interactions, worker failure recovery, Japanese presentation and deployment. The following acceptance cases trace back to the intent and agreed decisions.
+Tests use a fake clock and Discord test adapter for deterministic scenarios. Cover domain, storage transactions/migrations, application interactions, worker failure recovery, Japanese presentation and deployment. Before deployment, complete candidate identity and applicable automated evidence checks, independent code review, outstanding dependency/image/security review and acceptance traceability. Explicitly identify live and operational checks pending commissioning; do not record them as passed. Perform live Discord and remaining target-host operational verification during controlled commissioning under section 7.1, before unrestricted use and handover. Retain all acceptance requirements below. The following acceptance cases trace back to the intent and agreed decisions.
 
 | ID | Acceptance case | Expected result |
 |---|---|---|
@@ -297,6 +308,6 @@ Independent review must verify traceability to intent, correctness of time/state
 
 ## 9. Remaining inputs and change control
 
-No known requirement blocks planning. Deployment requires actual Discord application/token, authorized guild ID, game-server label, target channels, initial boss data, optional role choice and access to a test guild. Naming remains provisional until Irina's feedback. Hosting credentials, production paths and existing service configuration must be checked during implementation/deployment; this specification is not a claim that the infrastructure has already been configured.
+No known requirement blocks planning. Deployment requires actual Discord application/token, authorized guild ID, game-server label, target channels, initial boss data, optional role choice and authorized access to the target guild for commissioning. Naming remains provisional until Irina's feedback. Hosting credentials, production paths and existing service configuration must be checked during implementation/deployment; this specification is not a claim that the infrastructure has already been configured.
 
 This specification describes the current agreed product and technical design, including all applicable requirements from the product intent. Plan and implementation remain separate stages requiring authorization. If later feedback changes product needs, amend intent when appropriate and propagate to spec and plan. Keep known rationales alongside significant decisions. Do not treat implementation constraints as product intent without justification. Build and deployment follow an approved plan; this document does not itself authorize code or infrastructure changes.
