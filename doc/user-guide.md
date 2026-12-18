@@ -16,7 +16,7 @@ No separate Noroshi account or registration is needed. Players can view and corr
 
 ## 2. Using the panel
 
-The pinned panel updates automatically. It shows the next expected boss, time remaining, upcoming estimates, and bosses that need attention. Select a boss in **ボスを選んで登録・修正** to see its details and available actions.
+The pinned panel updates automatically. Bosses are listed by their next expected appearance, the nearest first and marked ⏰. Bosses whose time has passed without a report, and paused bosses or bosses without a first estimate after maintenance, are shown in their own groups below. Select a boss in **ボスを選んで登録・修正** to see its details and available actions.
 
 | Button | What it does |
 |---|---|
@@ -28,6 +28,8 @@ The pinned panel updates automatically. It shows the next expected boss, time re
 | ヘルプ | Open the built-in help. |
 
 If the boss is not in the main selector, use **ほかのボスを探す** when available, then browse the list or choose **名前で検索** to search by part of its name. Slash commands also offer boss-name suggestions.
+
+If your server has enabled direct search, you can also type just the boss name (or a part of at least two characters) as a message in the panel channel. Noroshi replies with an open button or a short choice that only you can use, for 120 seconds. When you open the boss, your message and the reply are removed automatically. Names you do not open stay in the channel, and typing a name never changes a timer.
 
 When a confirmation appears, check the boss, date, time and proposed change. Select **確定する** to proceed or **キャンセル** to leave the timer unchanged. Confirmations expire after 120 seconds. If the panel has moved or another player's change makes your action outdated, open the current panel and try again.
 
@@ -72,6 +74,7 @@ Use the full date when reporting an older defeat or correcting an appearance to 
 | 出現の可能性あり・要確認 | The estimated time has arrived; the actual outcome is not known. |
 | 推定（討伐未確認） | The estimate is based on an assumed, not reported, defeat. This label can accompany an appearance estimate. |
 | 未出現（報告済み） | A player reported non-appearance. Tracking is paused for this boss. |
+| 初回出現時刻未設定 | After a maintenance, the first appearance of this boss is unknown. It has no alerts until someone reports a defeat or corrects the time. |
 
 If nobody reports the outcome, Noroshi waits for the configured assumed-defeat delay (normally 30 seconds after the estimate), assumes the boss was defeated at that deadline, and calculates the next estimate.
 
@@ -97,7 +100,7 @@ You need Discord's **Manage Server** permission (or Administrator) to configure 
 
 1. Open the installation link supplied by the operator, select the intended Discord server, and authorize the installation. If asked, send the server ID to the operator: enable Developer Mode in Discord, then right-click the server icon and choose Copy Server ID. The operator must configure and start Noroshi for that server before its commands work.
 2. Choose a text channel for the panel and one for alerts. Separate channels are recommended, but they may be the same.
-3. Ensure Noroshi has View Channels, Send Messages, Embed Links and Read Message History in the relevant channels. It also needs Pin Messages in the panel channel. Members need access to the channel and permission to use application commands.
+3. Ensure Noroshi has View Channels, Send Messages, Embed Links and Read Message History in the relevant channels. It also needs Pin Messages in the panel channel, and, only if direct search is enabled by the operator, Manage Messages in the panel channel and nowhere else. Members need access to the channel and permission to use application commands.
 4. Use `/channel` (通知先) to select the alert channel, `/panel` (パネル) to create the pinned panel, and optionally `/role` (通知ロール) to select a notification role. If role mentions are wanted, make that role mentionable. Do not grant Administrator just to enable mentions.
 5. Add the bosses with their known respawn intervals and initial appearance estimates. Coordinate initial test actions with the operator before relying on the bot for normal play.
 
@@ -105,18 +108,25 @@ You need Discord's **Manage Server** permission (or Administrator) to configure 
 
 | Japanese command | English command | Purpose |
 |---|---|---|
-| `/登録 名前 リスポーン時間 出現予定 [討伐待機秒数]` | `/add name respawn_hours appearance_time [defeat_delay_seconds]` | Add a boss. |
-| `/編集 ボス [名前] [リスポーン時間] [討伐待機秒数] [デフォルトに戻す]` | `/edit boss [name] [respawn_hours] [defeat_delay_seconds] [reset_delay]` | Change boss settings. |
+| `/登録 名前 リスポーン時間 出現予定 [討伐待機秒数] [初回出現時間] [リセット対象]` | `/add name respawn_hours appearance_time [defeat_delay_seconds] [initial_delay_hours] [maintenance_included]` | Add a boss. |
+| `/編集 ボス [名前] [リスポーン時間] [討伐待機秒数] [デフォルトに戻す] [初回出現時間] [初回時間を未設定に] [リセット対象]` | `/edit boss [name] [respawn_hours] [defeat_delay_seconds] [reset_delay] [initial_delay_hours] [clear_initial_delay] [maintenance_included]` | Change boss settings. |
 | `/削除 ボス` | `/remove boss` | Stop tracking a boss and remove it from the list; confirmation required. |
 | `/通知先 チャンネル` | `/channel channel` | Select the alert channel. |
 | `/通知ロール [ロール]` | `/role [role]` | Set a notification role; omit the role to clear it. |
 | `/パネル チャンネル` | `/panel channel` | Create or move the pinned panel. |
+| `/リセット メンテ終了日時` | `/reset maintenance_end` | Set first estimates for all included bosses after a game maintenance; confirmation required. |
 
 For registration, use a distinct boss name (up to 80 characters, without line breaks or control characters), a positive respawn interval in hours up to 8760, and the initial expected appearance in JST. Decimal hours are allowed if they convert to whole seconds: `1.5` means 90 minutes. The optional delay is an integer from 1 to 86400 seconds. If omitted, the bot uses the global setting (normally 30 seconds).
 
 Example: select `/add` and fill in name = テスト1, respawn_hours = 4, appearance_time = 21:30. This is an illustrative test boss, not real game data.
 
 Changing the respawn interval affects future calculations, not the current appearance estimate. Use `/correct` if the existing estimate also needs to change. Changing the delay affects new cycles, not the current waiting deadline. Set reset_delay to true to return to the global delay; do not specify a new delay at the same time.
+
+The initial delay is the time in hours from the end of a game maintenance to the boss's first appearance; 0 means it appears when maintenance ends. Leave it unset if it is not known. Set maintenance_included to false for a boss that is not affected by maintenance. Both settings are used by the next maintenance reset; they do not move a running timer. Setting the initial delay of a boss shown as 初回出現時刻未設定 gives it its first estimate right away. Use clear_initial_delay to make a known delay unknown again.
+
+### After a game maintenance
+
+Use `/reset` or the panel button メンテナンスリセット, and enter the actual end of the maintenance with its date, for example `2026-12-23 15:00` (JST). Noroshi first shows what will change: which bosses get "maintenance end + initial delay", which get no first estimate, and which stay unchanged because they are excluded or a defeat after the maintenance was already reported. Check the list and confirm within 120 seconds. Entering the same end again changes nothing. A reset cannot be undone as a whole; correct individual bosses with `/correct` if needed.
 
 Removing a boss stops its timer and notifications. Moving the panel creates a new active panel and retires the old one; use the new panel. The operator can help with global settings such as the default delay or temporary feedback lifetime. Channel, role, boss and timer settings persist across normal restarts.
 
@@ -129,6 +139,7 @@ Removing a boss stops its timer and notifications. Moving the panel creates a ne
 | A confirmation expired or an action became outdated | Reopen the current boss and retry only after checking its latest state. |
 | An alert appears without a role mention | Ask an administrator to check the configured role and whether it is mentionable. |
 | A timer is paused | Report an actual defeat or correct the next appearance when reliable information is available. |
+| Typing a boss name in the panel channel gets no reply | Direct search may be off on this server, or the name does not match (a part of a name needs at least two characters). Use the panel selector or `/defeat` and the other commands instead. |
 | A timer or feedback seems incorrect | Check /list and the full JST date before submitting another change. Contact the operator if the problem persists. |
 
 When reporting a problem, include the boss name, command or button used, relevant JST date/time, and a screenshot of the response if possible. Never share a bot token or other credentials.

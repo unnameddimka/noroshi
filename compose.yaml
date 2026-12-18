@@ -15,6 +15,7 @@ services:
       NOROSHI_HISTORY_DAYS: ${NOROSHI_HISTORY_DAYS:-}
       NOROSHI_BACKUP_DAYS: ${NOROSHI_BACKUP_DAYS:-}
       NOROSHI_LOG_LEVEL: ${NOROSHI_LOG_LEVEL:-}
+      NOROSHI_DIRECT_SEARCH: ${NOROSHI_DIRECT_SEARCH:-}
     secrets:
       - noroshi_token
     volumes:

@@ -20,11 +20,19 @@ All paths, identifiers and digests below are placeholders. Keep the real ones, a
 ## 2. Prepare Discord
 
 1. In the Discord Developer Portal, create an application with a bot. One is enough: there is no separate test instance (see Commissioning in section 3). Never run two instances with the same token.
-2. Leave all privileged intents off, including Message Content. Turn off "Public Bot" if only the owner should be able to invite it.
+2. Leave all privileged intents off. The only exception is Message Content for the optional direct search (below). Turn off "Public Bot" if only the owner should be able to invite it.
 3. Invite the bot with the scopes `bot` and `applications.commands` and these permissions: View Channels, Send Messages, Embed Links, Read Message History, Pin Messages. Administrator is not needed.
 4. Make sure that the bot has these permissions in the notification channel and the panel channel as well. Pin Messages is needed only in the panel channel. Separate channels are recommended, so that alerts do not push the panel out of sight; using one channel for both also works.
 5. For role mentions, enable "Allow anyone to @mention this role" on the notification role. Without it, alerts are sent without a mention.
 6. Copy the server ID (developer mode, right-click the server).
+
+**Optional: direct search.** Members can then type a boss name in the panel channel instead of using the selector (specification §3.5). It is off by default; enable it only when authorized and in this order:
+
+1. In the Developer Portal, under Bot, enable the privileged **Message Content Intent**.
+2. In the panel channel only, allow the bot **Manage Messages** with a channel permission override. Never grant it for the whole server. Without it, search stays off and the setup check reports `direct search lacks permissions: manage_messages`.
+3. Set `NOROSHI_DIRECT_SEARCH=true` (section 4) and run `docker compose up --detach`.
+
+The bot then receives new messages from every channel it can see, but looks only at short plain messages of members in the current panel channel. It never stores or logs their text. It deletes a member's name message only after that member opened the boss from its reply. To turn search off, set `NOROSHI_DIRECT_SEARCH=false` and restart, then disable the intent and remove the override. If Discord refuses the intent, the bot logs this once, turns search off and keeps running without it until the setting is corrected.
 
 ## 3. Install
 
@@ -77,15 +85,31 @@ Every command has a Japanese and an English name. Both are always available, wha
 | `/討伐` `ボス` [`討伐時刻`] | `/defeat` `boss` [`defeat_time`] | Everyone |
 | `/時刻修正` `ボス` `出現予定` | `/correct` `boss` `appearance_time` | Everyone |
 | `/未出現` `ボス` | `/missed` `boss` | Everyone |
-| `/登録` `名前` `リスポーン時間` `出現予定` [`討伐待機秒数`] | `/add` `name` `respawn_hours` `appearance_time` [`defeat_delay_seconds`] | Administrators |
-| `/編集` `ボス` [`名前`] [`リスポーン時間`] [`討伐待機秒数`] [`デフォルトに戻す`] | `/edit` `boss` [`name`] [`respawn_hours`] [`defeat_delay_seconds`] [`reset_delay`] | Administrators |
+| `/登録` `名前` `リスポーン時間` `出現予定` [`討伐待機秒数`] [`初回出現時間`] [`リセット対象`] | `/add` `name` `respawn_hours` `appearance_time` [`defeat_delay_seconds`] [`initial_delay_hours`] [`maintenance_included`] | Administrators |
+| `/編集` `ボス` [`名前`] [`リスポーン時間`] [`討伐待機秒数`] [`デフォルトに戻す`] [`初回出現時間`] [`初回時間を未設定に`] [`リセット対象`] | `/edit` `boss` [`name`] [`respawn_hours`] [`defeat_delay_seconds`] [`reset_delay`] [`initial_delay_hours`] [`clear_initial_delay`] [`maintenance_included`] | Administrators |
 | `/削除` `ボス` | `/remove` `boss` | Administrators |
 | `/通知先` `チャンネル` | `/channel` `channel` | Administrators |
 | `/通知ロール` [`ロール`] | `/role` [`role`] | Administrators |
 | `/パネル` `チャンネル` | `/panel` `channel` | Administrators |
+| `/リセット` `メンテ終了日時` | `/reset` `maintenance_end` | Administrators |
 | `/ヘルプ` | `/help` | Everyone |
 
 Times are Japan time, as `21:30` or `2026-12-31 21:30`. `/missed` means that the boss did not appear, not that the group missed it: it pauses the timer and the alerts of that boss until a defeat or a new time is entered.
+
+`/reset` (also the panel button メンテナンスリセット) takes the actual end of a game maintenance with its full date, never in the future. After a preview and a confirmation, every included boss gets the first estimate "maintenance end + initial delay" in one step. An initial delay of 0 is valid. A boss without a known initial delay shows 初回出現時刻未設定 and gets no alerts until a defeat, a correction or its initial delay is entered. Excluded bosses, and bosses with a defeat reported after the maintenance end, stay unchanged. Repeating the same end changes nothing, and an end before the last applied one is refused.
+
+### Catalog reconciliation
+
+Boss data (names, intervals, initial delays, inclusion in resets) is changed only through the administrator commands; there is no import and no direct database editing. For a one-off reconciliation against an external source, such as an official timing table:
+
+1. Agree on the source, its date and the game server. Do the comparison in a protected place, not in this repository or in CI.
+2. Compare the current state, from `/list` and each boss's card in the panel, per boss and per field. A dash or a missing value in the source means unknown, never 0.
+3. Write the delta as a reviewable list: boss, field, current value, proposed value, source and reason. Mark explicitly what stays unchanged or unknown, and keep better confirmed local values.
+4. Have the delta approved. Then take and check a backup (section 6).
+5. Apply only the approved changes, one boss at a time, with `/edit` (and `/add` or `/remove` for agreed roster changes). Changing an interval, initial delay or inclusion does not move a running timer; only the next reset uses initial delay and inclusion.
+6. Check the result against the delta with `/list` and the cards. Do not run `/reset` only because data changed.
+
+If anything differs from the expected starting state, stop and ask before continuing. Every change is in the audit history; to undo one, apply the previous value the same way.
 
 ## 4. Settings
 
@@ -103,6 +127,7 @@ Compose reads these from `.env`. An empty optional value means the default.
 | `NOROSHI_HISTORY_DAYS` | 90 | Retention of replaced cycles and the audit log |
 | `NOROSHI_BACKUP_DAYS` | 14 | Retention of daily backups, at least 7 |
 | `NOROSHI_LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
+| `NOROSHI_DIRECT_SEARCH` | false | `true` turns on direct search in the panel channel. Requires the Message Content intent and Manage Messages in the panel channel (section 2). Any value other than true/false, 1/0, yes/no or on/off stops the start |
 
 The application accepts a few more settings for unusual installations; they are validated in `src/noroshi/runtime/config.py`. Apply a change with `docker compose up --detach`.
 
@@ -134,6 +159,7 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 | `dashboard_problem` | Why the panel cannot be updated; `null` when it is fine |
 | `commands_registered` | Whether the slash commands were accepted by Discord |
 | `last_backup_at`, `backup_problem` | Latest daily backup and the last failure |
+| `direct_search` | `disabled`, `active`, `missing_permissions` (search is off until the bot has the permissions in the panel channel) or `intent_denied` (Discord refused Message Content). A degraded search does not make the bot unhealthy |
 
 ### Common problems
 
@@ -149,6 +175,9 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 | `temporary message not deleted` | Discord refused to delete an old result in the panel channel or was not reachable. The bot keeps trying. If the log shows `http_403`, let the bot see that channel again |
 | `the database file system does not support WAL mode` | `/data` is on a network file system. Use a local volume |
 | `backup failed` | Usually ownership or free space of the backup directory |
+| `Discord refused the Message Content intent` | `NOROSHI_DIRECT_SEARCH` is true, but the intent is not enabled in the Developer Portal. Search is off; everything else works. Enable the intent and restart, or set the switch to false |
+| `direct search lacks permissions` / `direct search is unavailable in the panel channel` | The bot lacks Manage Messages (or another listed permission) in the panel channel. Grant it there only |
+| `selected query left in place` | A member's name message was not deleted because it was edited, pinned, the panel moved, or deletion kept failing (after 10 attempts). Nothing else is affected |
 
 ## 6. Backups
 
@@ -192,6 +221,8 @@ docker compose exec noroshi rm /data/drill.sqlite3
 4. Check health and logs, then the panel and `/一覧` or `/list` in Discord.
 
 To roll back, set the previous digest and run `docker compose up --detach`. If the log then says that the database schema is newer than the application, the update had changed the database: restore the `pre-migration` backup with the previous image.
+
+The release with maintenance reset and direct search adds database migrations 3 and 4. They keep all bosses, timers, alerts and history; existing bosses become included in resets with an unknown initial delay. Images before this release refuse the migrated database, so a rollback past it needs the `pre-migration` backup, and anything recorded after the update is lost.
 
 Never use `docker compose down --volumes` and never delete the volume `noroshi_data`: it holds all timers and settings.
 
@@ -351,6 +382,8 @@ The audit does not replace the restart policy.
 - A restart expires open confirmations (valid for 120 seconds). The player simply starts again; panel buttons and time dialogs keep working.
 - Results of defeats, time corrections and non-appearance reports in the panel channel disappear after five minutes (`NOROSHI_PANEL_FEEDBACK_SECONDS`) so that the panel stays visible. Everything else remains: alerts, administrator notices and results, the panel itself, messages of other people, and all messages in other channels. The history in the database is not affected.
 - A deletion that is due while the bot or Discord is down happens afterwards, also after the panel has moved. Failed deletions are repeated after 30 seconds at first and then ever more rarely, at least once an hour, until the message is gone. If the process is killed between posting a result and recording it, that message stays; delete it by hand.
+- A maintenance reset cannot recall an alert that is already being sent for a boss it changes. Defeats before a boss's last reset are refused. A reset does not undo itself; correct individual bosses afterwards.
+- Direct search: a reply and its buttons are valid for 120 seconds and expire on restart or when the panel moves; the member then types the name again. A name message is deleted only after its author opened the boss, and only if it is still the same unedited, unpinned message in the current panel channel. Discord has no conditional deletion, so an edit or pin in the moment between the final check and the deletion cannot be excluded. Name messages that were not opened stay.
 
 ## 10. Development
 
