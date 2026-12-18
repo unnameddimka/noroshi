@@ -1,0 +1,30 @@
+# OBS-005 — PURPLE defeat reporting: no established safe integration route
+
+**Date:** 2026-12-18. **Origin:** Research Triage of [research/purple-integration](https://github.com/unnameddimka/noroshi/tree/e9056e225263f45b3b13dbe671c351d9cf81e40b) (evidence revision `e9056e225263f45b3b13dbe671c351d9cf81e40b`), initiated by OBS-003.3.  
+**Status:** Research completed with a negative feasibility finding; the human developer approved closure and transfer of this observation. Awaiting Development Triage. No new product requirement, amendment, implementation or deployment is authorized.
+
+## Finding and provenance
+
+Irina wanted to report an intentional boss defeat from the game/PURPLE chat without switching to Discord. This is a reporting convenience, not automatic detection of game kills ([OBS-003.3](003-acceptance-boss-data-list-and-purple.md)).
+
+- The [official Japanese PURPLE Talk guide](https://info.ncsoft.jp/purple_guide/purple-talk), §§2, 4–5, and [Lineage2M game guide](https://lineage2m.ncsoft.jp/guidebook/view?title=PURPLE) confirm human chat linked to the game, including clan/group chat without an active game session. The exact target-server behavior has not been tested.
+- NC operates the [PLAYNC Developer Center](https://developers.plaync.com/apis/l2m/price). Its inspected public Lineage2M catalog documents item search, item information, price statistics and server information, not a chat bot API, messaging webhook, supported relay or programmatic acknowledgement. A bounded Japanese/English/Korean public-source search found no suitable permitted chat interface. This is not proof that no private partner program or future interface exists.
+- The readable [NC Japan common service terms](https://info.ncsoft.jp/terms/ncsoft/terms/service-policy), Articles 8, 13, 17–18, indicate material restrictions or risks around overseas access, account/security sharing, personal information, program analysis and unapproved external tools. The readable version's amendment history ends on 2026-07-15; the [December 2 revision notice](https://lounge.plaync.com/feed/89895?country=JP&locale=ja-JP) identifies principally changes concerning PURPLE coins/points, but the latest full text and individual game policies were not readable. Explicit permission for a third-party chat bridge and headless operation from the existing hosting environment has not been established. This is documentary risk evidence, not a legal determination or an observed account sanction.
+
+Evidence and search limitations: [ROBS-001](https://github.com/unnameddimka/noroshi/blob/e5d441b02065ce3673d576f30bcad4af3b4a81ac/research/obs/001-purple-talk-interface-and-permission.md). No live account access, authentication, private chat inspection, API call, provider inquiry, prototype or game/Discord test was performed.
+
+## User feedback and workflow
+
+After the account-risk assessment was communicated, Irina agreed not to risk her account. She plays primarily on an iPhone and uses Windows for secondary characters; other group members' devices are unknown. This was reported by the developer on 2026-12-18 and recorded in [ROBS-002](https://github.com/unnameddimka/noroshi/blob/e9056e225263f45b3b13dbe671c351d9cf81e40b/research/obs/002-user-platform-and-account-risk.md). Private correspondence is deliberately not included.
+
+Windows-only alternatives (Discord Game Overlay, a separate Windows Game Bar widget) do not address her primary-device scenario. The Discord overlay's ability to accept the relevant report is also unverified, and its [official help](https://support.discord.com/hc/en-us/articles/217659737-Game-Overlay-101) excludes sending slash commands. A separate mobile/browser reporting UI is a possible partial alternative, not a PURPLE integration, and may still require app switching. No iOS workflow, separate device availability, overlay, shortcut or share action has been tested; user acceptance of a separate input surface is unknown. A new external reporting endpoint would also need its own authenticated access, authorization, duplicate/retry handling, feedback, data minimization and hosting/security decisions.
+
+## Impact and candidate disposition for Development Triage
+
+The underlying need to reduce effort when reporting defeats remains consistent with the [product intent](../intent.md), especially §§1, 4.2 and 4.5. The accepted Discord-based overview/search changes and maintenance-reset work are independent of this research. The current intent and specification do not authorize a new reporting platform and automatic game-data acquisition remains out of scope.
+
+- **Recommended:** do not pursue unofficial PURPLE integration or introduce a new interface now. Continue the agreed Discord workflow and independent usability improvements. The user expressly rejects account risk, and no practical, safe, permitted route has been demonstrated.
+- **Possible later research:** if NC provides authoritative documentation/permission for scoped chat integration, reconsider feasibility through a new authorized Research cycle, including user workflow, service identity, room/sender/event identity, acknowledgement, permissions, regional and operational constraints. If the user instead identifies a valuable low-friction iPhone reporting scenario outside PURPLE, evaluate it on its own merits before proposing changes. Do not treat either option as an accepted requirement.
+- No immediate change to intent, specification, plan or implementation is proposed on present evidence. Development Triage should assess relevance and disposition independently; this finding does not block current implementation or verification.
+
+The developer decided to complete the research on the available evidence and export this synthesis rather than wait for a hypothetical provider response. Research completion establishes sufficient knowledge for the present decision, not impossibility of integration. Any future investigation or change requires the ordinary human-controlled lifecycle and applicable permissions.
