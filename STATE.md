@@ -1,11 +1,11 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Verification → Implementation
-**Active stage:** Implementation — bounded correction of remaining REV-007 and new REV-011
-**Transition authority:** Human developer, 2026-12-18: explicitly instructed publication of the independent recheck, return to Implementation and push.
-**Work status:** Candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` did not pass P07. REV-006/008/009/010 independently Verified; the original concurrent-control race in REV-007 is fixed but its remaining failure/supersession race is Open. REV-011 (user-query cleanup racing panel relocation) is Open. Both remaining findings are High. OBS-005 awaits Development Triage and does not block this correction round.
-**Next transition:** Implementation → Verification only on explicit human authorization after both corrections and candidate evidence. P07 must pass before any separately authorized Deployment (P08). No live guild access, credential handling, catalog execution, deployment or host change is authorized.
+**Active transition:** Implementation → Verification
+**Active stage:** Verification (P07 recheck of REV-007 and REV-011 in the corrected candidate and remaining P07 work)
+**Transition authority:** Human developer, 2026-12-18: after the correction report for REV-007 and REV-011, explicitly instructed "Push those changes and move STATE".
+**Work status:** Candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` did not pass P07; REV-006/008/009/010 were independently Verified on it. Claude corrected REV-007 and REV-011 (Fixed, none disputed); corrected candidate `47efe6bb0c44e93de39e62f495a589a3ff87fd47` is published and the subject of the recheck (see Correction outcome — REV-007 and REV-011). Independent recheck has not started. OBS-005 awaits the human's Development Triage; it does not block verification.
+**Next transition:** On human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals or transferred observations require it. No live guild access, credential handling, catalog execution, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -16,22 +16,31 @@
 | doc/plan.md, doc/ja/plan.md | Remaining work; existing R07–R10/P07 scope |
 | Numbered amendment decision records (doc/amend/, doc/ja/amend/) | Frozen decisions, read-only |
 | OBS-002–OBS-005 in doc/obs/ and doc/ja/obs/ | User feedback and transferred research evidence; OBS-005 awaits Development Triage |
-| [Review 002](doc/review/002-candidate-1c6ff93.md), [Japanese counterpart](doc/ja/review/002-candidate-1c6ff93.md) | Independent recheck and both open findings; reviewer findings read-only |
-| Corrected candidate `2cd48b5` and test-only `4547ac8` | Baseline; exact identity below |
-| Prior review, implementation and operational evidence | Preserve the verified corrections and outstanding checks |
+| Corrected candidate `47efe6b` with its source, tests, migrations, configuration, packaging, image and the R10 guides | Subject of verification; exact identity in Correction outcome — REV-007 and REV-011 |
+| Candidates `2cd48b5` (with test-only `4547ac8`) and `1c6ff93`, prior review, implementation and operational evidence | Historical baseline; four findings Verified on `2cd48b5`; outstanding checks retained below |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation work
+## Outgoing artifacts — READ-WRITE within authorized Verification work
 
 | Artifact | Role |
 |---|---|
-| Source, tests, configuration and packaging | Bounded correction of REV-007 and REV-011, affected regressions only |
-| doc/operations.md, doc/ja/operations.md, doc/user-guide.md, doc/ja/user-guide.md | Only if corrections affect guidance; maintain bilingual equivalence |
-| doc/review/002-candidate-1c6ff93.md, doc/ja/review/002-candidate-1c6ff93.md | Append implementer responses and evidence only; do not rewrite reviewer findings or mark Verified |
-| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual correction progress, tests, exact candidate/image, remaining blockers |
-| doc/obs/, doc/ja/obs/ | Further observations if discovered, according to normal publication authorization; not changes to active contracts |
+| doc/review/, doc/ja/review/ | Recheck of REV-007 and REV-011 in Review 002 and any new review round; preserve findings, implementer responses and earlier rounds |
+| Verification evidence and STATE.md factual progress | Evidence mapping for the 55 acceptance criteria with command and commit/image identity; checks assigned to commissioning; blockers; transitions on human authorization |
+| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status |
+| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
+| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
 
-Claude is authorized to correct the remaining REV-007 and REV-011 under the existing specification, add deterministic regressions, execute full applicable lint/type/unit/integration/contract/container checks and publish a single corrected candidate through the established CI/image pipeline. Preserve all earlier Verified findings and their tests. No separate approval for internal correction tasks is required within this bounded round. For scope changes and upstream defects use the normal discussion/authorization rule. Do not edit intent, specification, plan, frozen amendment records, methodology or project rules. Claude may report Fixed or Disputed with evidence; only ChatGPT as independent reviewer may mark Verified. Do not mark the P07 gate passed, alter the stage, perform live changes or deploy without the human's authorization.
+P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation, the corrections and the guides and does not mark its own work or findings Verified. Further corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, Discord application setting, credential handling, catalog execution, production deployment or infrastructure change is authorized. Do not create a second staging instance. The human decides whether to initiate triage of observations; published unresolved amendment proposals follow the current methodology. Do not advance to Deployment without human direction.
+
+## Correction outcome — REV-007 and REV-011, 2026-12-18
+
+Claude corrected the two findings left open by the recheck within the existing scope and appended per-finding responses (Fixed, none disputed) and a summary to [Review 002](doc/review/002-candidate-1c6ff93.md) and its [Japanese counterpart](doc/ja/review/002-candidate-1c6ff93.md). Self-reported implementer evidence; only the independent reviewer marks findings Verified.
+
+- **Corrected candidate:** `47efe6bb0c44e93de39e62f495a589a3ff87fd47`. Image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, tag `sha-47efe6bb0c44e93de39e62f495a589a3ff87fd47`, linux/amd64 and linux/arm64, revision and source labels match, pulled anonymously; user 10001:10001. CI [50299438659](https://github.com/unnameddimka/noroshi/actions/runs/50299438659) succeeded (checks, container image, publication). Later documentation and state commits also publish images that are not the selected candidate.
+- **Changes:** `src/noroshi/discord_adapter/search.py` (REV-007: a failed reply returns only while it is the member's newest session), `src/noroshi/workers/scheduler.py`, `src/noroshi/discord_adapter/dashboard.py` and `src/noroshi/runtime/app.py` (REV-011: query deletion inside the panel place guard, so a move waits for it, bounded by the 30-second cleanup limit). No migration, schema, configuration, command, text or guide change. The verified corrections of REV-006/008/009/010 and their tests are unchanged.
+- **Checks:** ruff format/check and mypy strict clean; 662 unit, integration and contract tests, also on the base image's SQLite 3.46.1; 6 container tests on the published image (amd64). The new REV-007 and REV-011 regressions each include a case that fails on `2cd48b5`. The isolated upgrade from the `c4b8ac3` image (schema 2), refusal by the older image, pre-migration restore and second upgrade were repeated with this image: data preserved, healthy, nothing left over. Same limits as before: implementer evidence, amd64 only, no live Discord, not the independent A36 drill.
+- **Behavioral consequence (REV-011):** a panel move can wait up to 30 seconds while a member's query is being deleted, as it already waits for result posts.
+- **Blockers:** none known for the recheck.
 
 ## Independent recheck outcome — Review 002, 2026-12-18
 
