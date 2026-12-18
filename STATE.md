@@ -2,9 +2,9 @@
 
 **Mode:** Development
 **Active transition:** Specification → Plan (following Development Triage)
-**Active stage:** Plan — reconcile accepted 008–010 and integrate accepted Plan-level Amendment 011; plan update pending
-**Transition authority:** Human developer, 2026-12-18. After completing Specification and reviewing OBS-004 in Development Triage, the developer accepted the proposed Plan-only Amendment 011, instructed publication and authorized taking it into the Specification → Plan stage. Plan drafting/publication follows the normal discussion and authorization rule.
-**Next transition:** Plan → Implementation, after integrating 008–011, reviewing the plan and obtaining explicit human authorization (or Development Triage if new unresolved amendments/transfer observations require it). No implementation, catalog execution or deployment authorized.
+**Active stage:** Plan — 008–011 integrated; publication authorized and complete; awaiting explicit Implementation authorization
+**Transition authority:** Human developer, 2026-12-18. After completing Specification and reviewing OBS-004 in Development Triage, the developer accepted the proposed Plan-only Amendment 011, instructed publication and authorized taking it into the Specification → Plan stage. The developer subsequently approved publication of the discussed revised plan. No authorization to enter Implementation has been given.
+**Next transition:** Plan → Implementation, after review of the published plan and explicit human authorization (or Development Triage if new unresolved amendments/transfer observations require it). No implementation, catalog execution or deployment authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -19,15 +19,15 @@
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 | Previous candidate, verification and deployment evidence | Historical baseline; outstanding checks retained below |
 
-## Outgoing artifacts — Plan integration pending
+## Outgoing artifacts — Plan integration completed
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md, doc/ja/plan.md | Reconcile the existing plan with specification 008–010 and integrate the 011 catalog work item upon plan publication authorization |
+| doc/plan.md, doc/ja/plan.md | Updated bilingual remaining-work plan integrating specification 008–010 and 011 catalog work item |
 | STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Recorded factual stage/propagation progress |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-The current intent and specification are upstream, read-only. Plan reconciliation is the active stage; approval of 011 does not authorize applying a catalog delta, modifying code, executing a migration, changing the live guild or deploying. Preserve all unaffected code, prior evidence and constraints.
+The current intent and specification are upstream, read-only. Plan publication completes the active plan-writing work; approval of 011 does not authorize applying a catalog delta, modifying code, executing a migration, changing the live guild or deploying. Preserve all unaffected code, prior evidence and constraints.
 
 ## Intent integration outcome — 2026-12-18
 
@@ -41,7 +41,7 @@ Integrated 008–010 as D18–D20, §§2–4, 6–7 and A47–A55, with the nece
 
 ## Development Triage after Specification — 2026-12-18
 
-[OBS-004](doc/obs/004-official-reserve-boss-timing-data.md) arrived in main at `a337c85` during Specification. The developer evaluated the transferred historical official Japanese timing data after Specification completed. Decision: accept [011 — Source-aware boss catalog reconciliation](doc/amend/011-boss-catalog-reconciliation.md) at Plan level. The research supports the existing distinct delay/interval model; no intent or specification change is justified. The data are dated historical evidence, not a verified current roster. Add a one-off plan work item to compare actual tracked SQLite data with source-aware candidate values, prepare and review a per-field delta before applying it after authorized deployment and schema migration, preserve credible local values and existing timers/history, and back up and verify. No wholesale import or new import feature authorized. The developer authorized the Specification → Plan transition; integrate 008–011 in the next plan revision following normal authorization.
+[OBS-004](doc/obs/004-official-reserve-boss-timing-data.md) arrived in main at `a337c85` during Specification. The developer evaluated the transferred historical official Japanese timing data after Specification completed. Decision: accept [011 — Source-aware boss catalog reconciliation](doc/amend/011-boss-catalog-reconciliation.md) at Plan level. The research supports the existing distinct delay/interval model; no intent or specification change is justified. The data are dated historical evidence, not a verified current roster. Add a one-off plan work item to compare actual tracked SQLite data with source-aware candidate values, prepare and review a per-field delta before applying it after authorized deployment and schema migration, preserve credible local values and existing timers/history, and back up and verify. No wholesale import or new import feature authorized. The developer authorized the Specification → Plan transition; 008–011 are now integrated in the published plan following normal authorization.
 
 The completed boss-data research is not a dependency for any further product change. PURPLE research remains independent; if further transferred observations arrive, evaluate them at Development Triage rather than silently updating protected contracts.
 
@@ -56,7 +56,13 @@ The completed boss-data research is not a dependency for any further product cha
 - Two independent Research cycles initiated, as authorized by the developer: PURPLE integration and boss timing data. Branch-local Research Intent and markers; neither is a product amendment or a prerequisite for the accepted changes. Research artifacts are English only for these current cycles; any transferred development observation must follow the bilingual project rule. Research agents may be explicitly instructed to proceed autonomously through the forward research stages to Research Triage per METHODOLOGY §11.2. Do not start a live account experiment without applicable authorization. Branch list is the research index.
 - User feedback on the revised Japanese intent can be obtained asynchronously by the developer. Development may continue on the developer-authorized intent; new feedback produces observations at the active stage and follows ordinary triage. No inference of user acceptance from silence.
 
-See the [amendment register](doc/amend/STATE.md) for individual propagation status and existing evidence. The earliest affected stage across these decisions was Intent; 008 is integrated there, and 008–010 are integrated in Specification. Plan integration for 008–011 is pending in the active stage; later execution remains separately gated.
+See the [amendment register](doc/amend/STATE.md) for individual propagation status and existing evidence. The earliest affected stage across these decisions was Intent; 008 is integrated there, and 008–010 are integrated in Specification. Plan integration for 008–011 is complete; later execution remains separately gated.
+
+## Plan integration outcome — 2026-12-18
+
+The developer authorized publication of the discussed plan. Both language versions integrate 008–011: R07 (domain, migration, reset), R08 (admin interactions and chronological overview), R09 (panel text search and safe cleanup), R10 (combined release candidate), followed by P07 independent verification, P08 controlled deployment and commissioning including the separately authorized 011 source-aware catalog delta, and P09 user acceptance. R06 is completed historical evidence, not repeated work. One implementation stage and one release candidate; internal packages are sequential and do not require individual approvals unless a blocker or amendment requires human direction. All 55 acceptance IDs and the 13 logical command / 26 registered-name contract are accounted for. Plan blobs: `e7f3551830ed1fa45a20c606f50a1d9c34eff673` (EN), `91482800d9b1e7873fa2e32bff4ba4525e73ac71` (JA).
+
+Author self-review checked the accepted scope, bilingual package/acceptance identifier parity and preservation of earlier verification and operational gates; independent review is not claimed. No code, intent, specification, actual catalog, permissions or infrastructure change has been performed. The next transition requires explicit human authorization; transferred research observations, if any, remain subject to Development Triage.
 
 ## Actual operational state and outstanding verification
 
@@ -70,4 +76,4 @@ Outstanding before a later release/handover, reconcile rather than silently waiv
 - P08: actual deployment evidence and image identity; target-guild live smoke and applicable permissions/UI/timer/notification checks; target-host operational verification, safe independent backup/restore and A36 upgrade/rollback evidence, with live data protected. Preserve the existing single-instance commissioning approach unless amended.
 - P09: Irina's actual acceptance, not inferred from initial use or feedback.
 
-These unresolved checks do not block discussion or the completed intent and specification integration. Reassess the outstanding baseline evidence and carry applicable checks into the new downstream plan and verification before future release. No current service change or new deployment authorized by this record.
+These unresolved checks do not block the completed intent, specification and plan integration. Reassess the outstanding baseline evidence and carry applicable checks into the new downstream plan and verification before future release. No current service change or new deployment authorized by this record.
