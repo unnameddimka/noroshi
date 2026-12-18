@@ -1,6 +1,6 @@
 # STATE.md — Amendment register
 
-**Last updated:** 2026-12-17.
+**Last updated:** 2026-12-18.
 
 This is the sole current lifecycle register for amendments. Each numbered record preserves the problem, rationale, decision, affected scope and alternatives; it is not a progress log. The register records decision, per-stage propagation, evidence and pending work. The root [STATE.md](../../STATE.md) governs the current project stage, authorization and blockers, not individual amendment histories. The active intent, specification and plan remain the authoritative product contracts.
 
@@ -15,12 +15,17 @@ This is the sole current lifecycle register for amendments. Each numbered record
 | [005 — English aliases](005-english-command-aliases.md) | Accepted | N/A | Integrated | Integrated | Implemented | Partial; P07 remaining non-live and P08 live evidence pending |
 | [006 — Warning materiality](006-warning-materiality.md) | Accepted | N/A | Integrated | Integrated | Implemented | A46 delta independently reviewed; P07 pending |
 | [007 — Single-instance commissioning](007-single-instance-commissioning.md) | Accepted | N/A | Integrated | Integrated | Reconciled in R06; operations guide only, no code delta | Pending; P07 non-live / P08 commissioning |
+| [008 — Maintenance reset](008-maintenance-reset.md) | Accepted | Pending | Pending | Pending | Pending | Pending |
+| [009 — Chronological overview](009-chronological-overview.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+| [010 — Direct boss search](010-direct-boss-search.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
 
-007 is integrated in both specifications and plans. R06 is complete: the application, configuration, Compose definition and tests already satisfied the contract, and both operations guides were corrected; see the root STATE.md for the assessment. Deployment remains blocked until the applicable pre-deployment prerequisites and authorization are satisfied. Changes 001–006 are present in candidate `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. No amendment is marked fully verified, deployed or accepted by the user. Deployment and acceptance are pending for the product as a whole; the existing P07 gate and authorization boundaries remain in force.
+008–010 were accepted at Development Triage on 2026-12-18. Return to Intent for 008; integrate 009–010 at the later Specification stage. None of these changes is integrated or implemented yet. Research into PURPLE integration and boss timing data was authorized separately, not as product amendments.
+
+007 is integrated in both specifications and plans. R06 is complete: the application, configuration, Compose definition and tests already satisfied the contract, and both operations guides were corrected; see the root STATE.md for the assessment. The earlier recorded pre-deployment prerequisites and commissioning evidence are not established as complete. Actual use of the target bot is reported in OBS-002/003; reconcile the deployed candidate and outstanding verification without retroactively marking gates passed. Changes 001–006 are present in candidate `0d85e34a257d75b883cb50d5d58fb1a8bb31aca2`. No amendment is marked fully verified, deployed or accepted by the user. Formal commissioning/acceptance evidence remains incomplete; the existing verification and authorization boundaries remain in force for future changes.
 
 ## Propagation references
 
-All decisions were authorized on 2026-12-17. References below identify integration or candidate evidence, not stage authorization by themselves. Later living documents supersede those snapshots.
+Decisions 001–007 were authorized on 2026-12-17; decisions 008–010 on 2026-12-18. References below identify integration or candidate evidence, not stage authorization by themselves. Later living documents supersede those snapshots.
 
 | Amendment | Document integration references | Implementation / relevant evidence |
 |---|---|---|
@@ -31,6 +36,9 @@ All decisions were authorized on 2026-12-17. References below identify integrati
 | 005 | Triage `57a172d`, specification `2628b0e`, plan `37d7c6f`; D15, A44–A45 | R02 `5d4b614`, candidate `8c531dc`, regression `0d85e34`; both routes share handlers; live registration/locale evidence pending |
 | 006 | Triage `aba555a`, specification `847323b`, plan `abfc232`; D16, A46 | R04–R05 candidate `0d85e34`; `tests/integration/test_warning_reuse.py` (25 cases); CI [50080346367](https://github.com/unnameddimka/noroshi/actions/runs/50080346367) |
 | 007 | Human decision 2026-12-17; D17, §§7.1, 8, 9; specification blobs `8f811f31f088a532b08a50a76bf166648dd9afa6` (EN), `ee29972604a18679de3bb8b77c3c3bf49e54d836` (JA); plan blobs `bb694a456452aa2056a8d87a772492b24c5a0f7a` (EN), `4ebbe915d3283b1e7412c10ff71be0d4f52106b1` (JA) | R06: documentation-only delta in `doc/operations.md` §§2, 3, 6, 7 and its Japanese counterpart; candidate and image of `0d85e34` retained; implementer rehearsal of the documented steps; independent review pending; P07 non-live and P08 commissioning evidence pending |
+| 008 | [OBS-002.1](../obs/002-acceptance-maintenance-and-search.md), [OBS-003.1](../obs/003-acceptance-boss-data-list-and-purple.md); triage decision 2026-12-18 | Pending |
+| 009 | [OBS-003.2](../obs/003-acceptance-boss-data-list-and-purple.md); triage decision 2026-12-18 | Pending |
+| 010 | [OBS-002.2](../obs/002-acceptance-maintenance-and-search.md), [OBS-003.2](../obs/003-acceptance-boss-data-list-and-purple.md); triage decision 2026-12-18 | Pending |
 
 For 006, ChatGPT independently inspected the single production-code condition change, the repository's successful-delivery copy rule, timestamp comparison, 25 new test cases and successful CI jobs. The A46 delta is consistent with the accepted specification; no new finding was identified in that delta. This is static review and CI-result inspection, not independent test execution or live verification. Claude's full regression (491 unit/integration/contract tests and six container tests) and isolated upgrade/restore remain implementation evidence. See root STATE.md for exact candidate/image identity and test evidence.
 
