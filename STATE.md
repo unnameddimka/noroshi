@@ -1,11 +1,11 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Verification → Implementation
-**Active stage:** Implementation — bounded correction of independent review findings REV-006–010
-**Transition authority:** Human developer, 2026-12-18: following the P07 review discussion and confirmation that no product decision is needed, explicitly instructed publication of the review, return to Implementation and push.
-**Work status:** R07–R10 candidate `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0` failed the P07 gate (Review 002, five findings). Claude corrected all five; corrected candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` is published and its evidence recorded (see Correction outcome). Independent recheck is pending. Awaiting human direction. OBS-005 awaits the human's Development Triage; it does not block this correction round.
-**Next transition:** Implementation → Verification only on explicit human authorization after corrections and candidate evidence. P07 must pass before any separately authorized Deployment (P08). No live guild access, credential handling, catalog execution, deployment or host change is authorized.
+**Active transition:** Implementation → Verification
+**Active stage:** Verification (P07 recheck of the corrected candidate and remaining P07 work)
+**Transition authority:** Human developer, 2026-12-18: explicit instruction "Authorize P07 recheck" after the correction report for REV-006–010.
+**Work status:** Claude corrected REV-006–010 (Fixed, none disputed); corrected candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` and its image are the subject of the recheck (see Correction outcome). Independent recheck has not started. OBS-005 awaits the human's Development Triage; it does not block verification.
+**Next transition:** On human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals or transferred observations require it. No live guild access, credential handling, catalog execution, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -13,24 +13,24 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose, 008 integrated |
 | doc/spec.md, doc/ja/spec.md | Current contract with 008–010 integrated; 55 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Remaining work; R07–R10 and P07 define correction and re-verification boundaries |
+| doc/plan.md, doc/ja/plan.md | Remaining work; P07 defines this stage |
 | Numbered amendment decision records (doc/amend/, doc/ja/amend/) | Frozen decisions, read-only |
 | OBS-002–OBS-005 in doc/obs/ and doc/ja/obs/ | User feedback and transferred research evidence; OBS-005 awaits Development Triage |
-| [Review 002](doc/review/002-candidate-1c6ff93.md), [Japanese counterpart](doc/ja/review/002-candidate-1c6ff93.md) | Independent findings and requested corrections; reviewer findings read-only |
-| Candidate `1c6ff93` and earlier verified evidence | Baseline; exact identity in Implementation outcome |
+| Corrected candidate `2cd48b5` with its source, tests (including test-only `4547ac8`), migrations, configuration, packaging, image and the R10 guides | Subject of verification; exact identity in Correction outcome |
+| Candidate `1c6ff93`, prior review, implementation and operational evidence | Historical baseline; outstanding checks retained below |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation work
+## Outgoing artifacts — READ-WRITE within authorized Verification work
 
 | Artifact | Role |
 |---|---|
-| Source, tests, configuration and packaging | Bounded correction of REV-006–010 and affected regressions |
-| doc/operations.md, doc/ja/operations.md, doc/user-guide.md, doc/ja/user-guide.md | Only if the corrections affect guidance; maintain bilingual equivalence |
-| doc/review/002-candidate-1c6ff93.md, doc/ja/review/002-candidate-1c6ff93.md | Append implementer responses and evidence only; do not rewrite findings or mark Verified |
-| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual correction progress, tests, exact candidate/image, remaining blockers |
-| doc/obs/, doc/ja/obs/ | Further observations if discovered, according to normal publication authorization; not changes to active contracts |
+| doc/review/, doc/ja/review/ | Recheck of REV-006–010 in Review 002 and any new review round; preserve findings, implementer responses and earlier rounds |
+| Verification evidence and STATE.md factual progress | Evidence mapping for the 55 acceptance criteria with command and commit/image identity; checks assigned to commissioning; blockers; transitions on human authorization |
+| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status |
+| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
+| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
 
-Claude is authorized to correct the five review findings within existing scope, add targeted deterministic regressions, execute full applicable lint/type/unit/integration/contract/container checks and publish the corrected combined candidate through the established CI/image pipeline. No separate approval for internal correction tasks is required within this bounded Implementation round; use the normal discussion/authorization rule for scope changes and report blockers or upstream defects. Do not edit intent, specification, plan, frozen amendment records, methodology or project rules. Claude may report Fixed or Disputed with evidence, but only ChatGPT as independent reviewer may mark Verified. Do not mark the P07 gate passed, change the stage or deploy without the human's authorization.
+P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation, the corrections and the guides and does not mark its own work or findings Verified. Further corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, Discord application setting, credential handling, catalog execution, production deployment or infrastructure change is authorized. Do not create a second staging instance. The human decides whether to initiate triage of observations; published unresolved amendment proposals follow the current methodology. Do not advance to Deployment without human direction.
 
 ## Correction outcome — REV-006–010, 2026-12-18
 
