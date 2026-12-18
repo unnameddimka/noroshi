@@ -2,9 +2,9 @@
 
 **Mode:** Development
 **Active transition:** Needs → Intent (return from Development Triage)
-**Active stage:** Intent — accepted amendment integration pending
-**Transition authority:** Human developer, Development Triage on 2026-12-18. The developer approved Amendments 008–010 and publishing the triage outcome, with the return to Intent; product intent integration follows separately on explicit instruction.
-**Next transition:** Intent → Specification, after integrating Amendment 008 and explicit human authorization. No downstream contract or implementation changes yet.
+**Active stage:** Intent — accepted amendment integration complete; awaiting authorization for Specification
+**Transition authority:** Human developer, Development Triage on 2026-12-18. The developer approved Amendments 008–010 and publishing the triage outcome, with the return to Intent, and subsequently explicitly instructed integration of Amendment 008 into the intent.
+**Next transition:** Intent → Specification, pending explicit human authorization. No downstream contract or implementation changes yet.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -16,15 +16,21 @@
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 | Previous candidate, verification and deployment evidence | Historical baseline; outstanding checks retained below |
 
-## Outgoing artifacts — Intent integration pending
+## Outgoing artifacts — Intent integration complete
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Integrate the authorized maintenance-reset need when instructed |
-| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual stage/propagation progress |
+| doc/intent.md, doc/ja/intent.md | Integrated the authorized maintenance-reset need in both languages |
+| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Recorded factual stage/propagation progress |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-No specification, plan, application code, schema, catalog, live guild or infrastructure changes are authorized by this triage. The active product contracts remain unchanged until integration. Preserve all unaffected code, prior evidence, permissions and constraints.
+No specification, plan, application code, schema, catalog, live guild or infrastructure changes are authorized by this triage or the intent integration instruction. The intent has been updated; downstream contracts remain unchanged and require reconciliation in their respective authorized stages. Preserve all unaffected code, prior evidence, permissions and constraints.
+
+## Intent integration outcome — 2026-12-18
+
+Amendment 008 is integrated in the English and Japanese intent, preserving existing sections and requirements: the need for group-wide reset after actual maintenance end (JST), distinct initial delays and ordinary respawn intervals, explicit known zero versus unknown timing, recovery and success criteria. The initial project context now reflects reported use without claiming formal acceptance. Author self-review checked both language versions against the accepted decision and checked semantic equivalence of the changes; no new amendment identified. Independent document review is not claimed. Irina's feedback on the revision can be collected asynchronously; it is not a prerequisite for a developer-authorized transition to Specification.
+
+On authorization of Specification, integrate 008 into the downstream specification along with 009 and 010; reconcile applicable acceptance criteria and retain unaffected behavior. Research remains independent. No earlier verification or acceptance gate is waived.
 
 ## Development Triage outcome — 2026-12-18
 
@@ -37,7 +43,7 @@ No specification, plan, application code, schema, catalog, live guild or infrast
 - Two independent Research cycles initiated, as authorized by the developer: PURPLE integration and boss timing data. Branch-local Research Intent and markers; neither is a product amendment or a prerequisite for the accepted changes. Research artifacts are English only for these current cycles; any transferred development observation must follow the bilingual project rule. Research agents may be explicitly instructed to proceed autonomously through the forward research stages to Research Triage per METHODOLOGY §11.2. Do not start a live account experiment without applicable authorization. Branch list is the research index.
 - User feedback on the revised Japanese intent can be obtained asynchronously by the developer. Development may continue on the developer-authorized intent; new feedback produces observations at the active stage and follows ordinary triage. No inference of user acceptance from silence.
 
-See the [amendment register](doc/amend/STATE.md) for individual propagation status and existing evidence. The earliest affected stage across the decisions is Intent. 009 and 010 are pending Specification; do not modify that protected output before its stage.
+See the [amendment register](doc/amend/STATE.md) for individual propagation status and existing evidence. The earliest affected stage across the decisions was Intent; 008 is integrated there. All three are pending Specification; do not modify that protected output before its stage.
 
 ## Actual operational state and outstanding verification
 
