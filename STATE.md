@@ -1,36 +1,36 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Implementation → Verification
-**Active stage:** Verification (P07 recheck of REV-007 and REV-011 in the corrected candidate and remaining P07 work)
-**Transition authority:** Human developer, 2026-12-18: after the correction report for REV-007 and REV-011, explicitly instructed "Push those changes and move STATE".
-**Work status:** Candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` did not pass P07; REV-006/008/009/010 were independently Verified on it. Claude corrected REV-007 and REV-011 (Fixed, none disputed); corrected candidate `47efe6bb0c44e93de39e62f495a589a3ff87fd47` is published and the subject of the recheck (see Correction outcome — REV-007 and REV-011). Independent recheck has not started. OBS-005 awaits the human's Development Triage; it does not block verification.
-**Next transition:** On human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals or transferred observations require it. No live guild access, credential handling, catalog execution, deployment or host change is authorized.
+**Active transition:** Verification → Deployment
+**Active stage:** Deployment (P08, controlled commissioning)
+**Transition authority:** Human developer, 2026-12-18: explicitly directed preparing and deploying the candidate.
+**Work status:** Final independent recheck: REV-007 and REV-011 Verified, REV-006/008/009/010 remain Verified. P07 applicable non-live gate passed; see [Review 003](doc/review/003-p07-verification-47efe6b.md) and its [Japanese counterpart](doc/ja/review/003-p07-verification-47efe6b.md). Exact release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`. A36 independent isolated Compose drill succeeded. Target read-only preflight complete; deployment window awaits explicit approval of the concrete field-level 011 catalog delta. No production modification yet. OBS-005 awaits human Development Triage, not a blocker.
+**Next transition:** P08 → P09 only after actual target commissioning and required live evidence; otherwise follow the authorized correction/amendment cycle. P09 A26 requires Irina's actual confirmation.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Current product purpose, 008 integrated |
-| doc/spec.md, doc/ja/spec.md | Current contract with 008–010 integrated; 55 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Remaining work; existing R07–R10/P07 scope |
-| Numbered amendment decision records (doc/amend/, doc/ja/amend/) | Frozen decisions, read-only |
-| OBS-002–OBS-005 in doc/obs/ and doc/ja/obs/ | User feedback and transferred research evidence; OBS-005 awaits Development Triage |
-| Corrected candidate `47efe6b` with its source, tests, migrations, configuration, packaging, image and the R10 guides | Subject of verification; exact identity in Correction outcome — REV-007 and REV-011 |
-| Candidates `2cd48b5` (with test-only `4547ac8`) and `1c6ff93`, prior review, implementation and operational evidence | Historical baseline; four findings Verified on `2cd48b5`; outstanding checks retained below |
+| doc/intent.md, doc/ja/intent.md; doc/spec.md, doc/ja/spec.md; doc/plan.md, doc/ja/plan.md | Accepted purpose, contract, P08/P09 scope and 55 acceptance criteria |
+| doc/amend/, doc/ja/amend/ numbered decisions; OBS-002–005 | Frozen decisions, source evidence and pending triage |
+| Candidate `47efe6b`, digest above, operations/user guides (EN/JA), Reviews 001–003 | Selected tested release and verification evidence |
+| Existing target instance, actual authorized catalog, application and host configuration | Read only until relevant authorized operational boundary |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Verification work
+## Outgoing artifacts — READ-WRITE within authorized P08
 
 | Artifact | Role |
 |---|---|
-| doc/review/, doc/ja/review/ | Recheck of REV-007 and REV-011 in Review 002 and any new review round; preserve findings, implementer responses and earlier rounds |
-| Verification evidence and STATE.md factual progress | Evidence mapping for the 55 acceptance criteria with command and commit/image identity; checks assigned to commissioning; blockers; transitions on human authorization |
-| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status |
-| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
-| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
+| Target operational configuration, existing single container and persistent state | Upgrade after approved 011 delta and protected backup; no second staging instance |
+| 011 protected operational evidence | Source-aware per-field approval and bounded application after migration, separate backup and verification; no sensitive data in Git |
+| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Actual deployment and commissioning status; no retroactive evidence claims |
+| doc/review/, doc/ja/review/, doc/obs/, doc/ja/obs/ | Actual independent evidence or observations as warranted |
 
-P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation, the corrections and the guides and does not mark its own work or findings Verified. Further corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, Discord application setting, credential handling, catalog execution, production deployment or infrastructure change is authorized. Do not create a second staging instance. The human decides whether to initiate triage of observations; published unresolved amendment proposals follow the current methodology. Do not advance to Deployment without human direction.
+P08 follows the plan. No production test reset, wholesale catalog replacement, unapproved credential/permission change, historical data rewind or unrelated infrastructure change. Gate requires actual live/target evidence and human direction for subsequent transition. Formal A26 acceptance is not established.
+
+## Final independent recheck and P07 gate — 2026-12-18
+
+See [Review 002](doc/review/002-candidate-1c6ff93.md) and [Review 003](doc/review/003-p07-verification-47efe6b.md). Independently executed 662 non-container tests plus four new deterministic scenarios; lint/types passed. CI logs confirm 662 + 6, published digest. Actual amd64 candidate pulled and executed without network; confirmed fixed package versions and current Debian tracker comparison (no outstanding available fixes; open findings retained). Independent isolated upgrade/restore/refusal/re-upgrade with exact old and new images and Compose guide completed, isolated resources removed. All 55 criteria mapped with live/target scope and A26 pending. The developer authorized P08; the separately approved concrete catalog delta and controlled commissioning are still required.
 
 ## Correction outcome — REV-007 and REV-011, 2026-12-18
 
