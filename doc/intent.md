@@ -4,7 +4,7 @@
 
 ## 1. Why the product is needed
 
-Players need to track the next expected appearance of game bosses so they can gather in time to defeat them. The bot should relieve group members of maintaining timers themselves and reminding each other about upcoming boss appearances.
+Players need to track the next expected appearance of game bosses so they can gather in time to defeat them. Knowing the game's appearance probabilities, where established, helps players prioritize upcoming fights. The bot should relieve group members of maintaining timers themselves and reminding each other about upcoming boss appearances.
 
 The project started from source code prepared with ChatGPT (Chappie). Irina has since reported using Noroshi on the intended Discord server and has provided initial feedback. The goal remains to provide a working, accessible product that retains the agreed functionality, continues to provide useful estimates when defeat confirmations are missing, and allows tracking to be recovered after a missed boss or game maintenance.
 
@@ -21,7 +21,7 @@ The bot interface and notifications must be in Japanese. All dates and times dis
 - Each boss has its own respawn interval.
 - After a defeat, the next appearance is calculated from the defeat time using the boss's ordinary respawn interval.
 - For bosses whose tracking cycle restarts after game maintenance, the first expected appearance is based on the actual end of maintenance and the boss's own initial post-maintenance delay. This delay is a separate timing parameter from the ordinary respawn interval and may be zero or unknown. Neither applicability to every boss nor the timing values for every boss are established.
-- Some bosses have less than a 100% chance of appearing at the calculated time. Therefore, the calculated time is an estimate, not a guarantee of appearance.
+- Some bosses have less than a 100% chance of appearing at the calculated time. Therefore, the calculated time is an estimate, not a guarantee of appearance. The game-defined appearance probability is distinct from uncertainty in the bot's estimated time. Even a known 100% probability does not prove that the previous defeat was reported, that the estimated time is reliable, or that the boss actually appeared.
 - Players may miss a boss's appearance or defeat, or encounter a situation in which the boss does not appear at the calculated time. In such cases, they must be able to restore tracking manually once the necessary information becomes available.
 
 ## 4. What the bot must do
@@ -32,6 +32,7 @@ The bot interface and notifications must be in Japanese. All dates and times dis
 - Maintain the initial post-maintenance delay for applicable bosses, including the ability to supply missing delay information. Distinguish a known zero delay from an unknown delay.
 - Remove a boss from the tracked list.
 - Display the tracked bosses and their estimated appearance times.
+- Maintain known game-defined appearance probabilities as optional catalog information, editable under the existing administrator role split. Allow players to see the relevant known probability alongside the estimated appearance time when planning fights. Use sourced values, including 100% only when established; omit unknown probabilities from the compact overview and never guess a value or substitute 100% for missing information. Do not assume the same probability applies to different kinds of appearance without evidence.
 
 ### 4.2. Track respawns
 
@@ -86,7 +87,7 @@ The bot must provide clear help for available actions. Everyday use must not req
 
 The initial version addresses the needs of the current player group. Supporting multiple independent guilds or game servers is not currently a confirmed requirement.
 
-Automatically obtaining game data and calculating numerical boss appearance probabilities are outside the agreed scope. The provisional continuation of timers described in section 4.2 is in scope; it is a simple scheduling assumption, not a statistical prediction.
+Maintaining and displaying known game-defined appearance probabilities is in scope as informational catalog data only. These probabilities must not affect the calculation of estimated appearance times, notification eligibility, provisional cycle progression or explicit non-appearance handling. Automatically obtaining game data and calculating or predicting numerical boss appearance probabilities remain outside the agreed scope. The provisional continuation of timers described in section 4.2 is in scope; it is a simple scheduling assumption, not a statistical prediction.
 
 The supplied source code is a functional reference, not a mandatory technical solution. The choice of architecture, technologies, specific commands, manual timer correction methods and access rules is defined in the current [specification](spec.md).
 
@@ -96,6 +97,7 @@ The product can be considered to have achieved its initial goal when:
 
 - Irina can add a working bot to the intended Discord server.
 - Players can independently configure the boss list, view estimated appearance times and register defeats.
+- Players can see applicable known game-defined appearance probabilities when planning fights, distinguish them from unconfirmed timer estimates, and never see an invented probability for unknown data. Administrators can maintain these optional catalog values.
 - The bot automatically warns players five minutes before estimated boss appearances.
 - When a defeat goes unconfirmed, tracking continues automatically using the assumed-defeat delay (30 seconds by default, configurable per boss); all resulting provisional times and alerts are clearly marked as probable.
 - Players can manually restore tracking after a missed boss or a boss that did not appear, and can replace provisional times with better information.

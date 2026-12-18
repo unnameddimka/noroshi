@@ -2,15 +2,15 @@
 
 **Mode:** Development
 
-**Active transition:** Needs → Intent (return from Development Triage during P08)
+**Active transition:** Intent → Specification (following return from Development Triage during P08)
 
-**Active stage:** Intent — integration of Amendment 013 pending.
+**Active stage:** Specification — discussion and reconciliation of Amendments 012–014 pending.
 
-**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent. Integrate product intent on separate explicit instruction; Specification and later outputs remain protected.
+**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. Discuss specification choices before editing the bilingual specification on separate explicit instruction; Plan and later outputs remain protected.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified. P07 applicable non-live verification and independent A36 drill passed for this release; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. New accepted changes are not integrated, implemented or deployed.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified. P07 applicable non-live verification and independent A36 drill passed for this release; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Amendment 013 is integrated in the bilingual intent. The new accepted changes are not integrated in Specification, implemented or deployed.
 
-**Next transition:** Intent → Specification after integration of 013 in both languages and explicit human authorization; 012 and 014 are pending Specification.
+**Next transition:** Specification → Plan after bilingual integration of 012–014, resolution of any material specification questions and explicit human authorization. Preserve the remaining applicable P08/P09 obligations.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -18,19 +18,20 @@
 |---|---|
 | OBS-005 and OBS-006, English and Japanese | Research disposition and user feedback |
 | doc/amend/012-*, 013-*, 014-* and Japanese counterparts | Frozen accepted decisions |
-| Existing doc/spec.md, doc/plan.md, their translations, guides, code and tests | Downstream baseline, not current write scope |
+| doc/intent.md, doc/ja/intent.md | Current authoritative product intent, including 013 |
+| Existing doc/plan.md, its translation, guides, code and tests | Downstream baseline, not current write scope |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and evidence to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — Intent integration pending
+## Outgoing artifacts — Specification reconciliation pending
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Integrate the authorized new probability-display need when instructed |
+| doc/spec.md, doc/ja/spec.md | Reconcile 012–014 with the current intent after discussion and explicit authorization to edit |
 | STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual stage and propagation status |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-This triage authorizes publishing the decisions and marker, not changing product intent in the same commit, modifying specification/plan/code, applying catalog values, enabling Discord permissions or changing the running service.
+The earlier triage authorized publication of decisions and the return stage. The subsequent explicit instruction authorized the now-completed intent integration and this transition to Specification. No specification edit, plan/code change, catalog application, change to Discord permissions or running service is authorized by the transition alone.
 
 ## Development Triage during P08 — 2026-12-18
 
@@ -39,13 +40,17 @@ This triage authorizes publishing the decisions and marker, not changing product
 - [013 — Game respawn probability](doc/amend/013-game-respawn-probability.md), accepted (OBS-006.3): allow players to see known game-defined appearance probability as optional catalog information, distinct from timer uncertainty; unknowns omitted from compact display, no guessed values. Informational only: no statistical calculation or effect on timer/notification/non-appearance logic. Source-aware data review and separately approved catalog application later; use the previously identified official source where applicable. Earliest affected stage Intent.
 - [014 — Inline boss actions](doc/amend/014-inline-boss-actions.md), accepted (OBS-006.4): direct boss-bound action access from a list row for defeat and non-appearance; per-row menu preferred if supported, row button opening the existing personal view acceptable. Preserve safety, permissions and personal/shared isolation; assess platform constraints, pagination and mobile rendering in Specification. Earliest affected stage Specification.
 
-No further Research cycles accepted; 012–014 are not yet integrated. The highest affected level is Intent because of 013. See the [amendment register](doc/amend/STATE.md). Preserve prior completed work and evidence rather than repeating unaffected stages.
+No further Research cycles accepted. The highest affected level was Intent because of 013; that return stage is now complete. See the [amendment register](doc/amend/STATE.md). Preserve prior completed work and evidence rather than repeating unaffected stages.
+
+## Intent integration outcome — 2026-12-18
+
+The developer explicitly authorized the discussed 013 integration and transition to Specification. Integrated the new player planning need directly in §§1, 3, 4.1, 6 and 7 of both intent versions: sourced optional game-defined appearance probability, distinct from timer uncertainty; unknown values omitted from the compact overview and never guessed; administrator maintenance; informational only, with no change to scheduling, warnings, provisional progression or non-appearance handling. Automatic acquisition and numerical probability calculation/prediction remain out of scope. The representation and applicability of ordinary versus initial post-maintenance probabilities, compact presentation, and row actions remain Specification decisions. Author self-review checked all accepted points and bilingual semantic/section parity; independent document review is not claimed. No new amendment or blocker at Intent. Neither the specification nor the running service or catalog has changed.
 
 ## Current operational and commissioning boundary
 
 The P08 upgrade and 011 catalog application are complete and independently evidenced for the deployed baseline, not a formal P08 gate pass. Direct search remains disabled: Message Content Intent and panel-only Manage Messages are not enabled. Coordinated target-guild player flows including live search/cleanup, safe synthetic reset and other required smoke checks are pending. A26 requires Irina's actual confirmation. The existing daily audit automation remains paused. These outstanding items must remain discoverable and be reconciled in the subsequent plan and verification/commissioning; no destructive test of genuine timers or extra staging instance. The triage does not authorize any additional live operation or invalidate already completed non-live checks for the unchanged deployed release. Future candidate changes require applicable fresh verification.
 
-The evidence below records earlier authorized work in chronological-reverse sections. It does not expand the active Intent write scope.
+The evidence below records earlier authorized work in chronological-reverse sections. It does not expand the active Specification write scope.
 
 ## Final independent recheck and P07 gate — 2026-12-18
 
