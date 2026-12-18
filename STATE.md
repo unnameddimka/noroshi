@@ -5,9 +5,9 @@
 **Initiation:** Development Triage, 2026-12-18; human developer approved the independent research and initial English intent.
 **Base:** `main` at `2ee82048f410d52a7aafa42712b974ee73de370d` (OBS-002.1/2.5, OBS-003.1; accepted 008–010).
 **Authorization:** On 2026-12-18 the human explicitly instructed this branch to autonomously run the full forward sequence up to **Research Triage** (correcting an initial reference to Development Triage). This grants Research Specification, Research Plan, Research Observations and arrival at Research Triage under METHODOLOGY §11.2, not decisions at that triage or export to development.
-**Active transition:** Research Intent → Research Specification; specification produced.
-**Active stage:** Research Specification — complete.
-**Next transition:** Research Specification → Research Plan (pre-authorized).
+**Active transition:** Research Specification → Research Plan; plan produced.
+**Active stage:** Research Plan — complete.
+**Next transition:** Research Plan → Research Observations (pre-authorized).
 
 ## Inputs — READ-ONLY
 
@@ -16,7 +16,8 @@
 
 ## Outputs
 
-- [Research specification](research/spec.md).
+- [Research specification](research/spec.md) — now read-only.
+- [Research plan](research/plan.md).
 - This branch-local state marker.
 
 ## Boundaries
