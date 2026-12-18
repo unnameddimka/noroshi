@@ -12,11 +12,11 @@
 
 **Transition authority:** Developer's explicit instruction on 2026-12-18 in this branch's research thread: proceed autonomously through the research cycle up to Research Triage, under METHODOLOGY §11.2. This authorizes Research Specification → Research Plan → Research Observations; stop for human decisions at Research Triage. No export or product amendment integration is authorized.
 
-**Active transition:** Research Plan → Research Observations.
+**Active transition:** Research Plan → Research Observations (completed).
 
-**Active stage:** Research Observations — investigation in progress.
+**Active stage:** Research Observations — completed; at Research Triage gate, awaiting human decisions.
 
-**Next transition:** Research Triage after publishing observations. Human decisions required; the autonomous sequence stops at that gate.
+**Next transition:** Research Observations → Research Triage. Human decision required about disposition, further research and any development observation export; no downstream authorization is inferred.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -25,10 +25,19 @@
 - [research/plan.md](research/plan.md): published, P1–P4.
 - Base product intent, specification, plan, source, development observations and decisions; METHODOLOGY.md and AGENTS.md.
 
-## Outgoing artifacts — current stage
+## Outgoing artifacts — completed research sequence
 
-- `research/obs/`: internal findings, evidence and uncertainties.
+- [research/obs/001-purple-talk-interface-and-permission.md](research/obs/001-purple-talk-interface-and-permission.md): published at `e5d441b02065ce3673d576f30bcad4af3b4a81ac`; all six questions assessed, including unresolved interface/permission limitations.
 - STATE.md: branch-local factual status and authority marker.
+
+## Findings and Research Triage gate
+
+- Japanese official guides confirm linked human chat and clan information for Lineage2M; exact target-server behavior untested.
+- NC has a public developer program, but the inspected Lineage2M catalog documents market/item/server data, not a supported chat bot/API, relay or acknowledgement interface. This is a bounded negative search result.
+- Readable Japanese service terms document account, external-tool, privacy and cross-border risks. The full latest revision and individual service rules were not readable; no permission for a third-party chat bridge established.
+- No live tests, accounts, API calls or prototypes. Separate manual report UI is a conditional partial alternative; no approved architecture or product decision.
+- Recommendation for human triage: suspend the literal integration pending authoritative provider clarification, or complete/terminate if enough is known. Decide separately whether an alternative warrants further research and whether to export a development observation. No export or product amendment created.
+- No material changes in main to import at the last comparison immediately before observation publication. No blocking research-contract amendment identified; remaining unknowns are triage inputs, not verified capability.
 
 ## Scope and boundaries
 
