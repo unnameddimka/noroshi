@@ -1,11 +1,11 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Implementation → Verification
-**Active stage:** Verification (P07 recheck of the corrected candidate and remaining P07 work)
-**Transition authority:** Human developer, 2026-12-18: explicit instruction "Authorize P07 recheck" after the correction report for REV-006–010.
-**Work status:** Claude corrected REV-006–010 (Fixed, none disputed); corrected candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` and its image are the subject of the recheck (see Correction outcome). Independent recheck has not started. OBS-005 awaits the human's Development Triage; it does not block verification.
-**Next transition:** On human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals or transferred observations require it. No live guild access, credential handling, catalog execution, deployment or host change is authorized.
+**Active transition:** Verification → Implementation
+**Active stage:** Implementation — bounded correction of remaining REV-007 and new REV-011
+**Transition authority:** Human developer, 2026-12-18: explicitly instructed publication of the independent recheck, return to Implementation and push.
+**Work status:** Candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` did not pass P07. REV-006/008/009/010 independently Verified; the original concurrent-control race in REV-007 is fixed but its remaining failure/supersession race is Open. REV-011 (user-query cleanup racing panel relocation) is Open. Both remaining findings are High. OBS-005 awaits Development Triage and does not block this correction round.
+**Next transition:** Implementation → Verification only on explicit human authorization after both corrections and candidate evidence. P07 must pass before any separately authorized Deployment (P08). No live guild access, credential handling, catalog execution, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -13,24 +13,40 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current product purpose, 008 integrated |
 | doc/spec.md, doc/ja/spec.md | Current contract with 008–010 integrated; 55 acceptance criteria |
-| doc/plan.md, doc/ja/plan.md | Remaining work; P07 defines this stage |
+| doc/plan.md, doc/ja/plan.md | Remaining work; existing R07–R10/P07 scope |
 | Numbered amendment decision records (doc/amend/, doc/ja/amend/) | Frozen decisions, read-only |
 | OBS-002–OBS-005 in doc/obs/ and doc/ja/obs/ | User feedback and transferred research evidence; OBS-005 awaits Development Triage |
-| Corrected candidate `2cd48b5` with its source, tests (including test-only `4547ac8`), migrations, configuration, packaging, image and the R10 guides | Subject of verification; exact identity in Correction outcome |
-| Candidate `1c6ff93`, prior review, implementation and operational evidence | Historical baseline; outstanding checks retained below |
+| [Review 002](doc/review/002-candidate-1c6ff93.md), [Japanese counterpart](doc/ja/review/002-candidate-1c6ff93.md) | Independent recheck and both open findings; reviewer findings read-only |
+| Corrected candidate `2cd48b5` and test-only `4547ac8` | Baseline; exact identity below |
+| Prior review, implementation and operational evidence | Preserve the verified corrections and outstanding checks |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Verification work
+## Outgoing artifacts — READ-WRITE within authorized Implementation work
 
 | Artifact | Role |
 |---|---|
-| doc/review/, doc/ja/review/ | Recheck of REV-006–010 in Review 002 and any new review round; preserve findings, implementer responses and earlier rounds |
-| Verification evidence and STATE.md factual progress | Evidence mapping for the 55 acceptance criteria with command and commit/image identity; checks assigned to commissioning; blockers; transitions on human authorization |
-| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status |
-| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
-| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
+| Source, tests, configuration and packaging | Bounded correction of REV-007 and REV-011, affected regressions only |
+| doc/operations.md, doc/ja/operations.md, doc/user-guide.md, doc/ja/user-guide.md | Only if corrections affect guidance; maintain bilingual equivalence |
+| doc/review/002-candidate-1c6ff93.md, doc/ja/review/002-candidate-1c6ff93.md | Append implementer responses and evidence only; do not rewrite reviewer findings or mark Verified |
+| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual correction progress, tests, exact candidate/image, remaining blockers |
+| doc/obs/, doc/ja/obs/ | Further observations if discovered, according to normal publication authorization; not changes to active contracts |
 
-P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation, the corrections and the guides and does not mark its own work or findings Verified. Further corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, Discord application setting, credential handling, catalog execution, production deployment or infrastructure change is authorized. Do not create a second staging instance. The human decides whether to initiate triage of observations; published unresolved amendment proposals follow the current methodology. Do not advance to Deployment without human direction.
+Claude is authorized to correct the remaining REV-007 and REV-011 under the existing specification, add deterministic regressions, execute full applicable lint/type/unit/integration/contract/container checks and publish a single corrected candidate through the established CI/image pipeline. Preserve all earlier Verified findings and their tests. No separate approval for internal correction tasks is required within this bounded round. For scope changes and upstream defects use the normal discussion/authorization rule. Do not edit intent, specification, plan, frozen amendment records, methodology or project rules. Claude may report Fixed or Disputed with evidence; only ChatGPT as independent reviewer may mark Verified. Do not mark the P07 gate passed, alter the stage, perform live changes or deploy without the human's authorization.
+
+## Independent recheck outcome — Review 002, 2026-12-18
+
+P07 recheck was authorized after the first correction round (`cb0f01d` state marker). ChatGPT checked candidate `2cd48b5` against the governing contracts and reproduced scenarios using actual Tracker with temporary SQLite 3.55.0, or exact candidate DirectSearch, Scheduler and DiscordGateway code with synthetic doubles and deterministic asyncio barriers. No live access. CI logs: [50291534540](https://github.com/unnameddimka/noroshi/actions/runs/50291534540) confirmed 656 non-container and 6 container tests, lint/types and correct image digest; test-only `4547ac8` CI [50292665199](https://github.com/unnameddimka/noroshi/actions/runs/50292665199) confirmed 658 tests and successful jobs.
+
+| Finding | Status | Result / required correction |
+|---|---|---|
+| REV-006 | Verified | Same-requester concurrent sends now leave one active session. |
+| REV-007 | Open (High) | Parallel click now opens once, but A's failed response can restore its obsolete session after newer B was successfully consumed. Retain ownership/generation across in-flight claims and prevent obsolete restoration. |
+| REV-008 | Verified | Recovery cycle uses post-edit D, including clearing to default. |
+| REV-009 | Verified | Changed cycle preview now refreshes; a new confirmation is required. |
+| REV-010 | Verified | Off-panel and permission-denied messages are not read. |
+| REV-011 | Open (High) | A panel relocation committed while fetch_message awaits can lead to deletion in the old channel. Coordinate relocation and final scoped deletion, retaining bounded work outside DB transactions. |
+
+The two open defects are in the existing accepted product contract, with no new amendment or product decision. The developer approved publication of this recheck and return to Implementation for these two findings. Full independent locked regression, image pull/execution, independent A36 image/Compose drill, all 55 criteria evidence mapping and remaining P07 security/operational review are not complete. Preserve prior evidence and separate P08 and P09 obligations; OBS-005 remains pending Development Triage. Amendment 011 remains a separately authorized P08 operator work item, not an implementation correction. No live data, credentials, permissions, infrastructure or deployment changes performed.
 
 ## Correction outcome — REV-006–010, 2026-12-18
 

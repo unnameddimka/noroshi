@@ -4,7 +4,8 @@
 **Date:** 2026-12-18.  
 **Reviewed commit:** `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0`.  
 **Candidate image:** `ghcr.io/unnameddimka/noroshi@sha256:7a7f3740cba3378ac87e8ae129930d59567bdba44d758fc49a847663b0b31a9c`.  
-**Disposition:** P07 not passed; four High (P1) and one Medium (P2) findings Open. Return to Implementation on the developer's explicit authorization. No new amendment or deployment authorization.
+**Initial disposition:** P07 not passed; four High (P1) and one Medium (P2) findings Open. Return to Implementation on the developer's explicit authorization. No new amendment or deployment authorization.
+**Current disposition (recheck of `2cd48b5`):** REV-006/008/009/010 Verified; REV-007 remains Open; new REV-011 Open (both High). P07 not passed. See the independent recheck below.
 
 ## Evidence and scope
 
@@ -21,7 +22,7 @@ High findings block release; Medium requires correction or explicit documented d
 
 ### REV-006 — Concurrent queries from one requester create multiple active replies
 
-**Severity:** High (P1). **Status:** Open. **Contract:** §3.5; A52–A53; Amendment 010.  
+**Severity:** High (P1). **Status:** Verified. **Contract:** §3.5; A52–A53; Amendment 010.  
 **Location:** `src/noroshi/discord_adapter/search.py:167–238` (`_answer`, `_supersede`).
 
 The old session is superseded before the awaited Discord send, whereas the new session and requester mapping are installed only after the send completes. Two distinct matching messages from the same member may both pass supersession with no previous session. Both then become active, with only one tracked by `_by_requester`.
@@ -47,7 +48,7 @@ Both control handlers can read the same session and pass requester/expiry checks
 
 ### REV-008 — Recovering UNRESOLVED while editing D initializes the new cycle with the old delay
 
-**Severity:** High (P1). **Status:** Open. **Contract:** §§2.1, 2.3; A48, A50; Amendment 008.  
+**Severity:** High (P1). **Status:** Verified. **Contract:** §§2.1, 2.3; A48, A50; Amendment 008.  
 **Location:** `src/noroshi/application/tracker.py:245–280` (`edit`).
 
 When setting a known initial delay for an unresolved boss, edit inserts a new cycle using `self._delay(boss)` before applying the edited definition. If the same /edit changes or clears the reporting delay override D, the newly created cycle snapshots the old D. Later edits must not change existing cycles' frozen deadlines, but this is a newly created cycle and must use the effective new value.
@@ -60,7 +61,7 @@ When setting a known initial delay for an unresolved boss, edit inserts a new cy
 
 ### REV-009 — Maintenance confirmation accepts a changed cycle preview
 
-**Severity:** High (P1). **Status:** Open. **Contract:** §2.3; A47, A49; Amendment 008.  
+**Severity:** High (P1). **Status:** Verified. **Contract:** §2.3; A47, A49; Amendment 008.  
 **Location:** `src/noroshi/application/tracker.py:310–335,797–828`, `src/noroshi/application/model.py` (MaintenanceReset fingerprint); `tests/integration/test_maintenance_reset.py` (`test_a49_automatic_advancement_alone_does_not_invalidate_the_preview`).
 
 The reset fingerprint binds only last reset anchor, active boss IDs and human revisions. An automatic advancement changes a boss's cycle revision and displayed old estimate without changing human_revision. The confirmation still matches and resets without showing the new old value or requesting renewed confirmation. The specification expressly requires relevant boss/cycle revisions and renewed confirmation when the preview changes. The exception for pending player actions in §3.4 is not an exception for an administrative bulk reset. The existing named test intentionally asserts the opposite behavior.
@@ -73,7 +74,7 @@ The reset fingerprint binds only last reset anchor, active boss IDs and human re
 
 ### REV-010 — Off-panel content is inspected before the scope check
 
-**Severity:** Medium (P2). **Status:** Open. **Contract:** §3.5; A54; Amendment 010.  
+**Severity:** Medium (P2). **Status:** Verified. **Contract:** §3.5; A54; Amendment 010.  
 **Location:** `src/noroshi/discord_adapter/search.py:62–84,142–183` (`query_of`, `on_message`, `_answer`).
 
 `on_message` calls query_of first. For a human's ordinary message in any text channel of the configured guild, query_of reads, trims, length-checks and pattern-matches message.content before _answer checks the current panel channel and required permissions. The specification requires that off-panel contents delivered by Message Content be discarded before processing. No persistence, logging or matching against the boss catalog outside that channel was observed; the finding is the ordering of content inspection and scope/permission gating.
@@ -96,3 +97,49 @@ All five findings are accepted and marked Fixed by the implementer; none is disp
 - Local: ruff and mypy clean; 656 unit, integration and contract tests at `2cd48b5`, 658 with `4547ac8`; 656 also on the base image's SQLite 3.46.1; 6 container tests on the published image (amd64). Isolated upgrade from the `c4b8ac3` image (schema 2) to this image, refusal by the older image, pre-migration restore and second upgrade repeated with synthetic data and no network. No schema, configuration or guide change was needed.
 
 This is implementer evidence. Verified status, the remaining P07 checks, P08 live checks and P09 acceptance remain with independent Verification and the later stages.
+
+## Independent recheck — corrected candidate 2cd48b5, 2026-12-18
+
+**Reviewer:** ChatGPT. **Candidate:** `2cd48b5f6e578151079ec3492efa32d62d5d5cc8`, selected digest `sha256:364e418aaad2724a341611f81df175ec847a3fa2b83eca33f4cf2f7634888001`. The later `4547ac8d3d49c9be56e2e1bed7a0ce02bf513431` is test-only. Reviewed the exact correction delta in source and new tests against the accepted specification. Independent CI log inspection confirms [50291534540](https://github.com/unnameddimka/noroshi/actions/runs/50291534540): 656 non-container and 6 container tests, lint/format and mypy, publication of the above digest; [50292665199](https://github.com/unnameddimka/noroshi/actions/runs/50292665199) on `4547ac8`: 658 non-container tests, all jobs successful. CI results are not local independent suite or container execution.
+
+| Finding | Independent recheck |
+|---|---|
+| REV-006 | Verified. Executed candidate DirectSearch with synthetic messages/Discord doubles and a deterministic barrier holding both sends; one active session (reply ID 102), not two. Ownership is reserved before awaiting send. |
+| REV-007 | Open. Original parallel-click scenario now opens once and registers one query cleanup. A distinct failure/supersession interleaving still restores an obsolete session (below). |
+| REV-008 | Verified. Actual Tracker with temporary SQLite 3.55.0 and fake clock: simultaneously setting D=120 and a known initial delay from D=30 gives effective and cycle D=120. Clearing D=120 in the same recovery gives effective and cycle D=30 (default). Post-edit delay is used for the newly inserted cycle. |
+| REV-009 | Verified. Actual Tracker, same original fake-clock scenario: revision 1 → 2 after 60 seconds; confirmation returns a refreshed preview/new token, zero applied resets until re-confirmed; then exactly one reset applies. |
+| REV-010 | Verified. Executed candidate DirectSearch with instrumented content accessor; neither an off-panel ordinary message nor a panel message lacking Manage Messages had its content read. |
+
+The focused execution used exact fetched candidate code, fully synthetic identities and minimal doubles for Discord; no production or live Discord access. Full independent locked regression, image pull/execution, independent A36 image/Compose drill, all 55 criteria evidence mapping and remaining security/operational review are still outstanding. Preserve earlier evidence; no new problem with the domain/migration corrections was identified.
+
+### Recheck of REV-007 — Remaining failure recovery race (Open)
+
+**Severity:** High (P1). **Contract:** §3.5, A52–A53; Amendment 010.  
+**Location in 2cd48b5:** `src/noroshi/discord_adapter/search.py:247–267,272–317`, especially `_give_back`.
+
+The original simultaneous selection race is fixed by the second active-session check and synchronous claim; however, _give_back only checks that there is no *currently active* requester mapping. It does not distinguish "no newer request ever accepted" from "a newer request has been accepted and already consumed/removed". The latter must not permit recovery of an obsolete reply.
+
+**Independent reproduction:** execute actual candidate DirectSearch with minimal tracker/Discord doubles, a fake clock and asyncio events:
+
+1. Same requester sends matching query A (source ID 20); its reply is active.
+2. Select A. The claim removes A from the active mappings; block its private response, arranged to fail.
+3. The requester sends matching query B (source ID 21); B becomes active. Select B and successfully complete the private response, leaving no active mapping. B's query cleanup is registered.
+4. Release A's failed response. _give_back restores A because the requester map is empty. Observed `active(A.token) is A` = true.
+5. The obsolete A reply is now actionable. Selecting it successfully appends A's query to cleanup (observed source IDs [21, 20]). This contradicts the supersession requirement; an already obsolete reply can revive after a newer search was completed.
+
+**Requested correction:** retain bounded requester/session ownership or a monotonic request-generation marker for the duration of a claimed in-flight response, sufficient to distinguish a newer accepted search even after its active session is gone. Restore only a still-current, unexpired, eligible session; never resurrect a superseded one. Keep per-requester isolation, single-consumption rules, bounded memory and cleanup semantics. Add a deterministic test with A's response failing *after* B has been successfully consumed, as distinct from the existing test where B remains active. Cover B's failed/expired/superseded paths as relevant, no newer request (retry remains possible), and ensure no deletion of an abandoned query as a result of restoration. No new product decision.
+
+### REV-011 — Query deletion can race panel relocation
+
+**Severity:** High (P1). **Status:** Open. **Contract:** §3.5, A53–A54; Amendment 010.  
+**Location in 2cd48b5:** `src/noroshi/workers/scheduler.py:193–201` (`_delete_query`), `src/noroshi/discord_adapter/gateway.py:149–176` (`delete_member_query`).
+
+The scheduler reads the current panel channel/generation before invoking the gateway. The gateway checks permissions and awaits fetch_message, then checks the fetched message's author/type/edit/pin and deletes it. A relocation may commit while the fetch is in progress. No final panel-scope check or coordination with the relocation protects the ensuing delete, even if the old channel has retained permissions. The specification explicitly forbids deleting the user query if its channel is no longer the designated panel; its documented residual race concerns Discord's lack of atomic edit/pin compare-and-delete, not an internally controlled relocation.
+
+**Independent reproduction:** execute actual candidate Scheduler._delete_query and DiscordGateway.delete_member_query with minimal doubles. Create a qualifying recorded query (channel 3, generation 1, source ID 20, unchanged/unpinned and with sufficient permissions); start cleanup and block fetch_message at an asyncio event after the scheduler's settings read. Change current panel to channel 4, generation 2 before releasing the fetch. The gateway deleted message (3, 20) despite the new current panel being 4. No live Discord message was used.
+
+**Requested correction:** coordinate the final panel channel/generation validation and targeted user-message deletion with the panel relocation operation, so a committed move before deletion makes the query ineligible. A recheck after fetch is necessary; ensure no unprotected await between the final local scope check and deletion initiation that permits a committed relocation to make it stale. Use bounded synchronization (or equivalent ordering) outside SQLite transactions, do not hold open database transactions across Discord I/O, and preserve independent scheduling/notification progress and safe failure behavior. Keep the existing final author/edit/pin checks, permissions, durable identity and documented unavoidable Discord in-flight limitation. Do not prohibit cleanup of the bot's own recorded temporary reply after relocation. Regression: deterministic relocation during fetch, relocation before cleanup, normal confirmed query deletion, and failure/timeout with no unrelated deletions. This is a defect in the existing contract, not an amendment.
+
+## Recheck disposition and next step
+
+The developer authorized publishing this recheck and returning to Implementation for the two open findings REV-007 and REV-011. Four Verified findings remain verified for `2cd48b5`; preserve their regression tests and recheck affected behavior in the next candidate. Claude is to correct only the two remaining findings and necessary affected code/tests/guides, rerun applicable full checks, record bilingual responses and exact candidate/image evidence. No new amendment. P07 cannot pass until independent recheck and remaining P07 work are completed. Do not alter the accepted contracts, access live data, execute 011 catalog reconciliation, deploy, or move to the next stage without explicit developer authorization.
