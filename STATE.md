@@ -12,21 +12,22 @@
 
 **Transition authority:** Developer's explicit instruction on 2026-12-18 in this branch's research thread: proceed autonomously through the research cycle up to Research Triage, under METHODOLOGY §11.2. This authorizes Research Specification → Research Plan → Research Observations; stop for human decisions at Research Triage. No export or product amendment integration is authorized.
 
-**Active transition:** Research Specification → Research Plan.
+**Active transition:** Research Plan → Research Observations.
 
-**Active stage:** Research Plan — in progress.
+**Active stage:** Research Observations — investigation in progress.
 
-**Next transition:** Research Plan → Research Observations, within the authorized sequence after plan publication if no blocking inconsistency is discovered.
+**Next transition:** Research Triage after publishing observations. Human decisions required; the autonomous sequence stops at that gate.
 
 ## Incoming artifacts — READ-ONLY
 
 - [research/intent.md](research/intent.md).
 - [research/spec.md](research/spec.md): published, defines Q1–Q6.
+- [research/plan.md](research/plan.md): published, P1–P4.
 - Base product intent, specification, plan, source, development observations and decisions; METHODOLOGY.md and AGENTS.md.
 
 ## Outgoing artifacts — current stage
 
-- `research/plan.md`: research methods, sources, and stopping rules.
+- `research/obs/`: internal findings, evidence and uncertainties.
 - STATE.md: branch-local factual status and authority marker.
 
 ## Scope and boundaries
