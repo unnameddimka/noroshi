@@ -28,6 +28,7 @@
 ## Outgoing artifacts — completed research sequence
 
 - [research/obs/001-purple-talk-interface-and-permission.md](research/obs/001-purple-talk-interface-and-permission.md): published at `e5d441b02065ce3673d576f30bcad4af3b4a81ac`; all six questions assessed, including unresolved interface/permission limitations.
+- [research/obs/002-user-platform-and-account-risk.md](research/obs/002-user-platform-and-account-risk.md): additional user feedback received at the triage gate (primary iPhone play, Windows secondary characters; unwillingness to risk account sanctions).
 - STATE.md: branch-local factual status and authority marker.
 
 ## Findings and Research Triage gate
@@ -36,6 +37,7 @@
 - NC has a public developer program, but the inspected Lineage2M catalog documents market/item/server data, not a supported chat bot/API, relay or acknowledgement interface. This is a bounded negative search result.
 - Readable Japanese service terms document account, external-tool, privacy and cross-border risks. The full latest revision and individual service rules were not readable; no permission for a third-party chat bridge established.
 - No live tests, accounts, API calls or prototypes. Separate manual report UI is a conditional partial alternative; no approved architecture or product decision.
+- ROBS-002 records that Irina does not want to risk her account, plays primarily on an iPhone and uses Windows for secondary characters. Windows overlay alternatives do not address her primary-device workflow; any further alternative must be evaluated against the actual iPhone workflow.
 - Recommendation for human triage: suspend the literal integration pending authoritative provider clarification, or complete/terminate if enough is known. Decide separately whether an alternative warrants further research and whether to export a development observation. No export or product amendment created.
 - No material changes in main to import at the last comparison immediately before observation publication. No blocking research-contract amendment identified; remaining unknowns are triage inputs, not verified capability.
 
