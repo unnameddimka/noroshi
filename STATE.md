@@ -1,32 +1,51 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Verification → Deployment
-**Active stage:** Deployment (P08, controlled commissioning)
-**Transition authority:** Human developer, 2026-12-18: explicitly directed preparing and deploying the candidate.
-**Work status:** Final independent recheck: REV-007 and REV-011 Verified, REV-006/008/009/010 remain Verified. P07 applicable non-live gate passed; see [Review 003](doc/review/003-p07-verification-47efe6b.md) and its [Japanese counterpart](doc/ja/review/003-p07-verification-47efe6b.md). Exact release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`. A36 independent isolated Compose drill succeeded. Target upgraded and healthy on the selected image; authorized 011 catalog reconciliation applied and verified. P08 remains active: Message Content Intent and panel-only Manage Messages are not enabled, so direct search remains disabled; actual coordinated live/synthetic smoke and formal commissioning evidence are incomplete. Existing daily audit instructions include Noroshi but the automation remains paused. OBS-005 awaits human Development Triage, not a blocker.
-**Next transition:** P08 → P09 only after actual target commissioning and required live evidence; otherwise follow the authorized correction/amendment cycle. P09 A26 requires Irina's actual confirmation.
+
+**Active transition:** Needs → Intent (return from Development Triage during P08)
+
+**Active stage:** Intent — integration of Amendment 013 pending.
+
+**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent. Integrate product intent on separate explicit instruction; Specification and later outputs remain protected.
+
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified. P07 applicable non-live verification and independent A36 drill passed for this release; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. New accepted changes are not integrated, implemented or deployed.
+
+**Next transition:** Intent → Specification after integration of 013 in both languages and explicit human authorization; 012 and 014 are pending Specification.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md; doc/spec.md, doc/ja/spec.md; doc/plan.md, doc/ja/plan.md | Accepted purpose, contract, P08/P09 scope and 55 acceptance criteria |
-| doc/amend/, doc/ja/amend/ numbered decisions; OBS-002–005 | Frozen decisions, source evidence and pending triage |
-| Candidate `47efe6b`, digest above, operations/user guides (EN/JA), Reviews 001–003 | Selected tested release and verification evidence |
-| Existing target instance, actual authorized catalog, application and host configuration | Read only until relevant authorized operational boundary |
+| OBS-005 and OBS-006, English and Japanese | Research disposition and user feedback |
+| doc/amend/012-*, 013-*, 014-* and Japanese counterparts | Frozen accepted decisions |
+| Existing doc/spec.md, doc/plan.md, their translations, guides, code and tests | Downstream baseline, not current write scope |
+| Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and evidence to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized P08
+## Outgoing artifacts — Intent integration pending
 
 | Artifact | Role |
 |---|---|
-| Target operational configuration, existing single container and persistent state | Selected upgrade complete; current single instance, protected persistent state; no second staging instance |
-| 011 protected operational evidence | Approved and applied through the bounded existing admin edit operation; protected evidence and pre-application backup; no sensitive data in Git |
-| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Actual deployment and commissioning status; no retroactive evidence claims |
-| doc/review/, doc/ja/review/, doc/obs/, doc/ja/obs/ | Actual independent evidence or observations as warranted |
+| doc/intent.md, doc/ja/intent.md | Integrate the authorized new probability-display need when instructed |
+| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual stage and propagation status |
+| doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-P08 follows the plan. No production test reset, wholesale catalog replacement, unapproved credential/permission change, historical data rewind or unrelated infrastructure change. Gate requires actual live/target evidence and human direction for subsequent transition. Formal A26 acceptance is not established.
+This triage authorizes publishing the decisions and marker, not changing product intent in the same commit, modifying specification/plan/code, applying catalog values, enabling Discord permissions or changing the running service.
+
+## Development Triage during P08 — 2026-12-18
+
+- [OBS-005](doc/obs/005-purple-reporting-feasibility.md): concluded without an amendment. No safe, practical, permitted PURPLE integration has been demonstrated, and Irina does not accept account risk. Retain the Discord workflow, defer unofficial integration and any separate reporting platform. Negative feasibility evidence is a valid research result, not proof of impossibility. No new Research authorized.
+- [012 — Compact mobile overview](doc/amend/012-compact-mobile-overview.md), accepted (OBS-006.1–2): compact rows with name and time primary, JST and calendar-date grouping, concise unambiguous probable marker/legend, detailed parameters in individual view, retain status distinctions and pagination. Keep nearest-only /next and use /list for planning; no separate horizon command. Refines 009. Earliest affected stage Specification.
+- [013 — Game respawn probability](doc/amend/013-game-respawn-probability.md), accepted (OBS-006.3): allow players to see known game-defined appearance probability as optional catalog information, distinct from timer uncertainty; unknowns omitted from compact display, no guessed values. Informational only: no statistical calculation or effect on timer/notification/non-appearance logic. Source-aware data review and separately approved catalog application later; use the previously identified official source where applicable. Earliest affected stage Intent.
+- [014 — Inline boss actions](doc/amend/014-inline-boss-actions.md), accepted (OBS-006.4): direct boss-bound action access from a list row for defeat and non-appearance; per-row menu preferred if supported, row button opening the existing personal view acceptable. Preserve safety, permissions and personal/shared isolation; assess platform constraints, pagination and mobile rendering in Specification. Earliest affected stage Specification.
+
+No further Research cycles accepted; 012–014 are not yet integrated. The highest affected level is Intent because of 013. See the [amendment register](doc/amend/STATE.md). Preserve prior completed work and evidence rather than repeating unaffected stages.
+
+## Current operational and commissioning boundary
+
+The P08 upgrade and 011 catalog application are complete and independently evidenced for the deployed baseline, not a formal P08 gate pass. Direct search remains disabled: Message Content Intent and panel-only Manage Messages are not enabled. Coordinated target-guild player flows including live search/cleanup, safe synthetic reset and other required smoke checks are pending. A26 requires Irina's actual confirmation. The existing daily audit automation remains paused. These outstanding items must remain discoverable and be reconciled in the subsequent plan and verification/commissioning; no destructive test of genuine timers or extra staging instance. The triage does not authorize any additional live operation or invalidate already completed non-live checks for the unchanged deployed release. Future candidate changes require applicable fresh verification.
+
+The evidence below records earlier authorized work in chronological-reverse sections. It does not expand the active Intent write scope.
 
 ## Final independent recheck and P07 gate — 2026-12-18
 
@@ -38,7 +57,7 @@ See [Review 002](doc/review/002-candidate-1c6ff93.md) and [Review 003](doc/revie
 - Existing one instance upgraded on Hetzner, source `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, immutable image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`; exact prior image recorded in Review 003. Prior configuration preserved; new Compose and bilingual operations guides installed. Existing volume, guild, resource/log limits and secret paths retained. Validated manual schema-2 backup and application-generated pre-migration backup, migration 3/4 successful, database integrity and foreign-key checks passed, 50 timers restored with zero automatic advancements.
 - 011 applied after migration using a separate verified schema-4 backup, stopped bot, network-isolated one-off operator process with application database lock, and the same validated `Tracker.edit` used for admin edits (no direct SQL writes; non-Discord audit actor sentinel 0 and negative unique operator interaction IDs). 15 ordinary intervals and 25 initial delays on 31 definitions updated; other definitions and fields, cycle IDs/history, delivery records, maintenance reset records, feedback cleanup, guild settings and existing audit/processed records unchanged. All intended field values and 25 unknown initial delays verified, 31 audit entries and idempotency records verified, integrity and foreign keys clean. Service restarted and healthy, no reset or restoration of real data.
 - Checked actual guild read-only: 26 registered guild commands, bot-owned pinned dashboard present, panel view/send/history and notification view/send available; role optional and unconfigured. Health report: gateway/worker current, database OK, notifications/dashboard configured, command registration true, no backup/dashboard problem; restart count zero. UID/GID 10001, read-only root, no public ports, no privileged mode, 256 MiB/0.5 CPU/64 PIDs, 10 MiB x 5 logs, token 0400 owned by runtime user and backup directory 0700. Other running services unaffected. Updated daily read-only infrastructure audit prompt to include Noroshi health, resources/logs and backup age/integrity; existing automation is paused and was not re-enabled.
-- **Outstanding commissioning:** direct search disabled because Discord application Message Content Intent is off and the bot lacks Manage Messages in the panel. It has neither guild-wide Manage Messages nor Administrator; preserve that least privilege. Owner must enable intent and panel-only override, then enable switch and conduct coordinated live search/cleanup smoke. Other plan §5 live scenarios (including safe synthetic reset, both command paths and player flows) still require coordination; do not use genuine timers for destructive test reset. A26 and formal handover pending Irina's actual confirmation. Do not mark P08 gate passed; no new observation/amendment required for this setup prerequisite. OBS-005 remains pending human triage.
+- **Outstanding commissioning:** direct search disabled because Discord application Message Content Intent is off and the bot lacks Manage Messages in the panel. It has neither guild-wide Manage Messages nor Administrator; preserve that least privilege. Owner must enable intent and panel-only override, then enable switch and conduct coordinated live search/cleanup smoke. Other plan §5 live scenarios (including safe synthetic reset, both command paths and player flows) still require coordination; do not use genuine timers for destructive test reset. A26 and formal handover pending Irina's actual confirmation. Do not mark P08 gate passed; no new observation/amendment required for this setup prerequisite. OBS-005 was pending human triage at that time; see the subsequent Development Triage decision above.
 
 ## Correction outcome — REV-007 and REV-011, 2026-12-18
 
@@ -63,7 +82,7 @@ P07 recheck was authorized after the first correction round (`cb0f01d` state mar
 | REV-010 | Verified | Off-panel and permission-denied messages are not read. |
 | REV-011 | Open (High) | A panel relocation committed while fetch_message awaits can lead to deletion in the old channel. Coordinate relocation and final scoped deletion, retaining bounded work outside DB transactions. |
 
-The two open defects are in the existing accepted product contract, with no new amendment or product decision. The developer approved publication of this recheck and return to Implementation for these two findings. Full independent locked regression, image pull/execution, independent A36 image/Compose drill, all 55 criteria evidence mapping and remaining P07 security/operational review are not complete. Preserve prior evidence and separate P08 and P09 obligations; OBS-005 remains pending Development Triage. Amendment 011 remains a separately authorized P08 operator work item, not an implementation correction. No live data, credentials, permissions, infrastructure or deployment changes performed.
+The two open defects are in the existing accepted product contract, with no new amendment or product decision. The developer approved publication of this recheck and return to Implementation for these two findings. Full independent locked regression, image pull/execution, independent A36 image/Compose drill, all 55 criteria evidence mapping and remaining P07 security/operational review are not complete. Preserve prior evidence and separate P08 and P09 obligations; OBS-005 was pending Development Triage at that time; see the subsequent decision above. Amendment 011 remains a separately authorized P08 operator work item, not an implementation correction. No live data, credentials, permissions, infrastructure or deployment changes performed.
 
 ## Correction outcome — REV-006–010, 2026-12-18
 
@@ -89,7 +108,7 @@ P07 was authorized after R07–R10 by the human developer (`b1f3cf8` state marke
 
 All five are Open. REV-006–009 were independently reproduced (search with minimal doubles and deterministic barriers, reset with actual Tracker and temporary SQLite); REV-010 is static. Independently inspected CI logs: 632 non-container and 6 container tests passed; candidate digest and publication succeeded. Six isolated migration test scenarios executed directly on SQLite 3.55.0 passed, including upgrade/data preservation, old-schema refusal, restoration and transaction rollback. Full independent regression, image pull/execution, A36 independent image/Compose drill, full acceptance mapping and remaining P07 security/operational review are not complete. Preserve prior verification evidence; do not claim readiness based on this partial evidence.
 
-OBS-005 remains pending Development Triage, not a change to the accepted scope. Amendment 011 remains a separately authorized P08 operator work item, not an implementation correction. No live guild/data/host changes or deployment performed.
+OBS-005 was pending Development Triage at that time, not a change to the accepted scope; see the subsequent decision above. Amendment 011 remains a separately authorized P08 operator work item, not an implementation correction. No live guild/data/host changes or deployment performed.
 
 ## Implementation outcome — R07–R10, 2026-12-18
 
@@ -110,7 +129,7 @@ Claude completed R07–R10 sequentially within the authorized stage. No producti
 - **Guidance:** `doc/operations.md` §§2–5, 7, 9 and `doc/user-guide.md` §§2, 4, 6–7 with Japanese counterparts: search setup and removal, panel-only Manage Messages, the reset, a bounded catalog-reconciliation procedure through admin commands (no importer; 011 execution remains P08 and separately authorized), migrations and rollback, limits.
 - **Known limitations:** a reset cannot recall an alert already in flight for a changed boss; there is no reset undo. Search controls are in memory and expire on restart or relocation. Discord has no conditional delete, so an edit or pin between the final check and deletion of a selected query cannot be excluded; query deletion gives up after 10 failed attempts and leaves the message. Images before this candidate refuse the migrated database; rollback past it requires the pre-migration backup.
 - **Not covered:** A26, every live aspect (registration in the target guild, Message Content and Manage Messages commissioning, live search and reset smoke), arm64 execution, independent review and the 011 catalog delta.
-- **Observations:** [OBS-005](doc/obs/005-purple-reporting-feasibility.md) was transferred to main at `db128f4` during this stage (PURPLE reporting research; negative feasibility finding). It states that it does not block current implementation or verification and awaits Development Triage by the human; it did not affect R07–R10. No new observation or amendment arose from the implementation.
+- **Observations:** [OBS-005](doc/obs/005-purple-reporting-feasibility.md) was transferred to main at `db128f4` during this stage (PURPLE reporting research; negative feasibility finding). It states that it does not block current implementation or verification and awaited Development Triage by the human at that time; it did not affect R07–R10. See the subsequent triage decision above. No new observation or amendment arose from the implementation.
 - **Blockers:** none known for P07.
 
 ## Intent integration outcome — 2026-12-18
@@ -148,7 +167,9 @@ The developer authorized publication of the discussed plan. Both language versio
 
 Author self-review checked the accepted scope, bilingual package/acceptance identifier parity and preservation of earlier verification and operational gates; independent review is not claimed. No code, intent, specification, actual catalog, permissions or infrastructure change has been performed. The next transition requires explicit human authorization; transferred research observations, if any, remain subject to Development Triage.
 
-## Actual operational state and outstanding verification
+## Earlier baseline reconciliation before the P08 upgrade (historical)
+
+The following records the status before the completed P07 recheck and controlled P08 upgrade described above; it is not the current gate status.
 
 OBS-002 and OBS-003 report that Irina has used the bot on the intended server and provided initial feedback. This contradicts the old process marker's pre-deployment status. The human has authorized returning to Intent on that feedback, not retroactively declaring the prior gates satisfied. The currently running image/source identity, actual completed commissioning checks and user acceptance verdict are not established by this triage. Treat the live bot as reported operational, not independently verified or formally accepted.
 
