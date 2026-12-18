@@ -1,10 +1,10 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Specification → Plan (following Development Triage)
-**Active stage:** Plan — 008–011 integrated; publication authorized and complete; awaiting explicit Implementation authorization
-**Transition authority:** Human developer, 2026-12-18. After completing Specification and reviewing OBS-004 in Development Triage, the developer accepted the proposed Plan-only Amendment 011, instructed publication and authorized taking it into the Specification → Plan stage. The developer subsequently approved publication of the discussed revised plan. No authorization to enter Implementation has been given.
-**Next transition:** Plan → Implementation, after review of the published plan and explicit human authorization (or Development Triage if new unresolved amendments/transfer observations require it). No implementation, catalog execution or deployment authorized.
+**Active transition:** Plan → Implementation
+**Active stage:** Implementation — R07–R10 (maintenance reset, chronological overview, direct search, combined release candidate)
+**Transition authority:** Human developer, 2026-12-18: explicit instruction "Start R07–R10" after review of the published plan.
+**Next transition:** Implementation → Verification (P07), on explicit human authorization after the R10 completion report (or Development Triage if unresolved amendments or transferred observations require it). No live guild access, credential handling, catalog execution, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -15,19 +15,20 @@
 | doc/spec.md and doc/ja/spec.md | Current approved developer-authorized specification with 008–010 integrated |
 | OBS-004 in doc/obs/ and doc/ja/obs/ | Transferred research evidence evaluated in Development Triage; basis of 011 |
 | doc/amend/008-*, 009-*, 010-*, 011-* and Japanese counterparts | Frozen accepted decisions |
-| Existing implementation, tests and operational evidence | Downstream baseline to preserve, not current write scope |
+| Existing implementation, tests and operational evidence | Baseline to preserve; changed only within the R07–R10 scope below |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 | Previous candidate, verification and deployment evidence | Historical baseline; outstanding checks retained below |
 
-## Outgoing artifacts — Plan integration completed
+## Outgoing artifacts — READ-WRITE within authorized Implementation work
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md, doc/ja/plan.md | Updated bilingual remaining-work plan integrating specification 008–010 and 011 catalog work item |
-| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Recorded factual stage/propagation progress |
-| doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
+| Implementation, tests, migrations, configuration, packaging and CI support | R07–R10 per the plan; only necessary changes |
+| doc/operations.md, doc/user-guide.md and Japanese counterparts | R10 reconciliation of operational and user guidance |
+| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual implementation progress, candidate identity, evidence and blockers |
+| doc/obs/, doc/ja/obs/ | New observations with evidence and impact |
 
-The current intent and specification are upstream, read-only. Plan publication completes the active plan-writing work; approval of 011 does not authorize applying a catalog delta, modifying code, executing a migration, changing the live guild or deploying. Preserve all unaffected code, prior evidence and constraints.
+Claude carries out R07–R10 sequentially within this stage without intermediate approvals, producing one combined release candidate. Intent, specification, plan, numbered amendment records, methodology and project rules are read-only. The 011 catalog reconciliation is not executed in Implementation; R10 only documents how it can be done through supported admin operations. No production data, live guild, Discord application settings, credentials, deployment or host is touched. Do not advance to Verification without human direction.
 
 ## Intent integration outcome — 2026-12-18
 
