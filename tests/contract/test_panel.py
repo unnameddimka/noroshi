@@ -42,7 +42,7 @@ async def test_a21_panel_is_created_pinned_and_recorded(bot: Bot) -> None:
     message = bot.discord.messages[panel]
     assert message["channel_id"] == str(PANEL_CHANNEL)
     assert message["pinned"]
-    assert bot.discord.labels(panel) == ["一覧", "ヘルプ"]
+    assert bot.discord.labels(panel) == ["一覧", "ヘルプ", texts.RESET_BUTTON]
     text = bot.discord.text(panel)
     assert "タラキン" in text
     assert "最終更新：2026/12/17 12:00 JST" in text
@@ -59,7 +59,7 @@ async def test_panel_lists_everyone_in_the_right_section(bot: Bot) -> None:
     bot.rig.clock.set("2026-12-17 13:00:30")
     text = bot.discord.text(await bot.panel())
     assert f"**推定**：2026/12/17 13:30 JST — {texts.PROBABLE}" in text
-    upcoming, unresolved = text.split("**要確認・停止中**")
+    upcoming, unresolved = text.split(f"**{texts.SECTIONS[1]}**")
     assert "待機" in unresolved
     assert texts.STATES[State.POSSIBLY_APPEARED] in unresolved
     assert waiting.name not in upcoming

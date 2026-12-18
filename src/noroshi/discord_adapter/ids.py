@@ -22,6 +22,7 @@ class PanelControl(StrEnum):
     FIND = "find"
     LIST = "list"
     HELP = "help"
+    RESET = "reset"
 
 
 class Verb(StrEnum):
@@ -74,13 +75,43 @@ class ConfirmId:
     accept: bool
 
 
+@dataclass(frozen=True, slots=True)
+class ResetDialogId:
+    """The dialog that asks an administrator for the maintenance end."""
+
+
+@dataclass(frozen=True, slots=True)
+class ResetConfirmId:
+    """Confirm or cancel a previewed maintenance reset."""
+
+    token: str
+    accept: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ResetPageId:
+    """One page of the details of a previewed maintenance reset."""
+
+    token: str
+    page: int
+
+
 type ControlId = (
-    PanelId | ListPageId | PickerPageId | PickerSelectId | PickerSearchId | ActionId | ConfirmId
+    PanelId
+    | ListPageId
+    | PickerPageId
+    | PickerSelectId
+    | PickerSearchId
+    | ActionId
+    | ConfirmId
+    | ResetDialogId
+    | ResetConfirmId
+    | ResetPageId
 )
 
 _NUMBER = r"\d{1,19}"
 _PATTERNS = {
-    "panel": re.compile(rf"({_NUMBER}):(select|find|list|help)", re.ASCII),
+    "panel": re.compile(rf"({_NUMBER}):(select|find|list|help|reset)", re.ASCII),
     "list": re.compile(r"(\d{1,6})", re.ASCII),
     "page": re.compile(r"(\d{1,6})", re.ASCII),
     "pick": re.compile(r"(boss)"),
@@ -89,6 +120,9 @@ _PATTERNS = {
         rf"(now|at|fix|none):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER})", re.ASCII
     ),
     "confirm": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
+    "maint": re.compile(r"(end)"),
+    "reset": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
+    "rpage": re.compile(r"(\d{1,3}):([\w-]{8,40})", re.ASCII),
 }
 
 
@@ -111,6 +145,12 @@ def encode(control: ControlId) -> str:
             )
         case ConfirmId(token, accept):
             body = f"confirm:{'yes' if accept else 'no'}:{token}"
+        case ResetDialogId():
+            body = "maint:end"
+        case ResetConfirmId(token, accept):
+            body = f"reset:{'yes' if accept else 'no'}:{token}"
+        case ResetPageId(token, page):
+            body = f"rpage:{page}:{token}"
     return f"{VERSION}:{body}"
 
 
@@ -137,5 +177,11 @@ def decode(custom_id: str) -> ControlId | None:
         case "act":
             user_id, *binding = map(int, fields[1:])
             return ActionId(Verb(fields[0]), user_id, Binding(*binding))
+        case "maint":
+            return ResetDialogId()
+        case "reset":
+            return ResetConfirmId(fields[1], fields[0] == "yes")
+        case "rpage":
+            return ResetPageId(fields[1], int(fields[0]))
         case _:
             return ConfirmId(fields[1], fields[0] == "yes")

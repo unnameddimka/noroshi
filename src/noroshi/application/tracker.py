@@ -326,6 +326,23 @@ class Tracker:
             return self._offer_reset(actor, result, fresh, now)
         return result
 
+    async def pending_reset(self, actor: Actor, token: str) -> ResetPreview:
+        """The current preview of a reset that is waiting for confirmation, which stays usable.
+
+        If the state has changed meanwhile, confirming it gives a fresh preview instead.
+        """
+        self.authorize(actor, admin=True)
+        now = self._clock.now()
+        reset = self._confirmations.peek(actor, token, now).action
+        if not isinstance(reset, MaintenanceReset):
+            raise ConfirmationGoneError
+
+        def work(db: sqlite3.Connection) -> ResetPreview:
+            self._reconcile_all(db, now)
+            return self._reset_plan(self._repo(db), reset.maintenance_end, now)[0]
+
+        return replace(await self._db.run(work), token=token)
+
     def _offer_reset(
         self, actor: Actor, preview: ResetPreview, pending: MaintenanceReset | None, now: int
     ) -> ResetPreview:

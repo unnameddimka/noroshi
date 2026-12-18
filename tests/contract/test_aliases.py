@@ -15,7 +15,13 @@ from tests.contract.fake_discord import Answer
 from tests.integration.rig import Rig
 from tests.support import ADMIN, ALIASES, CHANNEL, OTHER_GUILD, PANEL_CHANNEL, PLAYER, ROLE
 
-NEW = {"名前": "タラキン", "リスポーン時間": "1.5", "出現予定": "13:00", "討伐待機秒数": 60}
+NEW = {
+    "名前": "タラキン",
+    "リスポーン時間": "1.5",
+    "出現予定": "13:00",
+    "討伐待機秒数": 60,
+    "リセット対象": True,
+}
 BOSS = {"ボス": "タラキン"}
 # Valid calls of every command, in an order that works, and where the clock stands.
 STORY: list[tuple[str, str, dict[str, Any]]] = [
@@ -29,8 +35,13 @@ STORY: list[tuple[str, str, dict[str, Any]]] = [
     ("14:31", "一覧", {"ページ": 1}),
     ("14:32", "時刻修正", {**BOSS, "出現予定": "16:00"}),
     ("16:00", "討伐", BOSS),
-    ("16:33", "編集", {**BOSS, "名前": "新タラキン", "デフォルトに戻す": True}),
+    (
+        "16:33",
+        "編集",
+        {**BOSS, "名前": "新タラキン", "デフォルトに戻す": True, "初回出現時間": "0.5"},
+    ),
     ("16:34", "ヘルプ", {}),
+    ("16:34", "リセット", {"メンテ終了日時": "2026-12-17 16:30"}),
     ("16:35", "削除", {"ボス": "新タラキン"}),
 ]
 INVALID: list[tuple[str, dict[str, Any]]] = [
@@ -43,6 +54,10 @@ INVALID: list[tuple[str, dict[str, Any]]] = [
     ("登録", {**NEW, "名前": "別", "リスポーン時間": "0"}),
     ("登録", {**NEW, "名前": "別", "討伐待機秒数": 0}),
     ("編集", {**BOSS, "討伐待機秒数": 5, "デフォルトに戻す": True}),
+    ("編集", {**BOSS, "初回出現時間": "-1"}),
+    ("編集", {**BOSS, "初回出現時間": "1", "初回時間を未設定に": True}),
+    ("リセット", {"メンテ終了日時": "12:00"}),
+    ("リセット", {"メンテ終了日時": "2026-12-18 12:00"}),
     ("削除", {"ボス": "いない"}),
     ("通知ロール", {}),
 ]
@@ -104,11 +119,11 @@ async def test_a45_every_operation_has_the_same_effect(recorder: Recorder) -> No
                 )
                 if await confirm(bot, answer, ADMIN):
                     confirmed.append(name)
-            assert confirmed == ["未出現", "時刻修正", "削除"]
+            assert confirmed == ["未出現", "時刻修正", "リセット", "削除"]
             results.append(await traces(bot))
     assert results[0] == results[1]
     operations = [row["operation"] for row in results[0]["action_audit"]]
-    assert len(operations) == 10, operations
+    assert len(operations) == 12, operations
 
 
 async def test_a45_invalid_input_is_refused_alike(recorder: Recorder) -> None:

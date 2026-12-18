@@ -30,7 +30,7 @@ from noroshi.discord_adapter.gateway import (
     PANEL_PERMISSIONS,
     classify,
 )
-from noroshi.domain.intervals import parse_respawn_hours
+from noroshi.domain.intervals import parse_initial_delay_hours, parse_respawn_hours
 from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst
 
 log = logging.getLogger(__name__)
@@ -55,6 +55,14 @@ HOURS = "時間単位（例：12、1.5）"
 HOURS_EN = "In hours, such as 12 or 1.5"
 BOSS = Option("ボス", "対象のボス（候補から選択）", "The boss (choose a suggestion)")
 APPEARANCE = Option("出現予定", TIME, TIME_EN)
+INITIAL = "メンテナンス終了から最初の出現までの時間（例：0、1.5）"
+INITIAL_EN = "Hours from maintenance end to the first appearance, such as 0 or 1.5"
+INCLUDED = "メンテナンスリセットで出現予定を再設定するか"
+INCLUDED_EN = "Whether a maintenance reset sets this boss's time"
+
+
+def initial_hours(text: str | None) -> int | None:
+    return None if text is None else parse_initial_delay_hours(text)
 
 
 class CommandTree(app_commands.CommandTree[discord.Client]):
@@ -213,6 +221,12 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
         respawn_hours=Option("リスポーン時間", HOURS, HOURS_EN),
         appearance_time=APPEARANCE,
         defeat_delay_seconds=Option("討伐待機秒数", DELAY, DELAY_EN),
+        initial_delay_hours=Option(
+            "初回出現時間", f"{INITIAL}。省略すると未設定", f"{INITIAL_EN}. Unknown if omitted"
+        ),
+        maintenance_included=Option(
+            "リセット対象", f"{INCLUDED}（省略すると対象）", f"{INCLUDED_EN} (default: yes)"
+        ),
     )
     async def add(
         interaction: Interaction,
@@ -220,13 +234,23 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
         respawn_hours: str,
         appearance_time: str,
         defeat_delay_seconds: int | None = None,
+        initial_delay_hours: str | None = None,
+        maintenance_included: bool = True,
     ) -> None:
         received_at = flows.clock.now()
 
         async def work(actor: Actor, reply: Reply) -> None:
             respawn = parse_respawn_hours(respawn_hours)
             instant = parse_jst(appearance_time, received_at, TimePurpose.APPEARANCE)
-            boss = await flows.tracker.register(actor, name, respawn, instant, defeat_delay_seconds)
+            boss = await flows.tracker.register(
+                actor,
+                name,
+                respawn,
+                instant,
+                defeat_delay_seconds,
+                initial_delay=initial_hours(initial_delay_hours),
+                included=maintenance_included,
+            )
             await flows.announce(interaction, reply, texts.registered(boss, instant, actor.user_id))
 
         await flows.guard(interaction, work, admin=True)
@@ -254,6 +278,21 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
             "討伐待機秒数を全体の設定に戻す",
             "Return the delay to the general setting",
         ),
+        initial_delay_hours=Option(
+            "初回出現時間",
+            f"{INITIAL}。次のリセットから適用",
+            f"{INITIAL_EN}. Applies from the next reset",
+        ),
+        clear_initial_delay=Option(
+            "初回時間を未設定に",
+            "初回出現時間を未設定に戻す",
+            "Make the first-appearance hours unknown again",
+        ),
+        maintenance_included=Option(
+            "リセット対象",
+            f"{INCLUDED}。次のリセットから適用",
+            f"{INCLUDED_EN}. From the next reset",
+        ),
     )
     async def edit(
         interaction: Interaction,
@@ -262,9 +301,13 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
         respawn_hours: str | None = None,
         defeat_delay_seconds: int | None = None,
         reset_delay: bool = False,
+        initial_delay_hours: str | None = None,
+        clear_initial_delay: bool = False,
+        maintenance_included: bool | None = None,
     ) -> None:
         async def work(actor: Actor, reply: Reply) -> None:
             respawn = None if respawn_hours is None else parse_respawn_hours(respawn_hours)
+            initial = initial_hours(initial_delay_hours)
             target = await flows.resolve(reply, actor, boss)
             if target is None:
                 return
@@ -275,6 +318,9 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
                 respawn=respawn,
                 delay=defeat_delay_seconds,
                 reset_delay=reset_delay,
+                initial_delay=initial,
+                clear_initial_delay=clear_initial_delay,
+                included=maintenance_included,
             )
             if before == after:
                 await reply.private(texts.UNCHANGED)
@@ -355,6 +401,26 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
             await reply.defer()
             pinned = await flows.dashboard.relocate(actor, channel)
             await reply.private(texts.panel_created(channel.id, pinned))
+
+        await flows.guard(interaction, work, admin=True)
+
+    @command(
+        "リセット",
+        "reset",
+        "メンテナンス後に出現予定をまとめて再設定します",
+        "Reset the expected times after a maintenance",
+        admin=True,
+        maintenance_end=Option(
+            "メンテ終了日時",
+            "実際に終了した日時 2026-12-23 15:00（日本時間・日付も必須）",
+            "When it actually ended: 2026-12-23 15:00 (Japan time, with date)",
+        ),
+    )
+    async def maintenance_reset(interaction: Interaction, maintenance_end: str) -> None:
+        received_at = flows.clock.now()
+
+        async def work(actor: Actor, reply: Reply) -> None:
+            await flows.preview_reset(reply, actor, maintenance_end, received_at)
 
         await flows.guard(interaction, work, admin=True)
 

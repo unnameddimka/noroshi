@@ -97,7 +97,7 @@ async def test_a01_a25_start_work_and_stop_gracefully(
 ) -> None:
     running = Running(config, monkeypatch)
     running.start()
-    await running.until(lambda: len(running.discord.commands) == 24)
+    await running.until(lambda: len(running.discord.commands) == 26)
     await running.until(lambda: running.app.health.worker_at is not None)
     await running.until(config.health_path.exists)
     now = SystemClock().now()
@@ -115,7 +115,7 @@ async def test_a21_a22_a24_everything_survives_a_restart(
 ) -> None:
     first = Running(config, monkeypatch)
     first.start()
-    await first.until(lambda: len(first.discord.commands) == 24)
+    await first.until(lambda: len(first.discord.commands) == 26)
     await first.discord.command("通知先", by=ADMIN, options={"チャンネル": CHANNEL})
     await first.discord.command("パネル", by=ADMIN, options={"チャンネル": PANEL_CHANNEL})
     options = {"名前": "タラキン", "リスポーン時間": "12", "出現予定": "2030-01-01 12:00"}

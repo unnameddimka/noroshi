@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from typing import Any, Final
 
 import discord
 
-from noroshi.application.model import BossView, ConfirmationNeeded, Overview
+from noroshi.application.model import BossView, ConfirmationNeeded, Overview, ResetPreview
 from noroshi.discord_adapter import texts
 from noroshi.discord_adapter.ids import (
     ActionId,
@@ -20,6 +20,9 @@ from noroshi.discord_adapter.ids import (
     PickerPageId,
     PickerSearchId,
     PickerSelectId,
+    ResetConfirmId,
+    ResetDialogId,
+    ResetPageId,
     Verb,
     encode,
 )
@@ -31,8 +34,9 @@ OPTION_LIMIT: Final = 25
 LIST_PAGE: Final = 10
 # Discord allows 4096 characters in a description and 6000 in a whole embed.
 PANEL_BUDGET: Final = 3500
-PANEL_UPCOMING: Final = 15
-PANEL_UNRESOLVED: Final = 10
+# Most rows shown per section of the pinned list: upcoming, awaiting a report, inactive.
+PANEL_ROWS: Final = (15, 5, 5)
+RESET_PAGE: Final = 15
 BUTTON = discord.ButtonStyle
 
 
@@ -90,36 +94,45 @@ def _fit(lines: Iterable[str], limit: int, budget: int) -> list[str]:
     return chosen
 
 
-def panel(overview: Overview) -> tuple[discord.Embed, discord.ui.View]:
-    """The shared pinned message. Only its footer changes when nothing else does."""
-    now = overview.now
-    parts = [f"サーバー：{texts.safe(overview.settings.server_label)}"]
-    if overview.upcoming:
-        parts.append(texts.next_boss(overview.upcoming[0], now))
-    elif overview.bosses:
-        parts.append("これから出現予定のボスはありません。")
-    else:
-        parts.append(texts.NO_BOSSES)
+def sections(overview: Overview) -> list[list[BossView]]:
+    return [overview.upcoming, overview.awaiting, overview.inactive]
 
-    budget = PANEL_BUDGET - sum(map(len, parts))
-    unresolved = _fit(map(_bullet, overview.unresolved), PANEL_UNRESOLVED, budget // 2)
-    upcoming = _fit(
-        map(_bullet, overview.upcoming), PANEL_UPCOMING, budget - sum(map(len, unresolved))
-    )
-    if upcoming:
-        parts.append("**出現予定**\n" + "\n".join(upcoming))
-    if unresolved:
-        parts.append("**要確認・停止中**\n" + "\n".join(unresolved))
-    if omitted := len(overview.bosses) - len(upcoming) - len(unresolved):
-        parts.append(f"ほか{omitted}体は「一覧」で確認できます。")
+
+def _rows(overview: Overview, bosses: Iterable[BossView]) -> Iterator[str]:
+    nearest = overview.upcoming[0].id if overview.upcoming else None
+    for boss in bosses:
+        yield texts.row(boss, overview.now, nearest=boss.id == nearest)
+
+
+def panel(overview: Overview) -> tuple[discord.Embed, discord.ui.View]:
+    """The shared pinned message: the compact chronological list, bounded, with omitted counts.
+
+    Only its footer changes when nothing else does. Every section with bosses shows at least how
+    many it holds, so that nobody is hidden without a trace.
+    """
+    parts = [f"サーバー：{texts.safe(overview.settings.server_label)}"]
+    if not overview.bosses:
+        parts.append(texts.NO_BOSSES)
+    elif not overview.upcoming:
+        parts.append("これから出現予定のボスはありません。")
+    groups = [
+        (title, group) for title, group in zip(texts.SECTIONS, sections(overview), strict=True)
+    ]
+    # Room for every header and omitted count first, then rows in chronological order.
+    reserved = sum(len(title) + len(texts.omitted(999)) + 8 for title, group in groups if group)
+    budget = PANEL_BUDGET - sum(map(len, parts)) - reserved
+    for (title, group), limit in zip(groups, PANEL_ROWS, strict=True):
+        if not group:
+            continue
+        shown = _fit(_rows(overview, group), limit, budget)
+        budget -= sum(len(line) + 1 for line in shown)
+        if hidden := len(group) - len(shown):
+            shown.append(texts.omitted(hidden))
+        parts.append(f"**{title}**\n" + "\n".join(shown))
 
     embed = discord.Embed(title="ノロシ｜ボス出現予定", description="\n\n".join(parts), color=COLOR)
-    embed.set_footer(text=f"最終更新：{format_jst(now)}　※予定時刻は目安です")
+    embed.set_footer(text=f"最終更新：{format_jst(overview.now)}　※予定時刻は目安です")
     return embed, _panel_controls(overview)
-
-
-def _bullet(boss: BossView) -> str:
-    return f"・{texts.summary_line(boss)}"
 
 
 def _panel_controls(overview: Overview) -> discord.ui.View:
@@ -142,6 +155,8 @@ def _panel_controls(overview: Overview) -> discord.ui.View:
         )
     items.append(button("一覧", PanelId(generation, PanelControl.LIST), row=1))
     items.append(button("ヘルプ", PanelId(generation, PanelControl.HELP), row=1))
+    # Visible to everyone, as Discord cannot hide a button per member; checked on use.
+    items.append(button(texts.RESET_BUTTON, PanelId(generation, PanelControl.RESET), row=1))
     return view_of(*items)
 
 
@@ -150,17 +165,24 @@ def pages(count: int, size: int) -> int:
 
 
 def boss_list(overview: Overview, page: int) -> tuple[discord.Embed, discord.ui.View]:
-    """One page of all bosses: upcoming first, then those that need attention."""
+    """One page of all bosses, in the sections and order of the panel, with interval details."""
+    entries = [
+        (title, boss)
+        for title, group in zip(texts.SECTIONS, sections(overview), strict=True)
+        for boss in group
+    ]
     bosses = overview.bosses
-    total = pages(len(bosses), LIST_PAGE)
+    total = pages(len(entries), LIST_PAGE)
     page = min(max(page, 1), total)
     start = (page - 1) * LIST_PAGE
     blocks: list[str] = []
-    for index, boss in enumerate(bosses[start : start + LIST_PAGE], start):
-        if index == start or index == len(overview.upcoming):
-            expected = boss.state is State.EXPECTED
-            blocks.append("**出現予定**" if expected else "**要確認・停止中**")
-        blocks.append(texts.list_line(boss, overview.now))
+    rows = dict(zip((boss.id for boss in bosses), _rows(overview, bosses), strict=True))
+    previous = None
+    for title, boss in entries[start : start + LIST_PAGE]:
+        if title != previous:
+            blocks.append(f"**{title}**")
+            previous = title
+        blocks.append(texts.list_line(rows[boss.id], boss))
     embed = discord.Embed(
         title="ボス一覧", description="\n".join(blocks) or texts.NO_BOSSES, color=COLOR
     )
@@ -216,8 +238,39 @@ def boss_card(boss: BossView, now: int, user_id: int) -> tuple[discord.Embed, di
         button("今、討伐した", control(Verb.DEFEAT_NOW), BUTTON.success, row=0),
         button("討伐時刻を入力", control(Verb.DEFEAT_AT), BUTTON.primary, row=0),
         button("出現予定を修正", control(Verb.CORRECT), row=1),
-        button("出現しなかった", not_appeared, BUTTON.danger, row=1),
+        # Without an estimate there is no occurrence that could have failed to appear.
+        button("出現しなかった", not_appeared, BUTTON.danger, row=1, disabled=boss.unresolved),
     )
+
+
+def reset_preview(preview: ResetPreview, page: int = 1) -> tuple[discord.Embed, discord.ui.View]:
+    """An administrator's personal preview, paginated, with confirm and cancel."""
+    entries = [] if preview.already_applied else preview.entries
+    total = pages(len(entries), RESET_PAGE) if preview.token else 1
+    page = min(max(page, 1), total)
+    shown = entries[(page - 1) * RESET_PAGE : page * RESET_PAGE]
+    description = texts.reset_preview(preview, shown, page, total)
+    if hidden := len(entries) - len(shown) if total == 1 else 0:
+        description += f"\n{texts.omitted(hidden)}"
+    if preview.refreshed:
+        description = f"{texts.RESET_REFRESHED}\n\n{description}"
+    embed = discord.Embed(title=texts.RESET_TITLE, description=description, color=COLOR)
+    if not preview.token:
+        return embed, view_of()
+    items: list[discord.ui.Item[Any]] = [
+        button(texts.CONFIRM_BUTTON, ResetConfirmId(preview.token, True), BUTTON.danger, row=0),
+        button(texts.CANCEL_BUTTON, ResetConfirmId(preview.token, False), row=0),
+    ]
+    if total > 1:
+        items.append(
+            button(
+                "◀ 前へ", ResetPageId(preview.token, max(page - 1, 1)), row=1, disabled=page == 1
+            )
+        )
+        items.append(
+            button("次へ ▶", ResetPageId(preview.token, page + 1), row=1, disabled=page == total)
+        )
+    return embed, view_of(*items)
 
 
 def confirmation(needed: ConfirmationNeeded) -> tuple[discord.Embed, discord.ui.View]:
@@ -255,6 +308,19 @@ def time_dialog(control: ActionId) -> discord.ui.Modal:
         discord.ui.TextInput(
             label="討伐時刻（日本時間）" if defeat else "次の出現予定（日本時間）",
             placeholder="21:30 または 2026-12-31 21:30",
+            custom_id=INPUT_ID,
+            max_length=40,
+        ),
+    )
+
+
+def reset_dialog() -> discord.ui.Modal:
+    return _dialog(
+        texts.RESET_BUTTON,
+        ResetDialogId(),
+        discord.ui.TextInput(
+            label="メンテナンス終了日時（日本時間・日付も必須）",
+            placeholder="2026-12-23 15:00",
             custom_id=INPUT_ID,
             max_length=40,
         ),

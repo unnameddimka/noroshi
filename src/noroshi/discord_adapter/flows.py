@@ -31,6 +31,7 @@ from noroshi.application.model import (
     Outcome,
     ReportDefeat,
     ReportNonAppearance,
+    ResetApplied,
     Unchanged,
 )
 from noroshi.application.ports import Clock
@@ -48,12 +49,15 @@ from noroshi.discord_adapter.ids import (
     PickerPageId,
     PickerSearchId,
     PickerSelectId,
+    ResetConfirmId,
+    ResetDialogId,
+    ResetPageId,
     Verb,
     decode,
 )
 from noroshi.domain.errors import DomainError
 from noroshi.domain.names import normalize_name, rank_matches
-from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst
+from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst, parse_maintenance_end
 
 log = logging.getLogger(__name__)
 
@@ -272,6 +276,31 @@ class Flows:
         content, view = render.picker((await self.tracker.overview()).bosses, page)
         await reply.private(content, None, view)
 
+    # Maintenance reset (administrators)
+
+    async def preview_reset(self, reply: Reply, actor: Actor, text: str, received_at: int) -> None:
+        """Resolve the maintenance end as typed and show the personal preview."""
+        maintenance_end = parse_maintenance_end(text, received_at)
+        embed, view = render.reset_preview(await self.tracker.preview_reset(actor, maintenance_end))
+        await reply.private(None, embed, view)
+
+    async def _on_reset(
+        self, interaction: Interaction, reply: Reply, actor: Actor, control: ResetConfirmId
+    ) -> None:
+        if not control.accept:
+            await self.tracker.cancel(actor, control.token)
+            await reply.private(texts.CANCELLED)
+            return
+        result = await self.tracker.confirm_reset(actor, control.token)
+        if isinstance(result, ResetApplied):
+            if result.duplicate:
+                await reply.private(texts.RESET_ALREADY)
+            else:
+                await self.announce(interaction, reply, texts.reset_applied(result, actor.user_id))
+            return
+        embed, view = render.reset_preview(result)
+        await reply.private(None, embed, view)
+
     # Changing timers
 
     async def act(
@@ -387,6 +416,11 @@ class Flows:
                     await self.show_picker(reply, 1)
                 elif control.control is PanelControl.LIST:
                     await self.show_list(reply, 1)
+                elif control.control is PanelControl.RESET:
+                    if actor.is_admin:
+                        await interaction.response.send_modal(render.reset_dialog())
+                    else:
+                        await reply.private(texts.ADMIN_ONLY)
                 else:
                     await reply.private(None, render.help_embed())
             case ListPageId(page=page):
@@ -399,6 +433,23 @@ class Flows:
                 await interaction.response.send_modal(render.search_dialog())
             case ActionId():
                 await self._on_action(interaction, reply, actor, control, received_at)
+            case ResetConfirmId() | ResetPageId() | ResetDialogId() if not actor.is_admin:
+                await reply.private(texts.ADMIN_ONLY)
+            case ResetConfirmId():
+                try:
+                    await self._on_reset(interaction, reply, actor, control)
+                except NotAllowedError:
+                    await reply.private(texts.NOT_YOURS)
+            case ResetPageId(token=token, page=page):
+                try:
+                    preview = await self.tracker.pending_reset(actor, token)
+                except NotAllowedError:
+                    await reply.private(texts.NOT_YOURS)
+                    return
+                embed, view = render.reset_preview(preview, page)
+                await reply.private(None, embed, view)
+            case ResetDialogId():
+                await interaction.response.send_modal(render.reset_dialog())
             case ConfirmId(token=token, accept=accept):
                 try:
                     if accept:
@@ -449,6 +500,12 @@ class Flows:
     ) -> None:
         data: Any = interaction.data or {}
         text = _input_value(data.get("components", []))
+        if isinstance(control, ResetDialogId):
+            if not actor.is_admin:
+                await reply.private(texts.ADMIN_ONLY)
+                return
+            await self.preview_reset(reply, actor, text, received_at)
+            return
         if isinstance(control, PickerSearchId):
             found = rank_matches(
                 text, (await self.tracker.overview()).bosses, lambda boss: boss.normalized_name

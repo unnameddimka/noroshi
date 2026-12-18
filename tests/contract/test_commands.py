@@ -35,6 +35,8 @@ COMMANDS: dict[str, list[tuple[str, int, bool]]] = {
         ("リスポーン時間", STRING, True),
         ("出現予定", STRING, True),
         ("討伐待機秒数", INTEGER, False),
+        ("初回出現時間", STRING, False),
+        ("リセット対象", BOOLEAN, False),
     ],
     "編集": [
         ("ボス", STRING, True),
@@ -42,14 +44,18 @@ COMMANDS: dict[str, list[tuple[str, int, bool]]] = {
         ("リスポーン時間", STRING, False),
         ("討伐待機秒数", INTEGER, False),
         ("デフォルトに戻す", BOOLEAN, False),
+        ("初回出現時間", STRING, False),
+        ("初回時間を未設定に", BOOLEAN, False),
+        ("リセット対象", BOOLEAN, False),
     ],
     "削除": [("ボス", STRING, True)],
     "通知先": [("チャンネル", CHANNEL_OPTION, True)],
     "通知ロール": [("ロール", ROLE_OPTION, False)],
     "パネル": [("チャンネル", CHANNEL_OPTION, True)],
+    "リセット": [("メンテ終了日時", STRING, True)],
     "ヘルプ": [],
 }
-ADMIN_COMMANDS = {"登録", "編集", "削除", "通知先", "通知ロール", "パネル"}
+ADMIN_COMMANDS = {"登録", "編集", "削除", "通知先", "通知ロール", "パネル", "リセット"}
 
 
 @pytest.fixture(params=["japanese", "english"])
@@ -65,7 +71,7 @@ def is_japanese(text: str) -> bool:
 
 async def test_a44_command_catalogue_matches_the_specification(bot: Bot) -> None:
     sent = {command["name"]: command for command in bot.discord.commands}
-    assert len(bot.discord.commands) == 24
+    assert len(bot.discord.commands) == 26
     assert ALIASES.keys() == COMMANDS.keys()
     assert sent.keys() == COMMANDS.keys() | {english for english, _ in ALIASES.values()}
     for name, options in COMMANDS.items():
@@ -130,6 +136,7 @@ async def test_a13_every_admin_command_is_checked_by_the_server(bot: Bot) -> Non
         "通知先": {"チャンネル": CHANNEL},
         "通知ロール": {"ロール": ROLE},
         "パネル": {"チャンネル": PANEL_CHANNEL},
+        "リセット": {"メンテ終了日時": "2026-12-17 11:00"},
     }
     assert calls.keys() == ADMIN_COMMANDS
     for name, options in calls.items():

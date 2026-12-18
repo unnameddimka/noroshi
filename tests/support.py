@@ -34,6 +34,8 @@ ALIASES: dict[str, tuple[str, dict[str, str]]] = {
             "リスポーン時間": "respawn_hours",
             "出現予定": "appearance_time",
             "討伐待機秒数": "defeat_delay_seconds",
+            "初回出現時間": "initial_delay_hours",
+            "リセット対象": "maintenance_included",
         },
     ),
     "編集": (
@@ -44,12 +46,16 @@ ALIASES: dict[str, tuple[str, dict[str, str]]] = {
             "リスポーン時間": "respawn_hours",
             "討伐待機秒数": "defeat_delay_seconds",
             "デフォルトに戻す": "reset_delay",
+            "初回出現時間": "initial_delay_hours",
+            "初回時間を未設定に": "clear_initial_delay",
+            "リセット対象": "maintenance_included",
         },
     ),
     "削除": ("remove", {"ボス": "boss"}),
     "通知先": ("channel", {"チャンネル": "channel"}),
     "通知ロール": ("role", {"ロール": "role"}),
     "パネル": ("panel", {"チャンネル": "channel"}),
+    "リセット": ("reset", {"メンテ終了日時": "maintenance_end"}),
     "ヘルプ": ("help", {}),
 }
 

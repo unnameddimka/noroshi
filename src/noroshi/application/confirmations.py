@@ -59,6 +59,15 @@ class Confirmations:
             raise ConfirmationGoneError
         return pending
 
+    def peek(self, actor: Actor, token: str, now: int) -> Pending:
+        """Look at a pending confirmation of this user without using it up."""
+        pending = self._pending.get(token)
+        if pending is None or now >= pending.expires_at:
+            raise ConfirmationGoneError
+        if (pending.user_id, pending.guild_id) != (actor.user_id, actor.guild_id):
+            raise NotAllowedError
+        return pending
+
     def put_back(self, token: str, pending: Pending) -> None:
         """Undo `consume` after a failure that changed nothing. The expiry is not extended."""
         self._pending[token] = pending

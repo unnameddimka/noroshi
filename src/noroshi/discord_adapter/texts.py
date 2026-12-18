@@ -18,6 +18,10 @@ from noroshi.application.model import (
     DeleteBoss,
     ReportDefeat,
     ReportNonAppearance,
+    ResetApplied,
+    ResetCategory,
+    ResetEntry,
+    ResetPreview,
 )
 from noroshi.domain.errors import Invalid
 from noroshi.domain.intervals import format_hours
@@ -182,6 +186,32 @@ def delay(boss: BossView) -> str:
     return f"{boss.effective_delay_seconds}秒（{origin}）"
 
 
+# The chronological overview (specification section 3.2)
+
+SECTIONS: Final = (
+    "出現予定",
+    "確認待ち（予定時刻を過ぎ、討伐の報告待ち）",
+    "停止中・初回出現時刻未設定",
+)
+
+
+def row(boss: BossView, now: int, *, nearest: bool = False) -> str:
+    """One boss in the compact list: full JST time when known, countdown only when ahead."""
+    name = f"**{safe(boss.name)}**"
+    if boss.state is State.EXPECTED:
+        line = f"{name}：{estimate(boss.expected_at, boss.probable)}　残り{countdown(boss, now)}"
+        return f"⏰ {line}　← 次のボス" if nearest else f"・{line}"
+    if boss.unresolved:
+        return f"・{name}：{STATES[boss.state]}"
+    return (
+        f"・{name}：{STATES[boss.state]}（予定時刻：{estimate(boss.expected_at, boss.probable)}）"
+    )
+
+
+def omitted(count: int) -> str:
+    return f"・ほか{count}体（「一覧」で確認できます）"
+
+
 def summary_line(boss: BossView) -> str:
     """One boss in a list: estimate, or state and the estimate it refers to."""
     when = estimate(boss.expected_at, boss.probable)
@@ -192,11 +222,10 @@ def summary_line(boss: BossView) -> str:
     return f"**{safe(boss.name)}**：{STATES[boss.state]}（予定時刻：{when}）"
 
 
-def list_line(boss: BossView, now: int) -> str:
-    line = f"{summary_line(boss)}\n　リスポーン：{format_hours(boss.respawn_seconds)}"
-    if boss.state is State.EXPECTED:
-        line += f"　残り：{countdown(boss, now)}"
-    return line
+def list_line(row: str, boss: BossView) -> str:
+    """A row of the compact list with the interval and maintenance details below it."""
+    details = f"リスポーン：{format_hours(boss.respawn_seconds)}　{maintenance_settings(boss)}"
+    return f"{row}\n　{details}"
 
 
 def next_boss(boss: BossView, now: int) -> str:
@@ -211,7 +240,7 @@ def no_next_boss(unresolved: int) -> str:
     if unresolved:
         return (
             "これから出現予定のボスはありません。"
-            f"確認待ち・未出現のボスが{unresolved}体あります。「/一覧」で確認してください。"
+            f"確認待ち・停止中・初回出現時刻未設定のボスが{unresolved}体あります。「/一覧」で確認してください。"
         )
     return f"これから出現予定のボスはありません。{NO_BOSSES}"
 
@@ -241,6 +270,108 @@ def card(boss: BossView, now: int) -> str:
     lines.append(maintenance_settings(boss))
     if boss.last_defeat_at is not None:
         lines.append(f"最後に報告された討伐：{format_jst(boss.last_defeat_at)}")
+    return "\n".join(lines)
+
+
+# Maintenance reset
+
+RESET_CATEGORIES: Final = {
+    ResetCategory.REINITIALIZED: "再設定（メンテナンス終了＋初回出現時間）",
+    ResetCategory.UNRESOLVED: "初回出現時刻未設定（初回出現時間が未登録）",
+    ResetCategory.PRESERVED: "そのまま（メンテナンス終了後の討伐が報告済み）",
+    ResetCategory.EXCLUDED: "対象外（リセット対象外の設定）",
+}
+RESET_SHORT: Final = {
+    ResetCategory.REINITIALIZED: "再設定",
+    ResetCategory.UNRESOLVED: "初回出現時刻未設定",
+    ResetCategory.PRESERVED: "そのまま",
+    ResetCategory.EXCLUDED: "対象外",
+}
+RESET_TITLE: Final = "メンテナンスリセットの確認"
+RESET_BUTTON: Final = "メンテナンスリセット"
+RESET_ALREADY: Final = (
+    "このメンテナンス終了日時のリセットはすでに適用されています。変更は行っていません。"
+)
+RESET_NOTHING: Final = "このリセットで変わるボスはありません。変更は行っていません。"
+RESET_REFRESHED: Final = (
+    "⚠️ 確認している間にボスの状態や設定が変わったため、まだ適用していません。"
+    "最新の内容を確認して、もう一度確定してください。"
+)
+
+
+def reset_counts(result: ResetPreview | ResetApplied) -> str:
+    return "／".join(
+        f"{RESET_SHORT[category]}：{len(result.of(category))}体" for category in ResetCategory
+    )
+
+
+def reset_entry(entry: ResetEntry) -> str:
+    boss = entry.boss
+    name = f"**{safe(boss.name)}**"
+    if boss.unresolved:
+        current = STATES[boss.state]
+    elif boss.suspended:
+        current = f"{STATES[boss.state]}（予定時刻：{estimate(boss.expected_at, boss.probable)}）"
+    else:
+        current = estimate(boss.expected_at, boss.probable)
+    match entry.category:
+        case ResetCategory.REINITIALIZED:
+            delay = initial_delay(boss.initial_delay_seconds)
+            return f"・{name}：{current} → {estimate(entry.first_at, False)}（＋{delay}）"
+        case ResetCategory.UNRESOLVED:
+            return f"・{name}：{current} → {STATES[State.UNRESOLVED]}"
+        case _:
+            return f"・{name}：{current}"
+
+
+def reset_preview(preview: ResetPreview, entries: list[ResetEntry], page: int, pages: int) -> str:
+    """The administrator's preview; `entries` is the part shown on this page."""
+    lines = [f"メンテナンス終了：**{format_jst(preview.maintenance_end)}**", reset_counts(preview)]
+    if preview.already_applied:
+        lines += ["", RESET_ALREADY]
+        return "\n".join(lines)
+    if not preview.changes:
+        lines += ["", RESET_NOTHING]
+    section = None
+    for entry in entries:
+        if entry.category is not section:
+            section = entry.category
+            lines += ["", f"**{RESET_CATEGORIES[section]}**"]
+        lines.append(reset_entry(entry))
+    if pages > 1:
+        lines += ["", f"{page}/{pages}ページ"]
+    if preview.changes:
+        lines += [
+            "",
+            "そのまま・対象外のボスは変わりません。討伐の記録は作りません。",
+            "予定時刻をすでに過ぎたボスは、通常どおり討伐を仮定して次回の推定時刻に進みます。",
+            "初回出現時刻未設定のボスは、討伐の報告、時刻修正、"
+            "または初回出現時間の設定で追跡を再開します。",
+            f"{CONFIRMATION_SECONDS}秒以内に選択してください。",
+        ]
+    return "\n".join(lines)
+
+
+def reset_applied(applied: ResetApplied, user_id: int, limit: int = 1800) -> str:
+    """Public result for the group; names of bosses that still need a time are listed."""
+    lines = [
+        f"🔧 メンテナンスリセットを適用しました（<@{user_id}>）",
+        f"メンテナンス終了：{format_jst(applied.maintenance_end)}",
+        reset_counts(applied),
+    ]
+    unresolved = [safe(entry.boss.name) for entry in applied.of(ResetCategory.UNRESOLVED)]
+    if unresolved:
+        text = "初回出現時刻未設定（討伐か時刻修正で再開）："
+        shown: list[str] = []
+        for name in unresolved:
+            if len(text) + sum(len(n) + 1 for n in shown) + len(name) > limit:
+                break
+            shown.append(name)
+        text += "、".join(shown)
+        if len(shown) < len(unresolved):
+            text += f" ほか{len(unresolved) - len(shown)}体"
+        lines.append(text)
+    lines.append("新しい予定はパネルと「/一覧」で確認できます。")
     return "\n".join(lines)
 
 
@@ -456,13 +587,33 @@ HELP: Final = [
         "`/討伐` か `/時刻修正` で再開します。",
     ),
     (
+        "パネルと一覧の見方",
+        "出現予定が近い順に並びます。⏰ が次のボスです。"
+        "予定時刻を過ぎて討伐の報告を待っているボス、"
+        "停止中・初回出現時刻未設定のボスは、それぞれ別にまとめて表示します。",
+    ),
+    (
+        "メンテナンス後（管理者）",
+        "管理者は `/リセット` `/reset` またはパネルの「メンテナンスリセット」で、"
+        "実際のメンテナンス終了日時（例：`2026-12-23 15:00`）を入力します。"
+        "内容を確認してから確定すると、対象のボスの出現予定を"
+        "「メンテナンス終了＋初回出現時間」にまとめて設定します。\n"
+        "・初回出現時間 0 は、メンテナンス終了と同時に出現します。\n"
+        "・初回出現時間が未設定のボスは「初回出現時刻未設定」になり、"
+        "討伐の報告か時刻修正、または初回出現時間の設定で再開します。\n"
+        "・メンテナンス終了後の討伐がすでに報告されたボスと、リセット対象外のボスは変わりません。\n"
+        "・同じ日時でもう一度リセットしても、何も変わりません。",
+    ),
+    (
         "管理者用コマンド（サーバー管理権限）",
-        "`/登録` `/add` ボスを追加\n"
-        "`/編集` `/edit` 名前・時間を変更\n"
+        "`/登録` `/add` ボスを追加（初回出現時間・リセット対象も指定可）\n"
+        "`/編集` `/edit` 名前・時間・初回出現時間・リセット対象を変更\n"
         "`/削除` `/remove` ボスを削除\n"
         "`/通知先` `/channel` 通知するチャンネル\n"
         "`/通知ロール` `/role` メンションするロール（省略で解除）\n"
         "`/パネル` `/panel` パネルを作成・移動\n"
-        "リスポーン時間は次の計算から、討伐待機秒数は次の出現回から適用されます。",
+        "`/リセット` `/reset` メンテナンス後に出現予定をまとめて再設定\n"
+        "リスポーン時間は次の計算から、討伐待機秒数は次の出現回から、"
+        "初回出現時間とリセット対象は次のリセットから適用されます。",
     ),
 ]
