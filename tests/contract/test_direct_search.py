@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
+import discord
 import pytest
 
 from noroshi.application.alerts import AlertOutbox
@@ -461,3 +465,225 @@ async def test_a54_a_stale_control_from_a_disabled_search_is_refused(searching: 
     await searching.start()
     answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
     assert searching.discord.private(answer) == texts.SEARCH_GONE
+
+
+# Review 002: races and the order of checks
+
+
+class Held:
+    """The tracker as direct search sees it, with chosen calls held until released."""
+
+    def __init__(self, tracker: Any) -> None:
+        self._tracker = tracker
+        self.hold: dict[str, int] = {}
+        self.waiting = 0
+        self.release = asyncio.Event()
+
+    def __getattr__(self, name: str) -> Any:
+        method = getattr(self._tracker, name)
+        if not self.hold.get(name):
+            return method
+
+        async def held(*args: Any, **kwargs: Any) -> Any:
+            self.hold[name] -= 1
+            self.waiting += 1
+            await self.release.wait()
+            return await method(*args, **kwargs)
+
+        return held
+
+
+def hold(bot: Bot, monkeypatch: pytest.MonkeyPatch, **calls: int) -> Held:
+    held = Held(bot.rig.tracker)
+    held.hold = dict(calls)
+    monkeypatch.setattr(bot.search, "_tracker", held)
+    return held
+
+
+async def until(condition: Callable[[], bool]) -> None:
+    async with asyncio.timeout(5):
+        while not condition():
+            await asyncio.sleep(0.001)
+
+
+async def settle(before: set[asyncio.Task[Any]]) -> None:
+    while pending := asyncio.all_tasks() - before - {asyncio.current_task()}:
+        await asyncio.wait(pending)
+
+
+async def test_rev006_one_member_typing_twice_quickly_keeps_one_reply(searching: Bot) -> None:
+    before = asyncio.all_tasks()
+    searching.discord.held_sends = asyncio.Event()
+    first = await searching.discord.post("タラキン", settle=False)
+    second = await searching.discord.post("フェリス", settle=False)
+    await until(lambda: searching.discord.waiting_sends == 2)
+    searching.discord.held_sends.set()
+    await settle(before)
+    older, newer = sorted(replies(searching))
+    gone = await searching.discord.click(older, texts.SEARCH_OPEN)
+    assert searching.discord.private(gone) == texts.SEARCH_GONE
+    rows = await searching.rig.rows("SELECT message_id, delete_at FROM feedback_cleanup")
+    due = {row["message_id"]: row["delete_at"] for row in rows}
+    assert due[older] == searching.rig.clock.now()
+    await sweep(searching)
+    assert replies(searching) == [newer]
+    assert {first, second} <= set(searching.discord.messages)
+    answer = await searching.discord.click(newer, texts.SEARCH_OPEN)
+    assert "フェリス" in searching.discord.private(answer)
+
+
+async def test_rev006_other_members_are_not_superseded_by_a_race(searching: Bot) -> None:
+    before = asyncio.all_tasks()
+    searching.discord.held_sends = asyncio.Event()
+    await searching.discord.post("タラキン", settle=False)
+    await searching.discord.post("フェリス", by=OTHER_PLAYER, settle=False)
+    await until(lambda: searching.discord.waiting_sends == 2)
+    searching.discord.held_sends.set()
+    await settle(before)
+    mine, theirs = sorted(replies(searching))
+    assert "タラキン" in searching.discord.private(
+        await searching.discord.click(mine, texts.SEARCH_OPEN)
+    )
+    assert "フェリス" in searching.discord.private(
+        await searching.discord.click(theirs, texts.SEARCH_OPEN, by=OTHER_PLAYER)
+    )
+
+
+async def test_rev006_a_failed_send_leaves_no_session(searching: Bot) -> None:
+    searching.discord.fail("POST", r"/channels/\d+/messages", http_error(503))
+    query = await searching.discord.post("タラキン")
+    assert replies(searching) == []
+    assert searching.search._sessions == {}
+    assert query in searching.discord.messages
+    await searching.discord.post("フェリス")
+    (reply,) = replies(searching)
+    answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert "フェリス" in searching.discord.private(answer)
+
+
+async def test_rev007_parallel_clicks_open_once(
+    searching: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    query = await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    held = hold(searching, monkeypatch, settings=2)
+    clicks = [
+        asyncio.create_task(searching.discord.click(reply, texts.SEARCH_OPEN)) for _ in range(2)
+    ]
+    await until(lambda: held.waiting == 2)
+    held.release.set()
+    answers = await asyncio.gather(*clicks)
+    seen = [searching.discord.private(answer) for answer in answers]
+    assert seen.count(texts.SEARCH_GONE) == 1
+    (opened,) = [text for text in seen if text != texts.SEARCH_GONE]
+    assert opened.startswith("タラキン")
+    rows = await searching.rig.rows("SELECT message_id, kind FROM feedback_cleanup ORDER BY kind")
+    assert rows == [
+        {"message_id": query, "kind": "search_query"},
+        {"message_id": reply, "kind": "search_reply"},
+    ]
+
+
+@pytest.mark.parametrize("meanwhile", ["superseded", "expired", "moved"])
+async def test_rev007_a_click_waiting_meanwhile_finds_the_reply_gone(
+    searching: Bot, monkeypatch: pytest.MonkeyPatch, meanwhile: str
+) -> None:
+    query = await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    held = hold(searching, monkeypatch, settings=1)
+    click = asyncio.create_task(searching.discord.click(reply, texts.SEARCH_OPEN))
+    await until(lambda: held.waiting == 1)
+    match meanwhile:
+        case "superseded":
+            await searching.discord.post("フェリス")
+        case "expired":
+            searching.rig.clock.advance(search_module.REPLY_SECONDS)
+        case "moved":
+            await searching.discord.command("パネル", by=ADMIN, options={"チャンネル": CHANNEL})
+    held.release.set()
+    answer = await click
+    assert searching.discord.private(answer) == texts.SEARCH_GONE
+    kinds = await searching.rig.rows(
+        "SELECT kind FROM feedback_cleanup WHERE message_id = ?", query
+    )
+    assert kinds == []
+
+
+async def test_rev007_failed_response_does_not_override_a_newer_reply(
+    searching: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old_query = await searching.discord.post("タラキン")
+    (old,) = replies(searching)
+    held = hold(searching, monkeypatch, boss=1)
+    click = asyncio.create_task(searching.discord.click(old, texts.SEARCH_OPEN))
+    await until(lambda: held.waiting == 1)
+    await searching.discord.post("フェリス")
+    (newer,) = [number for number in replies(searching) if number != old]
+    target = await boss(searching, "タラキン")
+    await searching.rig.confirm(
+        await searching.rig.tracker.submit(searching.rig.admin(), DeleteBoss(target.id)),
+        ADMIN,
+        admin=True,
+    )
+    held.release.set()
+    assert searching.discord.private(await click) == texts.BOSS_GONE
+    again = await searching.discord.click(old, texts.SEARCH_OPEN)
+    assert searching.discord.private(again) == texts.SEARCH_GONE
+    await sweep(searching)
+    assert replies(searching) == [newer]
+    assert old_query in searching.discord.messages
+    answer = await searching.discord.click(newer, texts.SEARCH_OPEN)
+    assert "フェリス" in searching.discord.private(answer)
+
+
+async def test_rev007_failed_response_can_be_retried_while_valid(searching: Bot) -> None:
+    await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    searching.discord.fail("POST", r"/interactions/\d+/.+/callback", http_error(503))
+    await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert (
+        await searching.rig.rows("SELECT * FROM feedback_cleanup WHERE kind = 'search_query'") == []
+    )
+    answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert "タラキン" in searching.discord.private(answer)
+
+
+@pytest.fixture
+def reads(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Channels whose message text was read by anyone after delivery."""
+    seen: list[int] = []
+    slot = discord.Message.__dict__["content"]
+    parsing = [True]
+
+    class Spy:
+        def __get__(self, message: Any, owner: Any = None) -> Any:
+            if message is None:
+                return self
+            if not parsing[0]:
+                seen.append(message.channel.id)
+            return slot.__get__(message, owner)
+
+        def __set__(self, message: Any, value: str) -> None:
+            slot.__set__(message, value)
+
+    monkeypatch.setattr(discord.Message, "content", Spy())
+    parsing[0] = False
+    return seen
+
+
+async def test_rev010_off_panel_text_is_never_read(searching: Bot, reads: list[int]) -> None:
+    await searching.discord.post("タラキン", channel=CHANNEL)
+    assert CHANNEL not in reads
+    await searching.discord.post("タラキン")
+    assert PANEL_CHANNEL in reads
+    assert len(replies(searching)) == 1
+
+
+async def test_rev010_without_permissions_text_is_not_read(bot: Bot, reads: list[int]) -> None:
+    bot.search_enabled = True
+    await bot.start()
+    await bot.rig.add("タラキン")
+    await bot.panel()
+    await bot.discord.post("タラキン")
+    assert reads == []
+    assert bot.search.status is SearchStatus.MISSING_PERMISSIONS

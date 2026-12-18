@@ -264,11 +264,16 @@ class Tracker:
                     and isinstance(initial, int)
                     and boss.maintenance_anchor is not None
                 ):
+                    # The new cycle takes the reporting delay as it is after this edit.
+                    override = boss.delay_override_seconds
+                    if "delay_override_seconds" in wanted:
+                        override = delay if delay is None else validate_delay(delay)
+                    edited = replace(boss, delay_override_seconds=override)
                     first = repo.insert_cycle(
                         boss.id,
                         after_maintenance(boss.maintenance_anchor, initial),
                         Source.MAINTENANCE_RESET,
-                        self._delay(boss),
+                        self._delay(edited),
                         now,
                         reset_id=cycle.reset_id,
                     )
@@ -824,7 +829,19 @@ class Tracker:
         preview = ResetPreview(maintenance_end, entries, already_applied=last == maintenance_end)
         if preview.already_applied or not preview.changes:
             return preview, None
-        fingerprint = (last, tuple(sorted((boss.id, boss.human_revision) for boss in bosses)))
+        state = sorted(
+            (
+                boss.id,
+                boss.revision,
+                boss.human_revision,
+                boss.cycle_id,
+                boss.expected_at,
+                boss.probable,
+                boss.suspended,
+            )
+            for boss in bosses
+        )
+        fingerprint = (last, tuple(state))
         return preview, MaintenanceReset(maintenance_end, fingerprint)
 
     def _apply_reset(

@@ -67,6 +67,9 @@ class FakeDiscord:
         self.commands: list[Json] = []
         self.ids = itertools.count(700_001)
         self._answers: dict[str, Answer] = {}
+        # While set and not released, new channel messages wait: for races of sends.
+        self.held_sends: asyncio.Event | None = None
+        self.waiting_sends = 0
         monkeypatch.setattr(client.http, "request", self._bot_request)
         outer = self
 
@@ -88,7 +91,13 @@ class FakeDiscord:
         self.client._ready.set()
 
     async def post(
-        self, text: str, *, by: int = PLAYER, channel: int = PANEL_CHANNEL, **fields: Any
+        self,
+        text: str,
+        *,
+        by: int = PLAYER,
+        channel: int = PANEL_CHANNEL,
+        settle: bool = True,
+        **fields: Any,
     ) -> int:
         """A member writes a message, delivered as a gateway event; returns its ID.
 
@@ -129,7 +138,7 @@ class FakeDiscord:
         before = asyncio.all_tasks()
         state: Any = self.client._connection
         state.parse_message_create(dict(data))
-        while pending := asyncio.all_tasks() - before - {asyncio.current_task()}:
+        while settle and (pending := asyncio.all_tasks() - before - {asyncio.current_task()}):
             await asyncio.wait(pending)
         return message_id
 
@@ -151,6 +160,13 @@ class FakeDiscord:
                 self.failures.remove(failure)
                 raise error
         await asyncio.sleep(0)
+        if (
+            self.held_sends is not None
+            and route.method == "POST"
+            and re.fullmatch(r"/channels/\d+/messages", path)
+        ):
+            self.waiting_sends += 1
+            await self.held_sends.wait()
         return self._handle(route.method, path, payload)
 
     def _handle(self, method: str, path: str, payload: Any) -> Any:

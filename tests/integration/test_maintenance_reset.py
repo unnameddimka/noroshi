@@ -267,16 +267,54 @@ async def test_a49_changes_after_the_preview_require_a_new_confirmation(
     assert isinstance(applied, ResetApplied)
 
 
-async def test_a49_automatic_advancement_alone_does_not_invalidate_the_preview(
-    rig: Rig, catalog: dict[str, BossView]
+@pytest.mark.parametrize("wait", [60, 110])
+async def test_a49_automatic_advancement_requires_a_new_confirmation(
+    rig: Rig, catalog: dict[str, BossView], wait: int
 ) -> None:
+    """REV-009: the preview shows the old estimate, so a changed one must be confirmed again."""
     elapsed = await rig.add("自動", at="2026-12-17 12:00", initial=1)
     preview = await rig.preview(M)
-    rig.clock.advance(60)  # 12:00 + 30 s passes without a report
+    (shown,) = [entry.boss for entry in preview.entries if entry.boss.id == elapsed.id]
+    assert shown.expected_at == jst("2026-12-17 12:00")
+    rig.clock.advance(wait)  # 12:00 + 30 s passes without a report
     await rig.tracker.reconcile_all()
     advanced = await rig.view(elapsed)
     assert advanced.revision > elapsed.revision
     assert advanced.human_revision == elapsed.human_revision
+    state = await rig.dump()
+    refreshed = await rig.tracker.confirm_reset(rig.admin(), preview.token)
+    assert isinstance(refreshed, ResetPreview)
+    assert refreshed.refreshed
+    assert refreshed.token
+    assert refreshed.token != preview.token
+    assert await rig.dump() == state
+    (shown,) = [entry.boss for entry in refreshed.entries if entry.boss.id == elapsed.id]
+    assert (shown.expected_at, shown.probable) == (advanced.expected_at, True)
+    applied = await rig.tracker.confirm_reset(rig.admin(), refreshed.token)
+    assert isinstance(applied, ResetApplied)
+    assert categories(applied)["自動"] is ResetCategory.REINITIALIZED
+    rows = await cycles_of(rig, elapsed)
+    assert any(row["source"] == Source.MAINTENANCE_RESET for row in rows)
+
+
+async def test_a49_advancement_during_the_confirmation_window_is_caught(
+    rig: Rig, catalog: dict[str, BossView]
+) -> None:
+    """The confirmation itself catches up first; an advancement it causes also refreshes."""
+    await rig.add("自動", at="2026-12-17 12:00", initial=1)
+    preview = await rig.preview(M)
+    rig.clock.advance(60)  # nothing reconciled in between
+    refreshed = await rig.tracker.confirm_reset(rig.admin(), preview.token)
+    assert isinstance(refreshed, ResetPreview)
+    assert refreshed.refreshed
+
+
+async def test_a49_unchanged_state_is_applied_at_once(
+    rig: Rig, catalog: dict[str, BossView]
+) -> None:
+    preview = await rig.preview(M)
+    rig.clock.advance(60)  # time passes, but no boss changes
+    await rig.tracker.reconcile_all()
     assert isinstance(await rig.tracker.confirm_reset(rig.admin(), preview.token), ResetApplied)
 
 
@@ -421,6 +459,48 @@ async def test_a48_elapsed_recovery_is_caught_up(rig: Rig, catalog: dict[str, Bo
     _, after = await rig.tracker.edit(rig.admin(), unknown.id, initial_delay=HOUR)
     # 12:00 elapsed unreported: 12:00:30 + 6 h.
     assert (after.expected_at, after.probable) == (jst("2026-12-17 18:00:30"), True)
+
+
+@pytest.mark.parametrize(
+    ("start", "change", "delay"),
+    [
+        (None, {"delay": 120}, 120),
+        (90, {"delay": 120}, 120),
+        (90, {"reset_delay": True}, 30),
+        (90, {}, 90),
+        (None, {}, 30),
+    ],
+)
+@pytest.mark.parametrize(
+    ("now", "elapsed"), [("2026-12-17 11:30", False), ("2026-12-17 16:00", True)]
+)
+async def test_a48_recovery_uses_the_reporting_delay_of_the_same_edit(
+    rig: Rig,
+    start: int | None,
+    change: dict[str, Any],
+    delay: int,
+    now: str,
+    elapsed: bool,
+) -> None:
+    """REV-008: the new cycle takes D as it is after the edit, also when it is caught up."""
+    unknown = await rig.add("不明", at="2026-12-17 14:00", hours=6, delay=start)
+    await rig.reset(M)
+    rig.clock.set(now)
+    _, after = await rig.tracker.edit(rig.admin(), unknown.id, initial_delay=HOUR, **change)
+    assert after.effective_delay_seconds == delay
+    assert after.cycle_delay_seconds == delay
+    rows = await cycles_of(rig, unknown)
+    (first,) = [
+        row
+        for row in rows
+        if row["source"] == Source.MAINTENANCE_RESET and row["expected_at"] is not None
+    ]
+    assert first["delay_seconds"] == delay
+    if elapsed:
+        # 12:00 passed unreported: assumed at 12:00 + D, then 6 hours.
+        assert (after.expected_at, after.probable) == (jst("2026-12-17 18:00") + delay, True)
+    else:
+        assert (after.expected_at, after.probable) == (jst("2026-12-17 12:00"), False)
 
 
 async def test_a48_unresolved_recovers_by_defeat_or_correction(

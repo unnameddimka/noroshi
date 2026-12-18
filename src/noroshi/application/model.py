@@ -190,13 +190,13 @@ class ResetEntry:
 class MaintenanceReset:
     """What an administrator confirms: the anchor, and the state the preview was computed from.
 
-    `fingerprint` holds the guild's last anchor and every active boss with its human revision.
-    Automatic advancement alone does not change it, because it cannot change any category or
-    first estimate; every human change, addition or removal does.
+    `fingerprint` holds the guild's last anchor and every active boss with its revisions,
+    current cycle and the values the preview shows. Any change, also automatic advancement,
+    addition or removal, makes the confirmation refresh the preview (specification section 2.3).
     """
 
     maintenance_end: int
-    fingerprint: tuple[int | None, tuple[tuple[int, int], ...]]
+    fingerprint: tuple[int | None, tuple[tuple[int | bool | None, ...], ...]]
 
 
 @dataclass(frozen=True, slots=True)

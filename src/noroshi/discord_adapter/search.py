@@ -59,23 +59,28 @@ class SearchStatus(StrEnum):
     MISSING_PERMISSIONS = "missing_permissions"
 
 
-def query_of(message: discord.Message, guild_id: int) -> str | None:
-    """The trimmed text of a new plain message by a member, or None. The channel is checked
-    separately against the current panel."""
+def eligible(message: discord.Message, guild_id: int) -> bool:
+    """Whether a new message may be a name query, judged without reading its text.
+
+    The current panel channel and the permissions are checked next; only then is the text read.
+    """
     if message.guild is None or message.guild.id != guild_id:
-        return None
+        return False
     if message.author.bot or message.webhook_id is not None or message.author.system:
-        return None
+        return False
     if message.type is not discord.MessageType.default or message.reference is not None:
-        return None
+        return False
     if not isinstance(message.channel, discord.TextChannel):  # threads, DMs, voice chats
-        return None
+        return False
     if message.pinned or message.edited_at is not None:
-        return None
+        return False
     if message.attachments or message.stickers or message.embeds or message.poll:
-        return None
-    if message.mentions or message.role_mentions or message.mention_everyone:
-        return None
+        return False
+    return not (message.mentions or message.role_mentions or message.mention_everyone)
+
+
+def query_text(message: discord.Message) -> str | None:
+    """The trimmed text of an eligible message in the current panel channel, or None."""
     text = message.content.strip()
     if not text or len(text) > MAX_NAME_LENGTH or "\n" in text:
         return None
@@ -105,10 +110,18 @@ class Session:
     # Empty when there were too many matches to offer.
     offered: tuple[int, ...]
     expires_at: int
+    # None while the reply is being sent.
     reply_id: int | None = None
 
 
 class DirectSearch:
+    """Replies to names typed in the panel channel.
+
+    Each member has at most one active session. Ownership changes only in synchronous code
+    between awaits: a session is installed before its reply is sent, and claimed exactly once,
+    right after the last check, before the private view is opened.
+    """
+
     def __init__(
         self,
         tracker: Tracker,
@@ -137,18 +150,24 @@ class DirectSearch:
         self._sessions.clear()
         self._by_requester.clear()
 
+    def active(self, token: str) -> Session | None:
+        """The session behind a reply, if it can still be used."""
+        session = self._sessions.get(token)
+        if session is None or self._clock.now() >= session.expires_at:
+            return None
+        return session
+
     # Messages
 
     async def on_message(self, message: discord.Message) -> None:
         """Never raises; never records what the message said."""
         if not self.enabled or self._in_flight >= MAX_IN_FLIGHT:
             return
-        query = query_of(message, self._guild_id)
-        if query is None or not self._first_time(message.id):
+        if not eligible(message, self._guild_id) or not self._first_time(message.id):
             return
         self._in_flight += 1
         try:
-            await self._answer(message, query)
+            await self._answer(message)
         except Exception as error:
             # No traceback: its frames could carry the text.
             log.warning("name message not handled", extra={"error": type(error).__name__})
@@ -164,9 +183,10 @@ class DirectSearch:
             self._seen.popitem(last=False)
         return True
 
-    async def _answer(self, message: discord.Message, query: str) -> None:
+    async def _answer(self, message: discord.Message) -> None:
         settings = await self._tracker.settings()
         channel = message.channel
+        # Scope and permissions first: text from anywhere else is never read.
         if not isinstance(channel, discord.TextChannel) or (
             channel.id != settings.dashboard_channel_id
         ):
@@ -180,12 +200,13 @@ class DirectSearch:
             self.status = SearchStatus.MISSING_PERMISSIONS
             return
         self.status = SearchStatus.ACTIVE
+        query = query_text(message)
+        if query is None:
+            return
         found = find(query, (await self._tracker.overview()).bosses)
-        if not found:
+        if not found or not self.enabled:
             return
         now = self._clock.now()
-        self._expire(now)
-        await self._supersede(message.author.id)
         offered = tuple(boss.id for boss in found) if len(found) <= render.OPTION_LIMIT else ()
         session = Session(
             secrets.token_urlsafe(12),
@@ -196,6 +217,10 @@ class DirectSearch:
             offered,
             now + REPLY_SECONDS,
         )
+        # Owned before the send, so that a second message of the same member supersedes it.
+        superseded = self._install(session, now)
+        if superseded is not None and superseded.reply_id is not None:
+            await self._remove_reply(superseded.channel_id, superseded.reply_id)
         content, view = render.search_reply(found, session.token, message.author.id, now)
         try:
             sent = await channel.send(
@@ -207,20 +232,30 @@ class DirectSearch:
             )
         except (discord.DiscordException, *NETWORK_ERRORS) as error:
             log.warning("search reply not sent", extra={"error": classify(error).category})
+            if self._sessions.get(session.token) is session:
+                self._forget(session.token)
             return
         session.reply_id = sent.id
-        self._sessions[session.token] = session
-        self._by_requester[session.requester_id] = session.token
-        await self._tracker.schedule_cleanup(
-            channel.id, sent.id, REPLY_SECONDS, CleanupKind.SEARCH_REPLY
-        )
+        if self._sessions.get(session.token) is session:
+            await self._tracker.schedule_cleanup(
+                channel.id, sent.id, REPLY_SECONDS, CleanupKind.SEARCH_REPLY
+            )
+        else:
+            # Superseded, claimed or cleared while it was being sent.
+            await self._remove_reply(channel.id, sent.id)
 
-    def _expire(self, now: int) -> None:
-        for token, session in list(self._sessions.items()):
-            if now >= session.expires_at:
+    def _install(self, session: Session, now: int) -> Session | None:
+        """Make `session` the requester's only one and return the one it replaces."""
+        for token, existing in list(self._sessions.items()):
+            if now >= existing.expires_at:
                 self._forget(token)
         while len(self._sessions) >= MAX_SESSIONS:
             self._forget(next(iter(self._sessions)))
+        previous = self._by_requester.get(session.requester_id)
+        superseded = self._forget(previous) if previous else None
+        self._sessions[session.token] = session
+        self._by_requester[session.requester_id] = session.token
+        return superseded
 
     def _forget(self, token: str) -> Session | None:
         session = self._sessions.pop(token, None)
@@ -228,46 +263,57 @@ class DirectSearch:
             del self._by_requester[session.requester_id]
         return session
 
-    async def _supersede(self, requester_id: int) -> None:
-        """One active reply per member: the older one goes, its query stays."""
-        token = self._by_requester.get(requester_id)
-        old = self._forget(token) if token else None
-        if old and old.reply_id is not None:
-            await self._tracker.schedule_cleanup(
-                old.channel_id, old.reply_id, 0, CleanupKind.SEARCH_REPLY
-            )
+    async def _remove_reply(self, channel_id: int, reply_id: int) -> None:
+        """The bot's own reply goes at once; the member's query always stays."""
+        await self._tracker.schedule_cleanup(channel_id, reply_id, 0, CleanupKind.SEARCH_REPLY)
 
     # The reply's controls
 
     async def on_control(
         self, reply: Any, actor: Actor, control: SearchId, values: list[str], show: ShowBoss
     ) -> None:
-        session = self._sessions.get(control.token)
-        now = self._clock.now()
-        if session is None or now >= session.expires_at:
+        session = self.active(control.token)
+        if session is None:
             await reply.private(texts.SEARCH_GONE)
             return
         if actor.user_id != session.requester_id:
             await reply.private(texts.NOT_YOURS)
             return
         settings = await self._tracker.settings()
+        # The final decision: nothing below awaits until the session is claimed.
+        if self.active(control.token) is not session:
+            await reply.private(texts.SEARCH_GONE)
+            return
         current = (settings.dashboard_channel_id, settings.dashboard_generation)
         if current != (session.channel_id, session.generation):
             self._forget(session.token)
             await reply.private(texts.SEARCH_GONE)
             return
         boss_id = self._chosen(session, control, values)
-        # Taken out first, so that a second click cannot open it again meanwhile.
         self._forget(session.token)
         try:
             await show(reply, actor, await self._tracker.boss(actor, boss_id))
+        except Exception:
+            if not self._give_back(session) and session.reply_id is not None:
+                await self._remove_reply(session.channel_id, session.reply_id)
+            raise
         except BaseException:
-            self._sessions[session.token] = session
-            self._by_requester.setdefault(session.requester_id, session.token)
+            self._give_back(session)
             raise
         # The requester saw the boss privately: only now may their query be removed.
         query = SearchQuery(session.source_id, session.requester_id, None, session.generation)
         await self._tracker.schedule_search_cleanup(session.channel_id, session.reply_id, query)
+
+    def _give_back(self, session: Session) -> bool:
+        """After a failed response, the reply may be used again, unless it expired, search was
+        turned off or the member has asked again meanwhile."""
+        if self._clock.now() >= session.expires_at or not self.enabled:
+            return False
+        if session.requester_id in self._by_requester or session.token in self._sessions:
+            return False
+        self._sessions[session.token] = session
+        self._by_requester[session.requester_id] = session.token
+        return True
 
     @staticmethod
     def _chosen(session: Session, control: SearchId, values: list[str]) -> int:
