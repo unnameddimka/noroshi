@@ -1,36 +1,46 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Needs → Intent (return from Development Triage)
-**Active stage:** Intent — accepted amendment integration complete; awaiting authorization for Specification
-**Transition authority:** Human developer, Development Triage on 2026-12-18. The developer approved Amendments 008–010 and publishing the triage outcome, with the return to Intent, and subsequently explicitly instructed integration of Amendment 008 into the intent.
-**Next transition:** Intent → Specification, pending explicit human authorization. No downstream contract or implementation changes yet.
+**Active transition:** Intent → Specification
+**Active stage:** Specification — accepted amendments 008–010 integrated; awaiting Development Triage of transferred research observation
+**Transition authority:** Human developer, 2026-12-18. Development Triage accepted 008–010, the developer authorized Intent integration of 008, which was completed, then explicitly authorized Specification progression, approved the discussed design decisions and instructed publication.
+**Next transition:** Development Triage (OBS-004 already transferred; include any subsequently transferred observations with human authorization). If no accepted change requires return and no blocker remains, proceed to Specification → Plan only on explicit human authorization. Plan and implementation remain unchanged.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
 | OBS-002 and OBS-003 in doc/obs/ and doc/ja/obs/ | User feedback and evidence |
+| doc/intent.md and doc/ja/intent.md | Current approved developer-authorized intent; user feedback on revision pending |
+| OBS-004 in doc/obs/ and doc/ja/obs/ | Transferred research evidence awaiting Development Triage; no new product change authorized |
 | doc/amend/008-*, 009-*, 010-* and Japanese counterparts | Frozen accepted decisions |
-| Existing doc/spec.md, doc/plan.md, their translations, implementation and tests | Existing downstream baseline to preserve, not current write scope |
+| Existing doc/plan.md, its translation, implementation and tests | Existing downstream baseline to preserve, not current write scope |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 | Previous candidate, verification and deployment evidence | Historical baseline; outstanding checks retained below |
 
-## Outgoing artifacts — Intent integration complete
+## Outgoing artifacts — Specification integration complete
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Integrated the authorized maintenance-reset need in both languages |
+| doc/spec.md, doc/ja/spec.md | Integrated 008–010 in both languages |
 | STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Recorded factual stage/propagation progress |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-No specification, plan, application code, schema, catalog, live guild or infrastructure changes are authorized by this triage or the intent integration instruction. The intent has been updated; downstream contracts remain unchanged and require reconciliation in their respective authorized stages. Preserve all unaffected code, prior evidence, permissions and constraints.
+The current specification has been updated under explicit authorization. No plan, application code, database migration execution, catalog changes, live guild or infrastructure changes are authorized; reconcile affected downstream artifacts in their respective stages. Preserve all unaffected code, prior evidence and constraints.
 
 ## Intent integration outcome — 2026-12-18
 
 Amendment 008 is integrated in the English and Japanese intent, preserving existing sections and requirements: the need for group-wide reset after actual maintenance end (JST), distinct initial delays and ordinary respawn intervals, explicit known zero versus unknown timing, recovery and success criteria. The initial project context now reflects reported use without claiming formal acceptance. Author self-review checked both language versions against the accepted decision and checked semantic equivalence of the changes; no new amendment identified. Independent document review is not claimed. Irina's feedback on the revision can be collected asynchronously; it is not a prerequisite for a developer-authorized transition to Specification.
 
-On authorization of Specification, integrate 008 into the downstream specification along with 009 and 010; reconcile applicable acceptance criteria and retain unaffected behavior. Research remains independent. No earlier verification or acceptance gate is waived.
+## Specification integration outcome — 2026-12-18
+
+Developer approved the discussed choices: confirmed maintenance reset restricted to administrators, all active bosses included by default with individually configurable exclusion, and preserving timers already based on an actual reported defeat at or after maintenance end; atomic changes and invalidation of obsolete operations/notifications for changed bosses. The compact chronological overview is the primary dashboard and retains the individual actions. Text name search is limited to the designated panel channel; a temporary requester-bound public response opens the existing private action view after selection. Direct search requires privileged Message Content access and panel-scoped Manage Messages; no live permission change is authorized.
+
+Integrated 008–010 as D18–D20, §§2–4, 6–7 and A47–A55, with the necessary existing contracts reconciled (including 13 logical commands / 26 registered names, migration and warning eligibility). Both languages were self-reviewed against intent and accepted decisions, and section/command/acceptance identifier sets checked for parity. Independent review, implementation, commissioning and user acceptance are not claimed. No new product amendment was identified within this specification work. The exact mechanical details (search expiry, explicit requester action before deletion, repeated-anchor protection and maintenance-date validation) are engineering decisions within the agreed scope. No earlier gate is waived.
+
+### Incoming research observation awaiting Development Triage
+
+[OBS-004](doc/obs/004-official-reserve-boss-timing-data.md) arrived in main at `a337c85` during Specification. It identifies historical official Japanese timing data for Reserve-world bosses including Saiha, reinforces the distinction between initial and ordinary timing, and suggests source-aware catalog reconciliation. It proposes no new scheduling semantics on present evidence. It is not a dependency for the completed Specification integration; it must receive Development Triage before any resulting catalog work or product change. No bulk import, data edit or new amendment is authorized. Include any other transferred observations available at triage. The current intent and specification remain authoritative pending a human decision; Plan remains read-only.
 
 ## Development Triage outcome — 2026-12-18
 
@@ -43,7 +53,7 @@ On authorization of Specification, integrate 008 into the downstream specificati
 - Two independent Research cycles initiated, as authorized by the developer: PURPLE integration and boss timing data. Branch-local Research Intent and markers; neither is a product amendment or a prerequisite for the accepted changes. Research artifacts are English only for these current cycles; any transferred development observation must follow the bilingual project rule. Research agents may be explicitly instructed to proceed autonomously through the forward research stages to Research Triage per METHODOLOGY §11.2. Do not start a live account experiment without applicable authorization. Branch list is the research index.
 - User feedback on the revised Japanese intent can be obtained asynchronously by the developer. Development may continue on the developer-authorized intent; new feedback produces observations at the active stage and follows ordinary triage. No inference of user acceptance from silence.
 
-See the [amendment register](doc/amend/STATE.md) for individual propagation status and existing evidence. The earliest affected stage across the decisions was Intent; 008 is integrated there. All three are pending Specification; do not modify that protected output before its stage.
+See the [amendment register](doc/amend/STATE.md) for individual propagation status and existing evidence. The earliest affected stage across these decisions was Intent; 008 is integrated there, and 008–010 are integrated in Specification. Plan and later propagation remain pending; do not modify those outputs before their authorized stages.
 
 ## Actual operational state and outstanding verification
 
@@ -57,4 +67,4 @@ Outstanding before a later release/handover, reconcile rather than silently waiv
 - P08: actual deployment evidence and image identity; target-guild live smoke and applicable permissions/UI/timer/notification checks; target-host operational verification, safe independent backup/restore and A36 upgrade/rollback evidence, with live data protected. Preserve the existing single-instance commissioning approach unless amended.
 - P09: Irina's actual acceptance, not inferred from initial use or feedback.
 
-These unresolved checks do not block discussion or intent integration. Reassess the outstanding baseline evidence and carry applicable checks into the new downstream plan and verification before future release. No current service change or new deployment authorized by this record.
+These unresolved checks do not block discussion or the completed intent and specification integration. Reassess the outstanding baseline evidence and carry applicable checks into the new downstream plan and verification before future release. No current service change or new deployment authorized by this record.
