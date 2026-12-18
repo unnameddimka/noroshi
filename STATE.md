@@ -1,35 +1,36 @@
 # STATE.md — Current development state
 
 **Mode:** Development
-**Active transition:** Plan → Implementation
-**Active stage:** Implementation — R07–R10 (maintenance reset, chronological overview, direct search, combined release candidate)
-**Transition authority:** Human developer, 2026-12-18: explicit instruction "Start R07–R10" after review of the published plan.
-**Work status:** R07–R10 completed; combined release candidate `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0` published (see Implementation outcome). Awaiting human direction.
-**Next transition:** Implementation → Verification (P07), on explicit human authorization after the R10 completion report (or Development Triage if unresolved amendments or transferred observations require it). No live guild access, credential handling, catalog execution, deployment or host change is authorized.
+**Active transition:** Implementation → Verification
+**Active stage:** Verification (P07, independent pre-deployment verification of the R07–R10 candidate)
+**Transition authority:** Human developer, 2026-12-18: explicit instruction "Authorize P07" after the R07–R10 completion report.
+**Work status:** R07–R10 completed; combined release candidate `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0` and its image are the subject of P07 (see Implementation outcome). Independent review has not started. OBS-005 awaits the human's Development Triage; it states that it does not block verification.
+**Next transition:** On human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals or transferred observations require it. No live guild access, credential handling, catalog execution, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| OBS-002 and OBS-003 in doc/obs/ and doc/ja/obs/ | User feedback and evidence |
-| doc/intent.md and doc/ja/intent.md | Current approved developer-authorized intent; user feedback on revision pending |
-| doc/spec.md and doc/ja/spec.md | Current approved developer-authorized specification with 008–010 integrated |
-| OBS-004 in doc/obs/ and doc/ja/obs/ | Transferred research evidence evaluated in Development Triage; basis of 011 |
-| doc/amend/008-*, 009-*, 010-*, 011-* and Japanese counterparts | Frozen accepted decisions |
-| Existing implementation, tests and operational evidence | Baseline to preserve; changed only within the R07–R10 scope below |
+| doc/intent.md, doc/ja/intent.md | Current product purpose, 008 integrated |
+| doc/spec.md, doc/ja/spec.md | Current contract with 008–010 integrated; 55 acceptance criteria |
+| doc/plan.md, doc/ja/plan.md | Remaining work; P07 defines this stage |
+| Numbered amendment decision records (doc/amend/, doc/ja/amend/) | Frozen decisions, read-only |
+| OBS-002–OBS-005 in doc/obs/ and doc/ja/obs/ | User feedback and transferred research evidence; OBS-005 awaits Development Triage |
+| Candidate `1c6ff93` with its source, tests, migrations, configuration, packaging, image and the R10 guides | Subject of verification; exact identity in Implementation outcome |
+| Prior review, implementation and operational evidence | Historical baseline; outstanding checks retained below |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
-| Previous candidate, verification and deployment evidence | Historical baseline; outstanding checks retained below |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation work
+## Outgoing artifacts — READ-WRITE within authorized Verification work
 
 | Artifact | Role |
 |---|---|
-| Implementation, tests, migrations, configuration, packaging and CI support | R07–R10 per the plan; only necessary changes |
-| doc/operations.md, doc/user-guide.md and Japanese counterparts | R10 reconciliation of operational and user guidance |
-| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual implementation progress, candidate identity, evidence and blockers |
-| doc/obs/, doc/ja/obs/ | New observations with evidence and impact |
+| doc/review/, doc/ja/review/ | Independent review of R07–R10 and the outstanding P07 work; new findings, preserved earlier rounds |
+| Verification evidence and STATE.md factual progress | Evidence mapping for the 55 acceptance criteria with command and commit/image identity; checks assigned to commissioning; blockers; transitions on human authorization |
+| doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual propagation status |
+| doc/obs/, doc/ja/obs/ | Additional observations if discovered; not changes to active contracts |
+| doc/amend/, doc/ja/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
 
-Claude carries out R07–R10 sequentially within this stage without intermediate approvals, producing one combined release candidate. Intent, specification, plan, numbered amendment records, methodology and project rules are read-only. The 011 catalog reconciliation is not executed in Implementation; R10 only documents how it can be done through supported admin operations. No production data, live guild, Discord application settings, credentials, deployment or host is touched. Do not advance to Verification without human direction.
+P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and the guides and does not mark its own work or findings Verified. Corrections of the implementation or guides require a return to Implementation directed by the human. Do not modify intent, specification, plan, methodology or project rules in this stage. No live guild access, Discord application setting, credential handling, catalog execution, production deployment or infrastructure change is authorized. Do not create a second staging instance. The human decides whether to initiate triage of observations; published unresolved amendment proposals follow the current methodology. Do not advance to Deployment without human direction.
 
 ## Implementation outcome — R07–R10, 2026-12-18
 
