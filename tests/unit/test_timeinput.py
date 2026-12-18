@@ -4,7 +4,13 @@ import pytest
 
 from noroshi.domain.errors import DomainError, Invalid
 from noroshi.domain.limits import MAX_INSTANT, MIN_INSTANT
-from noroshi.domain.timeinput import TimePurpose, format_jst, parse_jst, to_minute
+from noroshi.domain.timeinput import (
+    TimePurpose,
+    format_jst,
+    parse_jst,
+    parse_maintenance_end,
+    to_minute,
+)
 from tests.support import jst
 
 DEFEAT = TimePurpose.DEFEAT
@@ -102,3 +108,34 @@ def test_a02_display_is_jst_to_the_minute() -> None:
 def test_to_minute_truncates() -> None:
     assert to_minute(jst("2026-12-23 20:00:59")) == jst("2026-12-23 20:00")
     assert to_minute(jst("2026-12-23 20:00:00")) == jst("2026-12-23 20:00")
+
+
+@pytest.mark.parametrize(
+    ("now", "text", "expected"),
+    [
+        ("2026-12-23 16:00", "2026-12-23 15:00", "2026-12-23 15:00"),
+        ("2026-12-23 15:00:00", "2026-12-23 15:00", "2026-12-23 15:00"),  # exactly now
+        ("2026-12-23 16:00", "２０２６－１２－２３　１５：００", "2026-12-23 15:00"),
+        ("2027-01-05 09:00", "2026-12-23 15:00", "2026-12-23 15:00"),  # long ago is allowed
+    ],
+)
+def test_a47_maintenance_end_is_a_full_past_jst_time(now: str, text: str, expected: str) -> None:
+    assert parse_maintenance_end(text, jst(now)) == jst(expected)
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("15:00", Invalid.MAINTENANCE_FORMAT),  # the date is required
+        ("2026-12-23", Invalid.MAINTENANCE_FORMAT),
+        ("2026/12/23 15:00", Invalid.MAINTENANCE_FORMAT),
+        ("", Invalid.MAINTENANCE_FORMAT),
+        ("2026-12-23 16:01", Invalid.MAINTENANCE_IN_FUTURE),
+        ("2026-02-30 15:00", Invalid.TIME_FORMAT),
+        ("1999-12-31 23:59", Invalid.TIME_RANGE),
+    ],
+)
+def test_a47_invalid_maintenance_end_is_refused(text: str, code: Invalid) -> None:
+    with pytest.raises(DomainError) as raised:
+        parse_maintenance_end(text, jst("2026-12-23 16:00:30"))
+    assert raised.value.code is code

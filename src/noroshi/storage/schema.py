@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from importlib import resources
 
 _FILE = re.compile(r"(\d{4})_([a-z0-9_]+)\.sql")
+# First line of a migration that rebuilds a referenced table. Enforcement cannot be switched
+# inside a transaction, so the runner does it around the migration; the check before COMMIT stays.
+FOREIGN_KEYS_OFF = "-- noroshi: foreign_keys=off\n"
 
 
 class SchemaError(Exception):
@@ -81,6 +84,9 @@ def migrate(connection: sqlite3.Connection, migrations: Sequence[Migration], now
     """Apply missing migrations, each in its own transaction, and return their versions."""
     done = []
     for migration in pending_migrations(connection, migrations):
+        rebuild = migration.sql.startswith(FOREIGN_KEYS_OFF)
+        if rebuild:
+            connection.execute("PRAGMA foreign_keys = OFF")
         connection.execute("BEGIN IMMEDIATE")
         try:
             connection.execute(
@@ -100,5 +106,8 @@ def migrate(connection: sqlite3.Connection, migrations: Sequence[Migration], now
         except (sqlite3.Error, SchemaError) as error:
             connection.execute("ROLLBACK")
             raise SchemaError(f"migration {migration.version} failed: {error}") from error
+        finally:
+            if rebuild:
+                connection.execute("PRAGMA foreign_keys = ON")
         done.append(migration.version)
     return done

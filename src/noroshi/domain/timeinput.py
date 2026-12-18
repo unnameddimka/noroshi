@@ -70,6 +70,16 @@ def parse_jst(text: str, received_at: int, purpose: TimePurpose) -> int:
     return instant
 
 
+def parse_maintenance_end(text: str, received_at: int) -> int:
+    """The actual end of maintenance: full JST date and time only, not in the future."""
+    if not _FULL.fullmatch(normalize_input(text)):
+        raise DomainError(Invalid.MAINTENANCE_FORMAT)
+    instant = parse_jst(text, received_at, TimePurpose.APPEARANCE)
+    if instant > received_at:
+        raise DomainError(Invalid.MAINTENANCE_IN_FUTURE)
+    return instant
+
+
 def format_jst(instant: int) -> str:
     """'YYYY/MM/DD HH:MM JST'. Seconds are kept internally but not shown."""
     moment = datetime.fromtimestamp(instant, UTC).astimezone(JST)

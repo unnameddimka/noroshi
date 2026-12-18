@@ -7,13 +7,14 @@ import pytest
 
 from noroshi.domain.errors import DomainError, Invalid, ScheduleOverflowError
 from noroshi.domain.limits import MAX_INSTANT
-from noroshi.domain.ordering import split_by_outlook
+from noroshi.domain.ordering import chronological
 from noroshi.domain.schedule import (
     Advance,
     Occurrence,
     Reason,
     State,
     after_defeat,
+    after_maintenance,
     alert_due,
     catch_up,
     defeat_reasons,
@@ -175,17 +176,47 @@ def test_a16_a18_warning_window_is_half_open() -> None:
 @dataclass(frozen=True)
 class Boss:
     normalized_name: str
-    expected_at: int
+    expected_at: int | None
     state: State
+    id: int = 0
 
 
-def test_a05_upcoming_and_unresolved_are_separate_and_ordered() -> None:
+def test_a51_chronological_sections_and_ties() -> None:
     overdue = Boss("a", T - 60, State.POSSIBLY_APPEARED)
+    older = Boss("z", T - 120, State.POSSIBLY_APPEARED)
     suspended = Boss("b", T + 60, State.NOT_APPEARED)
+    unresolved = Boss("a", None, State.UNRESOLVED, id=9)
+    unresolved_twin = Boss("a", None, State.UNRESOLVED, id=3)
     later = Boss("c", T + 120, State.EXPECTED)
     tie = Boss("d", T + 90, State.EXPECTED)
     first = Boss("c2", T + 90, State.EXPECTED)
-    assert split_by_outlook([later, suspended, tie, overdue, first]) == (
-        [first, tie, later],
-        [overdue, suspended],
+    same_name = Boss("c2", T + 90, State.EXPECTED, id=-1)
+    everything = [later, suspended, unresolved, tie, overdue, first, older, same_name]
+    everything.append(unresolved_twin)
+    assert chronological(everything) == (
+        [same_name, first, tie, later],
+        [older, overdue],
+        [unresolved_twin, unresolved, suspended],
     )
+
+
+def test_a47_unresolved_has_no_estimate_progression_or_warning() -> None:
+    assert state_of(None, False, T) is State.UNRESOLVED
+    assert state_of(None, True, T) is State.NOT_APPEARED
+    assert not alert_due(None, T)
+    with pytest.raises(DomainError) as raised:
+        non_appearance_target(None, None, False, T)
+    assert raised.value.code is Invalid.NO_ESTIMATE
+    # Nothing can be early without an estimate; the last-defeat check remains.
+    assert defeat_reasons(DefeatTime(T, manual=False), None, None, None) == frozenset()
+    assert defeat_reasons(DefeatTime(T, manual=True), None, None, T + 10) == {
+        Reason.NOT_AFTER_LAST_DEFEAT
+    }
+
+
+def test_a47_first_estimate_after_maintenance_is_m_plus_i() -> None:
+    assert after_maintenance(T, 0) == T
+    assert after_maintenance(T, 5400) == T + 5400
+    assert after_maintenance(T, None) is None
+    with pytest.raises(ScheduleOverflowError):
+        after_maintenance(MAX_INSTANT - 10, 10)

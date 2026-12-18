@@ -14,6 +14,8 @@ class State(Enum):
     EXPECTED = "expected"
     POSSIBLY_APPEARED = "possibly_appeared"
     NOT_APPEARED = "not_appeared"
+    # After a maintenance reset without a known initial delay: no estimate at all.
+    UNRESOLVED = "unresolved"
 
 
 class Source(StrEnum):
@@ -21,6 +23,7 @@ class Source(StrEnum):
     REPORTED_DEFEAT = "reported_defeat"
     MANUAL_ESTIMATE = "manual_estimate"
     ASSUMED_DEFEAT = "assumed_defeat"
+    MAINTENANCE_RESET = "maintenance_reset"
 
 
 class Reason(StrEnum):
@@ -56,9 +59,11 @@ def checked(instant: int) -> int:
     return instant
 
 
-def state_of(expected_at: int, suspended: bool, now: int) -> State:
+def state_of(expected_at: int | None, suspended: bool, now: int) -> State:
     if suspended:
         return State.NOT_APPEARED
+    if expected_at is None:
+        return State.UNRESOLVED
     return State.EXPECTED if now < expected_at else State.POSSIBLY_APPEARED
 
 
@@ -89,12 +94,14 @@ def catch_up(
 
 
 def non_appearance_target(
-    expected_at: int, basis_expected_at: int | None, suspended: bool, now: int
+    expected_at: int | None, basis_expected_at: int | None, suspended: bool, now: int
 ) -> bool:
     """Which occurrence a non-appearance report concerns: True for the current cycle, False for
     the automatically advanced occurrence it is based on. Raises when neither has elapsed."""
     if suspended:
         raise DomainError(Invalid.ALREADY_SUSPENDED)
+    if expected_at is None:
+        raise DomainError(Invalid.NO_ESTIMATE)
     if now >= expected_at:
         return True
     if basis_expected_at is not None:
@@ -104,7 +111,7 @@ def non_appearance_target(
 
 def defeat_reasons(
     defeat: DefeatTime,
-    expected_at: int,
+    expected_at: int | None,
     basis_expected_at: int | None,
     last_defeat_at: int | None,
 ) -> frozenset[Reason]:
@@ -112,7 +119,7 @@ def defeat_reasons(
 
     Manually entered times are compared by calendar minute, "now" reports by second. A report at
     or after the latest automatically advanced occurrence is late, not early, even though the
-    provisional next estimate is still ahead.
+    provisional next estimate is still ahead. Without an estimate nothing can be early.
     """
 
     def precise(instant: int) -> int:
@@ -121,13 +128,23 @@ def defeat_reasons(
     killed = precise(defeat.instant)
     reasons = set()
     late_report = basis_expected_at is not None and killed >= precise(basis_expected_at)
-    if killed < precise(expected_at) and not late_report:
+    early = expected_at is not None and killed < precise(expected_at)
+    if early and not late_report:
         reasons.add(Reason.EARLY_DEFEAT)
     if last_defeat_at is not None and killed <= precise(last_defeat_at):
         reasons.add(Reason.NOT_AFTER_LAST_DEFEAT)
     return frozenset(reasons)
 
 
-def alert_due(expected_at: int, now: int) -> bool:
-    """Whether `now` lies in the warning window [T - 300, T)."""
+def alert_due(expected_at: int | None, now: int) -> bool:
+    """Whether `now` lies in the warning window [T - 300, T). Never without an estimate."""
+    if expected_at is None:
+        return False
     return expected_at - NOTICE_SECONDS <= now < expected_at
+
+
+def after_maintenance(maintenance_end: int, initial_delay: int | None) -> int | None:
+    """First estimate after a maintenance reset: M + I. Unknown delay means no estimate."""
+    if initial_delay is None:
+        return None
+    return checked(maintenance_end + initial_delay)

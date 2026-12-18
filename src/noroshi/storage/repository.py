@@ -24,13 +24,16 @@ class BossRow:
     revision: int
     human_revision: int
     deleted_at: int | None
+    initial_delay_seconds: int | None
+    maintenance_included: bool
+    maintenance_anchor: int | None
 
 
 @dataclass(frozen=True, slots=True)
 class CycleRow:
     id: int
     boss_id: int
-    expected_at: int
+    expected_at: int | None
     source: Source
     probable: bool
     delay_seconds: int
@@ -40,6 +43,7 @@ class CycleRow:
     basis_expected_at: int | None
     non_appearance_at: int | None
     superseded_at: int | None
+    reset_id: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +77,7 @@ _CLEANUP = "message_id, channel_id, attempts, last_error"
 def _boss(row: sqlite3.Row) -> BossRow:
     values = dict(row)
     values["suspended"] = bool(values["suspended"])
+    values["maintenance_included"] = bool(values["maintenance_included"])
     return BossRow(**values)
 
 
@@ -153,12 +158,31 @@ class Repository:
         return row is not None
 
     def insert_boss(
-        self, name: str, normalized_name: str, respawn: int, override: int | None, now: int
+        self,
+        name: str,
+        normalized_name: str,
+        respawn: int,
+        override: int | None,
+        now: int,
+        *,
+        initial_delay: int | None = None,
+        included: bool = True,
     ) -> int:
         cursor = self._db.execute(
             "INSERT INTO bosses (guild_id, name, normalized_name, respawn_seconds,"
-            " delay_override_seconds, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (self.guild_id, name, normalized_name, respawn, override, now, now),
+            " delay_override_seconds, initial_delay_seconds, maintenance_included, created_at,"
+            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                self.guild_id,
+                name,
+                normalized_name,
+                respawn,
+                override,
+                initial_delay,
+                int(included),
+                now,
+                now,
+            ),
         )
         return int(cursor.lastrowid or 0)
 
@@ -195,7 +219,7 @@ class Repository:
     def insert_cycle(
         self,
         boss_id: int,
-        expected_at: int,
+        expected_at: int | None,
         source: Source,
         delay: int,
         now: int,
@@ -203,11 +227,12 @@ class Repository:
         reported_defeat_at: int | None = None,
         assumed_defeat_at: int | None = None,
         basis: CycleRow | None = None,
+        reset_id: int | None = None,
     ) -> CycleRow:
         cursor = self._db.execute(
             "INSERT INTO cycles (boss_id, expected_at, source, probable, delay_seconds,"
-            " reported_defeat_at, assumed_defeat_at, basis_cycle_id, basis_expected_at, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " reported_defeat_at, assumed_defeat_at, basis_cycle_id, basis_expected_at, created_at,"
+            " reset_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 boss_id,
                 expected_at,
@@ -219,6 +244,7 @@ class Repository:
                 basis.id if basis else None,
                 basis.expected_at if basis else None,
                 now,
+                reset_id,
             ),
         )
         created = self.cycle(cursor.lastrowid)
@@ -240,6 +266,37 @@ class Repository:
             "superseded_by": None,
         }
         self._update("cycles", "id", cycle_id, values)
+
+    # Maintenance resets
+
+    def last_reset_anchor(self) -> int | None:
+        row = self._db.execute(
+            "SELECT max(maintenance_end) AS anchor FROM maintenance_resets WHERE guild_id = ?",
+            (self.guild_id,),
+        ).fetchone()
+        return None if row["anchor"] is None else int(row["anchor"])
+
+    def insert_reset(
+        self,
+        maintenance_end: int,
+        actor_id: int,
+        interaction_id: int,
+        now: int,
+        summary: Mapping[str, Any],
+    ) -> int:
+        cursor = self._db.execute(
+            "INSERT INTO maintenance_resets (guild_id, maintenance_end, actor_id, interaction_id,"
+            " applied_at, summary_json) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                self.guild_id,
+                maintenance_end,
+                actor_id,
+                interaction_id,
+                now,
+                json.dumps(summary, ensure_ascii=False, sort_keys=True),
+            ),
+        )
+        return int(cursor.lastrowid or 0)
 
     # Deliveries
 

@@ -9,7 +9,7 @@ import secrets
 from dataclasses import dataclass
 
 from noroshi.application.errors import ConfirmationGoneError, NotAllowedError
-from noroshi.application.model import Action, Actor, Binding
+from noroshi.application.model import Action, Actor, Binding, MaintenanceReset
 from noroshi.domain.limits import CONFIRMATION_SECONDS
 from noroshi.domain.schedule import Reason
 
@@ -20,8 +20,8 @@ MAX_PENDING = 1000
 class Pending:
     user_id: int
     guild_id: int | None
-    action: Action
-    binding: Binding
+    action: Action | MaintenanceReset
+    binding: Binding | None
     reasons: frozenset[Reason]
     expires_at: int
 
@@ -31,7 +31,12 @@ class Confirmations:
         self._pending: dict[str, Pending] = {}
 
     def create(
-        self, actor: Actor, action: Action, binding: Binding, reasons: frozenset[Reason], now: int
+        self,
+        actor: Actor,
+        action: Action | MaintenanceReset,
+        binding: Binding | None,
+        reasons: frozenset[Reason],
+        now: int,
     ) -> str:
         self._pending = {t: p for t, p in self._pending.items() if p.expires_at > now}
         while len(self._pending) >= MAX_PENDING:

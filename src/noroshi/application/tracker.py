@@ -10,6 +10,7 @@ from dataclasses import replace
 from noroshi.application.confirmations import Confirmations
 from noroshi.application.errors import (
     BossGoneError,
+    ConfirmationGoneError,
     DashboardChangedError,
     NotAllowedError,
     RequestError,
@@ -25,21 +26,27 @@ from noroshi.application.model import (
     CorrectEstimate,
     DeleteBoss,
     Duplicate,
+    MaintenanceReset,
     Outcome,
     Overview,
     ReportDefeat,
     ReportNonAppearance,
+    ResetApplied,
+    ResetCategory,
+    ResetEntry,
+    ResetPreview,
     Unchanged,
 )
 from noroshi.application.ports import Clock
 from noroshi.domain.errors import DomainError, Invalid
-from noroshi.domain.intervals import validate_delay
+from noroshi.domain.intervals import validate_delay, validate_initial_delay
 from noroshi.domain.names import normalize_name, rank_matches, validate_name
-from noroshi.domain.ordering import split_by_outlook
+from noroshi.domain.ordering import chronological
 from noroshi.domain.schedule import (
     Reason,
     Source,
     after_defeat,
+    after_maintenance,
     catch_up,
     defeat_reasons,
     non_appearance_target,
@@ -121,6 +128,9 @@ class Tracker:
     async def confirm(self, actor: Actor, token: str) -> Outcome:
         self.authorize(actor)
         pending = self._confirmations.consume(actor, token, self._clock.now())
+        if isinstance(pending.action, MaintenanceReset):
+            self._confirmations.put_back(token, pending)
+            raise ConfirmationGoneError
         try:
             return await self.submit(actor, pending.action, pending.binding, pending.reasons)
         except (RequestError, DomainError):
@@ -136,12 +146,21 @@ class Tracker:
     # Boss definitions (administrators)
 
     async def register(
-        self, actor: Actor, name: str, respawn: int, expected_at: int, delay: int | None
+        self,
+        actor: Actor,
+        name: str,
+        respawn: int,
+        expected_at: int,
+        delay: int | None,
+        *,
+        initial_delay: int | None = None,
+        included: bool = True,
     ) -> BossView:
         self.authorize(actor, admin=True)
         display = validate_name(name)
         normalized = normalize_name(display)
         override = None if delay is None else validate_delay(delay)
+        initial = None if initial_delay is None else validate_initial_delay(initial_delay)
         now = self._clock.now()
 
         def work(db: sqlite3.Connection) -> BossView:
@@ -154,7 +173,15 @@ class Tracker:
                     raise BossGoneError
                 if repo.name_taken(normalized):
                     raise DomainError(Invalid.NAME_DUPLICATE)
-                boss_id = repo.insert_boss(display, normalized, respawn, override, now)
+                boss_id = repo.insert_boss(
+                    display,
+                    normalized,
+                    respawn,
+                    override,
+                    now,
+                    initial_delay=initial,
+                    included=included,
+                )
                 cycle = repo.insert_cycle(
                     boss_id, expected_at, Source.INITIAL, override or self._default_delay, now
                 )
@@ -174,11 +201,21 @@ class Tracker:
         respawn: int | None = None,
         delay: int | None = None,
         reset_delay: bool = False,
+        initial_delay: int | None = None,
+        clear_initial_delay: bool = False,
+        included: bool | None = None,
     ) -> tuple[BossView, BossView]:
-        """Change a definition without moving the existing estimate; return before and after."""
+        """Change a definition; return before and after.
+
+        An existing estimate never moves. The one exception is an unresolved boss: a known
+        initial delay initializes it from the maintenance end stored for it, as the reset would
+        have done.
+        """
         self.authorize(actor, admin=True)
         if delay is not None and reset_delay:
             raise DomainError(Invalid.DELAY_CONFLICT)
+        if initial_delay is not None and clear_initial_delay:
+            raise DomainError(Invalid.INITIAL_DELAY_CONFLICT)
         wanted: dict[str, int | str | None] = {}
         if name is not None:
             wanted["name"] = validate_name(name)
@@ -187,6 +224,12 @@ class Tracker:
             wanted["respawn_seconds"] = respawn
         if delay is not None or reset_delay:
             wanted["delay_override_seconds"] = None if delay is None else validate_delay(delay)
+        if initial_delay is not None or clear_initial_delay:
+            wanted["initial_delay_seconds"] = (
+                None if initial_delay is None else validate_initial_delay(initial_delay)
+            )
+        if included is not None:
+            wanted["maintenance_included"] = included
         if not wanted:
             raise DomainError(Invalid.NOTHING_TO_EDIT)
         now = self._clock.now()
@@ -204,12 +247,92 @@ class Tracker:
                     str(changed["normalized_name"]), boss_id
                 ):
                     raise DomainError(Invalid.NAME_DUPLICATE)
-                repo.change_boss(boss, now, human=True, **changed)
+                initial = changed.get("initial_delay_seconds")
+                values: dict[str, int | str | None] = {
+                    k: int(v) if isinstance(v, bool) else v for k, v in changed.items()
+                }
+                if (
+                    before.unresolved
+                    and isinstance(initial, int)
+                    and boss.maintenance_anchor is not None
+                ):
+                    first = repo.insert_cycle(
+                        boss.id,
+                        after_maintenance(boss.maintenance_anchor, initial),
+                        Source.MAINTENANCE_RESET,
+                        self._delay(boss),
+                        now,
+                        reset_id=cycle.reset_id,
+                    )
+                    self._retire(repo, cycle, "initial_delay", first.id, now)
+                    values["current_cycle_id"] = first.id
+                repo.change_boss(boss, now, human=True, **values)
+                self._advance(repo, boss_id, now)
                 after = self._view(repo, boss_id, now)
                 self._record(repo, actor, "edit", before, after, now)
                 return before, after
 
         return await self._db.run(work)
+
+    # Maintenance reset (administrators)
+
+    async def preview_reset(self, actor: Actor, maintenance_end: int) -> ResetPreview:
+        """Classify every active boss for a reset at `maintenance_end`; nothing is changed."""
+        self.authorize(actor, admin=True)
+        now = self._clock.now()
+
+        def work(db: sqlite3.Connection) -> tuple[ResetPreview, MaintenanceReset | None]:
+            self._reconcile_all(db, now)
+            return self._reset_plan(self._repo(db), maintenance_end, now)
+
+        preview, pending = await self._db.run(work)
+        return self._offer_reset(actor, preview, pending, now)
+
+    async def confirm_reset(self, actor: Actor, token: str) -> ResetPreview | ResetApplied:
+        """Apply a previewed reset in one transaction, or refresh the preview if anything that
+        matters has changed since; then nothing is applied and a new confirmation is needed."""
+        self.authorize(actor, admin=True)
+        now = self._clock.now()
+        pending = self._confirmations.consume(actor, token, now)
+        reset = pending.action
+        if not isinstance(reset, MaintenanceReset):
+            self._confirmations.put_back(token, pending)
+            raise ConfirmationGoneError
+
+        def work(
+            db: sqlite3.Connection,
+        ) -> tuple[ResetPreview | ResetApplied, MaintenanceReset | None]:
+            repo = self._repo(db)
+            if repo.already_processed(actor.interaction_id):
+                return ResetApplied(reset.maintenance_end, [], duplicate=True), None
+            self._reconcile_all(db, now)
+            with transaction(db):
+                preview, current = self._reset_plan(repo, reset.maintenance_end, now)
+                if preview.already_applied:
+                    repo.mark_processed(actor.interaction_id, "maintenance_reset", now)
+                    return ResetApplied(reset.maintenance_end, [], duplicate=True), None
+                if current != reset:
+                    return replace(preview, refreshed=True), current
+                return self._apply_reset(repo, actor, preview, now), None
+
+        try:
+            result, fresh = await self._db.run(work)
+        except (RequestError, DomainError):
+            raise
+        except Exception:
+            self._confirmations.put_back(token, pending)
+            raise
+        if isinstance(result, ResetPreview):
+            return self._offer_reset(actor, result, fresh, now)
+        return result
+
+    def _offer_reset(
+        self, actor: Actor, preview: ResetPreview, pending: MaintenanceReset | None, now: int
+    ) -> ResetPreview:
+        if pending is None:
+            return preview
+        token = self._confirmations.create(actor, pending, None, frozenset(), now)
+        return replace(preview, token=token)
 
     # Settings
 
@@ -397,13 +520,16 @@ class Tracker:
             last_defeat_at=boss.last_defeat_at,
             revision=boss.revision,
             human_revision=boss.human_revision,
+            initial_delay_seconds=boss.initial_delay_seconds,
+            maintenance_included=boss.maintenance_included,
+            maintenance_anchor=boss.maintenance_anchor,
         )
 
     def _overview(self, db: sqlite3.Connection, now: int) -> Overview:
         self._reconcile_all(db, now)
         repo = self._repo(db)
         views = [self._view(repo, boss.id, now) for boss in repo.bosses()]
-        return Overview(now, repo.settings(), *split_by_outlook(views))
+        return Overview(now, repo.settings(), *chronological(views))
 
     def _reconcile_all(self, db: sqlite3.Connection, now: int) -> int:
         advanced = 0
@@ -421,7 +547,7 @@ class Tracker:
     def _advance(self, repo: Repository, boss_id: int, now: int) -> bool:
         """Catch up one boss inside the caller's transaction. Assumes, never reports, defeats."""
         boss, cycle = self._load(repo, boss_id)
-        if boss.suspended:
+        if boss.suspended or cycle.expected_at is None:
             return False
         delay = self._delay(boss)
         step = catch_up(cycle.expected_at, cycle.delay_seconds, delay, boss.respawn_seconds, now)
@@ -525,6 +651,8 @@ class Tracker:
             bound = replace(bound, occurrence_id=binding.occurrence_id)
         match action:
             case ReportDefeat(at=at):
+                if boss.maintenance_anchor is not None and at.instant < boss.maintenance_anchor:
+                    raise DomainError(Invalid.DEFEAT_BEFORE_MAINTENANCE)
                 reasons = defeat_reasons(
                     at, boss.expected_at, boss.basis_expected_at, boss.last_defeat_at
                 )
@@ -588,7 +716,9 @@ class Tracker:
                 new = repo.insert_cycle(
                     boss.id, expected_at, Source.MANUAL_ESTIMATE, self._delay(boss), now
                 )
-                same_minute = to_minute(expected_at) == to_minute(cycle.expected_at)
+                same_minute = cycle.expected_at is not None and to_minute(expected_at) == to_minute(
+                    cycle.expected_at
+                )
                 if same_minute and not cycle.probable and not boss.suspended:
                     # Players see no difference, so a warning already sent still holds.
                     repo.copy_sent_delivery(cycle.id, new.id, now)
@@ -610,6 +740,86 @@ class Tracker:
                 return
         self._record(repo, actor, operation, before, self._view(repo, boss.id, now), now)
 
+    def _reset_plan(
+        self, repo: Repository, maintenance_end: int, now: int
+    ) -> tuple[ResetPreview, MaintenanceReset | None]:
+        """Categories for a reset at `maintenance_end`, and what a confirmation binds to.
+
+        No confirmation is possible for an anchor that was already applied or when nothing would
+        change. An anchor older than the last applied one is refused.
+        """
+        if maintenance_end > now:
+            raise DomainError(Invalid.MAINTENANCE_IN_FUTURE)
+        last = repo.last_reset_anchor()
+        if last is not None and maintenance_end < last:
+            raise DomainError(Invalid.MAINTENANCE_BEFORE_LAST)
+        bosses = [self._view(repo, boss.id, now) for boss in repo.bosses()]
+        entries = []
+        for boss in bosses:
+            if not boss.maintenance_included:
+                entries.append(ResetEntry(ResetCategory.EXCLUDED, boss))
+            elif boss.last_defeat_at is not None and boss.last_defeat_at >= maintenance_end:
+                entries.append(ResetEntry(ResetCategory.PRESERVED, boss))
+            elif boss.initial_delay_seconds is None:
+                entries.append(ResetEntry(ResetCategory.UNRESOLVED, boss))
+            else:
+                first = after_maintenance(maintenance_end, boss.initial_delay_seconds)
+                entries.append(ResetEntry(ResetCategory.REINITIALIZED, boss, first))
+        order = list(ResetCategory)
+        entries.sort(key=lambda e: (order.index(e.category), e.boss.normalized_name, e.boss.id))
+        preview = ResetPreview(maintenance_end, entries, already_applied=last == maintenance_end)
+        if preview.already_applied or not preview.changes:
+            return preview, None
+        fingerprint = (last, tuple(sorted((boss.id, boss.human_revision) for boss in bosses)))
+        return preview, MaintenanceReset(maintenance_end, fingerprint)
+
+    def _apply_reset(
+        self, repo: Repository, actor: Actor, preview: ResetPreview, now: int
+    ) -> ResetApplied:
+        """Reinitialize the changed bosses inside the caller's transaction."""
+        anchor = preview.maintenance_end
+        summary = {
+            category.value: [entry.boss.id for entry in preview.of(category)]
+            for category in ResetCategory
+        }
+        reset_id = repo.insert_reset(anchor, actor.user_id, actor.interaction_id, now, summary)
+        results = []
+        for entry in preview.entries:
+            if not entry.category.changes:
+                results.append(entry)
+                continue
+            boss, cycle = self._load(repo, entry.boss.id)
+            new = repo.insert_cycle(
+                boss.id,
+                entry.first_at,
+                Source.MAINTENANCE_RESET,
+                self._delay(boss),
+                now,
+                reset_id=reset_id,
+            )
+            self._retire(repo, cycle, "maintenance_reset", new.id, now)
+            repo.change_boss(
+                boss,
+                now,
+                human=True,
+                current_cycle_id=new.id,
+                suspended=0,
+                maintenance_anchor=anchor,
+            )
+            self._advance(repo, boss.id, now)
+            after = self._view(repo, boss.id, now)
+            self._audit(repo, actor, "maintenance_reset", entry.boss, after, now)
+            results.append(replace(entry, boss=after))
+        repo.audit(
+            "maintenance_reset_applied",
+            now,
+            actor_id=actor.user_id,
+            interaction_id=actor.interaction_id,
+            after={"reset_id": reset_id, "maintenance_end": anchor, **summary},
+        )
+        repo.mark_processed(actor.interaction_id, "maintenance_reset", now)
+        return ResetApplied(anchor, results)
+
     def _retire(
         self, repo: Repository, cycle: CycleRow, reason: str, by: int | None, now: int
     ) -> None:
@@ -626,7 +836,18 @@ class Tracker:
         now: int,
     ) -> None:
         """Write the audit entry and the idempotency record in the same transaction."""
+        self._audit(repo, actor, operation, before, after, now)
+        repo.mark_processed(actor.interaction_id, operation, now)
 
+    def _audit(
+        self,
+        repo: Repository,
+        actor: Actor,
+        operation: str,
+        before: BossView | None,
+        after: BossView | None,
+        now: int,
+    ) -> None:
         def values(view: BossView | None) -> dict[str, object] | None:
             if view is None:
                 return None
@@ -638,6 +859,9 @@ class Tracker:
                 "probable": view.probable,
                 "state": view.state.value,
                 "last_defeat_at": view.last_defeat_at,
+                "initial_delay_seconds": view.initial_delay_seconds,
+                "maintenance_included": view.maintenance_included,
+                "maintenance_anchor": view.maintenance_anchor,
             }
 
         subject = after or before
@@ -651,4 +875,3 @@ class Tracker:
             before=values(before),
             after=values(after),
         )
-        repo.mark_processed(actor.interaction_id, operation, now)

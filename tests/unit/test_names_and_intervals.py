@@ -3,7 +3,13 @@ from __future__ import annotations
 import pytest
 
 from noroshi.domain.errors import DomainError, Invalid
-from noroshi.domain.intervals import format_hours, parse_respawn_hours, validate_delay
+from noroshi.domain.intervals import (
+    format_hours,
+    parse_initial_delay_hours,
+    parse_respawn_hours,
+    validate_delay,
+    validate_initial_delay,
+)
 from noroshi.domain.names import normalize_name, rank_matches, validate_name
 
 
@@ -116,3 +122,19 @@ def test_a04_search_ranks_exact_then_prefix_then_substring() -> None:
     assert rank_matches("ﾀﾗｷﾝ", names, key=str) == ["タラキン", "タラキン改", "赤タラキン"]
     assert rank_matches("なし", names, key=str) == []
     assert len(rank_matches("", names, key=str)) == 4
+
+
+@pytest.mark.parametrize(
+    ("text", "seconds"),
+    [("0", 0), ("0.0", 0), ("０", 0), ("1.5", 5400), ("0.0125", 45), ("8760", 31_536_000)],
+)
+def test_a47_initial_delay_accepts_zero_and_fractions(text: str, seconds: int) -> None:
+    assert parse_initial_delay_hours(text) == seconds
+    assert validate_initial_delay(seconds) == seconds
+
+
+@pytest.mark.parametrize("text", ["-1", "-0", "abc", "", "1e3", "nan", "inf", "0.0001", "8760.1"])
+def test_a47_invalid_initial_delay_is_refused(text: str) -> None:
+    with pytest.raises(DomainError) as raised:
+        parse_initial_delay_hours(text)
+    assert raised.value.code is Invalid.INITIAL_DELAY

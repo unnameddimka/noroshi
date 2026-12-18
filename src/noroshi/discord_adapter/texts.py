@@ -31,7 +31,10 @@ STATES: Final = {
     State.EXPECTED: "出現予定",
     State.POSSIBLY_APPEARED: "出現の可能性あり・要確認",
     State.NOT_APPEARED: "未出現（報告済み）",
+    State.UNRESOLVED: "初回出現時刻未設定",
 }
+UNKNOWN_TIME: Final = "未設定"
+MAINTENANCE_FORMAT: Final = "「2026-12-23 15:00」の形式（日本時間・24時間表記、日付も必須）"
 
 TIME_FORMATS: Final = "「21:30」または「2026-12-31 21:30」の形式（日本時間・24時間表記）"
 
@@ -57,6 +60,31 @@ INVALID: Final = {
     Invalid.ALREADY_SUSPENDED: (
         "このボスはすでに未出現として報告されています。"
         "「討伐」または「時刻修正」で追跡を再開できます。"
+    ),
+    Invalid.NO_ESTIMATE: (
+        "このボスはメンテナンス後の初回出現時刻が未設定のため、未出現は報告できません。"
+        "「討伐」または「時刻修正」で追跡を再開してください。"
+    ),
+    Invalid.INITIAL_DELAY: (
+        "初回出現時間は、0以上8760以下の時間数で入力してください（例：0、1.5）。"
+        "秒単位に換算して割り切れる値だけ使えます。"
+    ),
+    Invalid.INITIAL_DELAY_CONFLICT: (
+        "「初回出現時間」と「初回時間を未設定に」は同時に指定できません。"
+    ),
+    Invalid.MAINTENANCE_FORMAT: (
+        f"メンテナンス終了日時を読み取れませんでした。{MAINTENANCE_FORMAT}で入力してください。"
+    ),
+    Invalid.MAINTENANCE_IN_FUTURE: (
+        "メンテナンス終了日時に未来の日時は指定できません。実際に終了した日時を入力してください。"
+    ),
+    Invalid.MAINTENANCE_BEFORE_LAST: (
+        "前回リセットしたメンテナンス終了日時より前の日時は指定できません。"
+        "誤ってリセットした場合は、各ボスの「討伐」「時刻修正」や初回出現時間の設定で直してください。"
+    ),
+    Invalid.DEFEAT_BEFORE_MAINTENANCE: (
+        "討伐時刻が、このボスに適用されたメンテナンス終了日時より前です。"
+        "メンテナンス前の討伐では追跡を更新できません。予定を直す場合は「時刻修正」を使ってください。"
     ),
 }
 
@@ -110,9 +138,27 @@ def safe(text: str) -> str:
     return discord.utils.escape_markdown(discord.utils.escape_mentions(text))
 
 
-def estimate(expected_at: int, probable: bool) -> str:
+def estimate(expected_at: int | None, probable: bool) -> str:
     """A time estimate. The probable label is part of it so that no display can omit it."""
+    if expected_at is None:
+        return UNKNOWN_TIME
     return f"{format_jst(expected_at)} — {PROBABLE}" if probable else format_jst(expected_at)
+
+
+def countdown(boss: BossView, now: int) -> str:
+    """Remaining time of a future estimate; empty for anything else."""
+    if boss.expected_at is None or boss.expected_at <= now:
+        return ""
+    return remaining(boss.expected_at - now)
+
+
+def initial_delay(seconds: int | None) -> str:
+    return UNKNOWN_TIME if seconds is None else format_hours(seconds) if seconds else "0時間"
+
+
+def maintenance_settings(boss: BossView) -> str:
+    included = "対象" if boss.maintenance_included else "対象外"
+    return f"メンテナンスリセット：{included}　初回出現時間：{initial_delay(boss.initial_delay_seconds)}"
 
 
 def remaining(seconds: int) -> str:
@@ -141,13 +187,15 @@ def summary_line(boss: BossView) -> str:
     when = estimate(boss.expected_at, boss.probable)
     if boss.state is State.EXPECTED:
         return f"**{safe(boss.name)}**：{when}"
+    if boss.unresolved:
+        return f"**{safe(boss.name)}**：{STATES[boss.state]}"
     return f"**{safe(boss.name)}**：{STATES[boss.state]}（予定時刻：{when}）"
 
 
 def list_line(boss: BossView, now: int) -> str:
     line = f"{summary_line(boss)}\n　リスポーン：{format_hours(boss.respawn_seconds)}"
     if boss.state is State.EXPECTED:
-        line += f"　残り：{remaining(boss.expected_at - now)}"
+        line += f"　残り：{countdown(boss, now)}"
     return line
 
 
@@ -155,7 +203,7 @@ def next_boss(boss: BossView, now: int) -> str:
     return (
         f"⏰ 次のボス：**{safe(boss.name)}**\n"
         f"出現予定：{estimate(boss.expected_at, boss.probable)}\n"
-        f"残り：{remaining(boss.expected_at - now)}"
+        f"残り：{countdown(boss, now)}"
     )
 
 
@@ -173,8 +221,8 @@ def card(boss: BossView, now: int) -> str:
     lines = [f"状態：{STATES[boss.state]}"]
     if boss.state is State.EXPECTED:
         lines.append(f"出現予定：{estimate(boss.expected_at, boss.probable)}")
-        lines.append(f"残り：{remaining(boss.expected_at - now)}")
-    else:
+        lines.append(f"残り：{countdown(boss, now)}")
+    elif not boss.unresolved:
         lines.append(f"予定時刻：{estimate(boss.expected_at, boss.probable)}")
     if boss.state is State.POSSIBLY_APPEARED:
         lines.append(
@@ -184,11 +232,22 @@ def card(boss: BossView, now: int) -> str:
         )
     if boss.state is State.NOT_APPEARED:
         lines.append("自動更新と通知は停止中です。討伐または時刻修正の登録で再開します。")
+    if boss.unresolved:
+        lines.append(UNRESOLVED_NOTE)
+    if boss.maintenance_anchor is not None:
+        lines.append(f"適用済みのメンテナンス終了：{format_jst(boss.maintenance_anchor)}")
     lines.append(f"リスポーン時間：{format_hours(boss.respawn_seconds)}")
     lines.append(f"討伐待機：{delay(boss)}")
+    lines.append(maintenance_settings(boss))
     if boss.last_defeat_at is not None:
         lines.append(f"最後に報告された討伐：{format_jst(boss.last_defeat_at)}")
     return "\n".join(lines)
+
+
+UNRESOLVED_NOTE: Final = (
+    "メンテナンス後の初回出現時間が未設定のため、出現予定はなく、自動更新と通知も行いません。"
+    "討伐の報告、時刻修正、または管理者による初回出現時間の設定で追跡を再開します。"
+)
 
 
 def confirmation(needed: ConfirmationNeeded) -> str:
@@ -198,6 +257,8 @@ def confirmation(needed: ConfirmationNeeded) -> str:
     lines += [f"⚠️ {REASONS[reason]}" for reason in Reason if reason in needed.reasons]
     if boss.state is State.NOT_APPEARED:
         current = f"{STATES[boss.state]}（予定時刻：{estimate(boss.expected_at, boss.probable)}）"
+    elif boss.unresolved:
+        current = STATES[boss.state]
     else:
         current = estimate(boss.expected_at, boss.probable)
     lines.append("")
@@ -249,7 +310,8 @@ def registered(boss: BossView, entered_at: int, user_id: int) -> str:
         f"🆕 **{safe(boss.name)}** を登録しました（<@{user_id}>）\n"
         f"入力された出現予定：{format_jst(entered_at)}\n"
         f"出現予定：{estimate(boss.expected_at, boss.probable)}\n"
-        f"リスポーン時間：{format_hours(boss.respawn_seconds)}　討伐待機：{delay(boss)}"
+        f"リスポーン時間：{format_hours(boss.respawn_seconds)}　討伐待機：{delay(boss)}\n"
+        f"{maintenance_settings(boss)}"
     )
 
 
@@ -262,10 +324,25 @@ def edited(before: BossView, after: BossView, user_id: int) -> str:
         lines.append(f"リスポーン時間：{old} → {new}（次の計算から適用）")
     if before.delay_override_seconds != after.delay_override_seconds:
         lines.append(f"討伐待機：{delay(before)} → {delay(after)}（次の出現回から適用）")
-    lines.append(
-        f"現在の出現予定は変わりません：{estimate(after.expected_at, after.probable)}\n"
-        "必要な場合は「/時刻修正」で変更してください。"
-    )
+    if before.maintenance_included != after.maintenance_included:
+        old, new = ("対象" if b.maintenance_included else "対象外" for b in (before, after))
+        lines.append(f"メンテナンスリセット：{old} → {new}（次のリセットから適用）")
+    if before.initial_delay_seconds != after.initial_delay_seconds:
+        old = initial_delay(before.initial_delay_seconds)
+        new = initial_delay(after.initial_delay_seconds)
+        lines.append(f"初回出現時間：{old} → {new}（次のリセットから適用）")
+    if before.unresolved and not after.unresolved and after.maintenance_anchor is not None:
+        lines.append(
+            f"メンテナンス終了（{format_jst(after.maintenance_anchor)}）をもとに出現予定を設定しました："
+            f"{estimate(after.expected_at, after.probable)}"
+        )
+    elif after.unresolved:
+        lines.append(f"現在の状態は変わりません：{STATES[after.state]}")
+    else:
+        lines.append(
+            f"現在の出現予定は変わりません：{estimate(after.expected_at, after.probable)}\n"
+            "必要な場合は「/時刻修正」で変更してください。"
+        )
     return "\n".join(lines)
 
 

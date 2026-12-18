@@ -17,6 +17,8 @@ from noroshi.application.model import (
     Outcome,
     ReportDefeat,
     ReportNonAppearance,
+    ResetApplied,
+    ResetPreview,
 )
 from noroshi.application.tracker import Tracker
 from noroshi.domain.timeinput import DefeatTime
@@ -59,8 +61,30 @@ class Rig:
         at: str = "2026-12-17 13:00",
         hours: float = 1,
         delay: int | None = None,
+        *,
+        initial: float | None = None,
+        included: bool = True,
     ) -> BossView:
-        return await self.tracker.register(self.admin(), name, round(hours * HOUR), jst(at), delay)
+        return await self.tracker.register(
+            self.admin(),
+            name,
+            round(hours * HOUR),
+            jst(at),
+            delay,
+            initial_delay=None if initial is None else round(initial * HOUR),
+            included=included,
+        )
+
+    async def preview(self, end: str, actor: Actor | None = None) -> ResetPreview:
+        return await self.tracker.preview_reset(actor or self.admin(), jst(end))
+
+    async def reset(self, end: str) -> ResetApplied:
+        """Preview and confirm a maintenance reset at once."""
+        preview = await self.preview(end)
+        assert preview.token, preview
+        applied = await self.tracker.confirm_reset(self.admin(), preview.token)
+        assert isinstance(applied, ResetApplied), applied
+        return applied
 
     async def view(self, boss: BossView) -> BossView:
         return await self.tracker.boss(self.actor(), boss.id)

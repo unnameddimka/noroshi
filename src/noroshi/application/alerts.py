@@ -53,6 +53,7 @@ class AlertOutbox:
                     or boss is None
                     or boss.suspended
                     or boss.current_cycle_id != cycle_id
+                    or cycle.expected_at is None
                     or not alert_due(cycle.expected_at, now)
                     or (delivery is not None and delivery.status != "pending")
                 ):

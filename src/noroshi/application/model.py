@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from enum import StrEnum
 
 from noroshi.domain.schedule import Reason, State
 from noroshi.domain.timeinput import DefeatTime
@@ -39,7 +40,7 @@ class BossView:
     effective_delay_seconds: int
     cycle_delay_seconds: int
     cycle_id: int
-    expected_at: int
+    expected_at: int | None
     probable: bool
     state: State
     basis_cycle_id: int | None
@@ -47,10 +48,18 @@ class BossView:
     last_defeat_at: int | None
     revision: int
     human_revision: int
+    initial_delay_seconds: int | None
+    maintenance_included: bool
+    maintenance_anchor: int | None
 
     @property
     def suspended(self) -> bool:
         return self.state is State.NOT_APPEARED
+
+    @property
+    def unresolved(self) -> bool:
+        """Initialized by a maintenance reset without a known initial delay: no estimate."""
+        return self.state is State.UNRESOLVED
 
     @property
     def binding(self) -> Binding:
@@ -59,21 +68,32 @@ class BossView:
     def non_appearance_binding(self, now: int) -> Binding:
         """Ties a non-appearance report to the occurrence it would concern at this moment: the
         current one once it has elapsed, otherwise the elapsed one it was calculated from."""
-        if now < self.expected_at and self.basis_cycle_id is not None:
+        elapsed = self.expected_at is None or now >= self.expected_at
+        if not elapsed and self.basis_cycle_id is not None:
             return replace(self.binding, occurrence_id=self.basis_cycle_id)
         return self.binding
 
 
 @dataclass(frozen=True, slots=True)
 class Overview:
+    """All bosses in chronological sections (specification section 3.2)."""
+
     now: int
     settings: Settings
     upcoming: list[BossView]
-    unresolved: list[BossView]
+    # Elapsed estimates waiting for a report, by estimate.
+    awaiting: list[BossView]
+    # Suspended and unresolved bosses, which have no usable time, by name.
+    inactive: list[BossView]
+
+    @property
+    def unresolved(self) -> list[BossView]:
+        """Everything that is not upcoming."""
+        return [*self.awaiting, *self.inactive]
 
     @property
     def bosses(self) -> list[BossView]:
-        return [*self.upcoming, *self.unresolved]
+        return [*self.upcoming, *self.awaiting, *self.inactive]
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,3 +161,70 @@ class Duplicate:
 
 
 type Outcome = Committed | ConfirmationNeeded | Unchanged | Duplicate
+
+
+# Maintenance reset (specification section 2.3)
+
+
+class ResetCategory(StrEnum):
+    REINITIALIZED = "reinitialized"
+    UNRESOLVED = "unresolved"
+    PRESERVED = "preserved"
+    EXCLUDED = "excluded"
+
+    @property
+    def changes(self) -> bool:
+        return self in (ResetCategory.REINITIALIZED, ResetCategory.UNRESOLVED)
+
+
+@dataclass(frozen=True, slots=True)
+class ResetEntry:
+    """One boss in a reset: how it is treated, its state before, and the first estimate."""
+
+    category: ResetCategory
+    boss: BossView
+    first_at: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MaintenanceReset:
+    """What an administrator confirms: the anchor, and the state the preview was computed from.
+
+    `fingerprint` holds the guild's last anchor and every active boss with its human revision.
+    Automatic advancement alone does not change it, because it cannot change any category or
+    first estimate; every human change, addition or removal does.
+    """
+
+    maintenance_end: int
+    fingerprint: tuple[int | None, tuple[tuple[int, int], ...]]
+
+
+@dataclass(frozen=True, slots=True)
+class ResetPreview:
+    """Categories of every active boss. A token exists only when something would change."""
+
+    maintenance_end: int
+    entries: list[ResetEntry]
+    already_applied: bool = False
+    # Set when a confirmation was refused because the state had changed since the preview.
+    refreshed: bool = False
+    token: str = ""
+
+    def of(self, category: ResetCategory) -> list[ResetEntry]:
+        return [entry for entry in self.entries if entry.category is category]
+
+    @property
+    def changes(self) -> list[ResetEntry]:
+        return [entry for entry in self.entries if entry.category.changes]
+
+
+@dataclass(frozen=True, slots=True)
+class ResetApplied:
+    """The reset is durable. `entries` hold the state after it; `duplicate` means no change."""
+
+    maintenance_end: int
+    entries: list[ResetEntry]
+    duplicate: bool = False
+
+    def of(self, category: ResetCategory) -> list[ResetEntry]:
+        return [entry for entry in self.entries if entry.category is category]
