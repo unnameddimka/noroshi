@@ -1,37 +1,24 @@
 # STATE.md — Current research state
 
 **Mode:** Research
-
 **Branch:** `research/boss-timing-data`
+**Initiation:** Development Triage, 2026-12-18; human developer approved the independent research and initial English intent.
+**Base:** `main` at `2ee82048f410d52a7aafa42712b974ee73de370d` (OBS-002.1/2.5, OBS-003.1; accepted 008–010).
+**Authorization:** On 2026-12-18 the human explicitly instructed this branch to autonomously run the full forward sequence up to **Research Triage** (correcting an initial reference to Development Triage). This grants Research Specification, Research Plan, Research Observations and arrival at Research Triage under METHODOLOGY §11.2, not decisions at that triage or export to development.
+**Active transition:** Research Intent → Research Specification; specification produced.
+**Active stage:** Research Specification — complete.
+**Next transition:** Research Specification → Research Plan (pre-authorized).
 
-**Initiation:** Development Triage, 2026-12-18; human developer explicitly approved this independent Research cycle and publication of its initial English intent.
+## Inputs — READ-ONLY
 
-**Base:** `main` at `2ee82048f410d52a7aafa42712b974ee73de370d` (triage outcome, accepted amendments and autonomous-Research trial).
+- [Research intent](research/intent.md), base product intent, specification, plan, observations, accepted decisions, and METHODOLOGY.md / AGENTS.md.
+- At start of this sequence, main still points to the base revision. No synchronization needed.
 
-**Origin:** OBS-002.1/2.5 and OBS-003.1.
+## Outputs
 
-**Active transition:** Knowledge need → Research Intent.
+- [Research specification](research/spec.md).
+- This branch-local state marker.
 
-**Active stage:** Research Intent; initial intent published, awaiting the developer's instruction to proceed.
+## Boundaries
 
-**Next transition:** Research Intent → Research Specification, when instructed. The developer may authorize the full autonomous forward sequence described below.
-
-## Incoming artifacts — READ-ONLY
-
-- Base product intent, specification, plan, source and current development observations, including the initiating observation(s).
-- Accepted development triage decisions and METHODOLOGY.md / AGENTS.md as inherited from the base. Product artifacts are research context, not research outputs.
-
-## Outgoing artifacts — current stage
-
-- [research/intent.md](research/intent.md): initial knowledge need and purpose, published in this commit.
-- STATE.md: branch-local factual status and authority marker.
-
-## Autonomous forward sequence — trial
-
-The human developer directed that, on an explicit instruction in this research thread to proceed autonomously, the research symbiont should perform Research Specification → Research Plan → Research Observations in the same authorized sequence and bring the resulting evidence to Research Triage, without requiring repeated approval for intervening stages. The instruction to publish this initial intent does not itself start investigation. When the start instruction arrives, record it in this marker and honor each stage's input/output boundary under METHODOLOGY §11.2. At Research Triage request human decisions; no transition beyond the authorized sequence, development observation export or product amendment integration is automatic. Interrupt earlier only for material blockers, required protected-contract amendments, or external permission/safety boundaries.
-
-Language: English only for current research artifacts and this branch marker, as explicitly directed. Any development observations selected later for transfer must follow the bilingual product-document rules.
-
-## Scope and status
-
-Question and constraints: see [research/intent.md](research/intent.md). No research specification, plan, investigation, experiments, findings or product changes yet. No product implementation or deployment authorized. External access, experiments involving a live account, private data or credentials and other separately gated actions require applicable permission. Development continues independently; inspect main changes for relevance and selectively cherry-pick authorized context as needed, never its root state marker.
+English-only research artifacts. Research contract hierarchy is read-only upstream at each subsequent stage. No production data changes, product edits, development observations/export, live account access, unauthorized experiments, or deployment. Stop at Research Triage and present the findings, uncertainty and proposed decisions; only the human can decide disposition and authorize export. If upstream amendment or a material permission/safety barrier is necessary, stop affected work earlier. Development proceeds independently.
