@@ -4,6 +4,7 @@
 **Active transition:** Plan → Implementation
 **Active stage:** Implementation — R07–R10 (maintenance reset, chronological overview, direct search, combined release candidate)
 **Transition authority:** Human developer, 2026-12-18: explicit instruction "Start R07–R10" after review of the published plan.
+**Work status:** R07–R10 completed; combined release candidate `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0` published (see Implementation outcome). Awaiting human direction.
 **Next transition:** Implementation → Verification (P07), on explicit human authorization after the R10 completion report (or Development Triage if unresolved amendments or transferred observations require it). No live guild access, credential handling, catalog execution, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
@@ -29,6 +30,28 @@
 | doc/obs/, doc/ja/obs/ | New observations with evidence and impact |
 
 Claude carries out R07–R10 sequentially within this stage without intermediate approvals, producing one combined release candidate. Intent, specification, plan, numbered amendment records, methodology and project rules are read-only. The 011 catalog reconciliation is not executed in Implementation; R10 only documents how it can be done through supported admin operations. No production data, live guild, Discord application settings, credentials, deployment or host is touched. Do not advance to Verification without human direction.
+
+## Implementation outcome — R07–R10, 2026-12-18
+
+Claude completed R07–R10 sequentially within the authorized stage. No production data, live guild, Discord application setting, credential, catalog, deployment or host was touched. Self-reported implementer evidence; independent verification is not claimed.
+
+| Package | Commit | CI |
+|---|---|---|
+| R07 Migration, domain and reset transaction | `ee70905f7cd29d385275541ee7861b9c1d071816` | [50274726179](https://github.com/unnameddimka/noroshi/actions/runs/50274726179) success |
+| R08 Reset UI, boss settings, chronological overview | `01eb35b143b04109b8f394e900226a3204687343` | [50276719773](https://github.com/unnameddimka/noroshi/actions/runs/50276719773) success |
+| R09 Direct panel search and query cleanup | `fc0d5dc6c6afb1326642c5907329f33f0e301f08` | [50279158664](https://github.com/unnameddimka/noroshi/actions/runs/50279158664) success |
+| R10 Help, configuration and guides (EN/JA); candidate | `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0` | [50280297111](https://github.com/unnameddimka/noroshi/actions/runs/50280297111) success (checks, container image, publish) |
+
+- **Candidate image:** `ghcr.io/unnameddimka/noroshi@sha256:7a7f3740cba3378ac87e8ae129930d59567bdba44d758fc49a847663b0b31a9c`, tag `sha-1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0`, linux/amd64 and linux/arm64, OCI revision and source labels match on both platforms, pulled anonymously; user 10001:10001. CI also publishes images for later documentation commits; they are not the selected candidate.
+- **Delta since the plan (`ca2bff0`):** 43 files in `src` and `tests`; migrations `0003_maintenance_reset.sql` (rebuilds `cycles` with foreign keys suspended for the rebuild and checked before commit; adds `maintenance_resets` and boss settings) and `0004_search_cleanup.sql` (cleanup record kind and query identity). Applied migrations are unchanged. 13 logical commands / 26 registered names; new `/リセット` `/reset` and options for initial delay and reset inclusion. New setting `NOROSHI_DIRECT_SEARCH`, default false; the Message Content and guild-message intents are requested only when it is true, and a refused intent turns search off instead of ending or looping.
+- **Checks at `1c6ff93`:** ruff format/check and mypy strict clean; 632 unit, integration and contract tests; the same 632 on the base image's system SQLite 3.46.1; 6 container tests on a local build and again on the published image (amd64).
+- **Isolated upgrade/rollback (amd64, synthetic data, no network, synthetic token):** published image of `c4b8ac3` (`sha256:95d5e022b033b62558c0d1bc97cb5427de558d3c461589b2d3d7521672fcb4a3`, schema 2) with bosses, current cycles, a role setting and a cleanup record → candidate image: migrations [3, 4], healthy, identical bosses, cycles, settings and cleanup, new defaults (included, initial delay unknown), integrity and foreign-key checks clean, pre-migration backup created. Older image refused schema 4; the pre-migration backup was restored (schema 2) and the older image ran healthy with the same data; a second upgrade succeeded. No drill containers or volumes remained. This used an isolated `docker run` script, not the operations-guide commands, and is not the independent A36 evidence of P07/P08.
+- **Acceptance mapping (automated, non-live):** A47–A50, A55: `tests/integration/test_maintenance_reset.py` (30), `tests/integration/test_reset_migration.py` (6), `tests/contract/test_reset_and_list.py` (26, both command languages), unit tests for maintenance-end and initial-delay input. A51: chronological ordering unit tests and `test_reset_and_list.py`. A52–A54: `tests/contract/test_direct_search.py` (41), `tests/contract/test_app.py` (refused intent), `tests/unit/test_config.py` (switch). Existing regressions retained. 140 tests carry A47–A55 identifiers.
+- **Guidance:** `doc/operations.md` §§2–5, 7, 9 and `doc/user-guide.md` §§2, 4, 6–7 with Japanese counterparts: search setup and removal, panel-only Manage Messages, the reset, a bounded catalog-reconciliation procedure through admin commands (no importer; 011 execution remains P08 and separately authorized), migrations and rollback, limits.
+- **Known limitations:** a reset cannot recall an alert already in flight for a changed boss; there is no reset undo. Search controls are in memory and expire on restart or relocation. Discord has no conditional delete, so an edit or pin between the final check and deletion of a selected query cannot be excluded; query deletion gives up after 10 failed attempts and leaves the message. Images before this candidate refuse the migrated database; rollback past it requires the pre-migration backup.
+- **Not covered:** A26, every live aspect (registration in the target guild, Message Content and Manage Messages commissioning, live search and reset smoke), arm64 execution, independent review and the 011 catalog delta.
+- **Observations:** [OBS-005](doc/obs/005-purple-reporting-feasibility.md) was transferred to main at `db128f4` during this stage (PURPLE reporting research; negative feasibility finding). It states that it does not block current implementation or verification and awaits Development Triage by the human; it did not affect R07–R10. No new observation or amendment arose from the implementation.
+- **Blockers:** none known for P07.
 
 ## Intent integration outcome — 2026-12-18
 
