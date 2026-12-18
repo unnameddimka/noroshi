@@ -222,6 +222,17 @@ async def test_a48_unresolved_card_and_recovery_by_edit(bot: Bot) -> None:
     assert "2026/12/17 14:00 JST" in text
 
 
+async def test_rev008_recovery_and_reporting_delay_in_one_edit(bot: Bot) -> None:
+    """REV-008 through both command names: the new cycle uses the delay set in the same edit."""
+    await catalog(bot)
+    await bot.rig.reset("2026-12-17 11:00")
+    options = {"ボス": "不明", "初回出現時間": "3", "討伐待機秒数": 120}
+    await bot.discord.command("編集", by=ADMIN, options=options)
+    (view,) = [boss for boss in (await bot.rig.tracker.overview()).bosses if boss.name == "不明"]
+    assert (view.expected_at, view.effective_delay_seconds) == (jst("2026-12-17 14:00"), 120)
+    assert view.cycle_delay_seconds == 120
+
+
 # A51: the chronological overview
 
 
