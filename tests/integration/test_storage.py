@@ -100,6 +100,10 @@ async def test_a42_upgrade_keeps_deletions_recorded_by_the_first_version(tmp_pat
             "attempts": 0,
             "next_attempt_at": NOW + 300,
             "last_error": None,
+            "kind": "feedback",
+            "author_id": None,
+            "edited_at": None,
+            "generation": None,
         }
     ]
     assert await rig.tracker.due_cleanups() == []

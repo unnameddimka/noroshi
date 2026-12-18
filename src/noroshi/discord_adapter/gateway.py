@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+from datetime import datetime
 
 import aiohttp
 import discord
@@ -11,11 +12,14 @@ import discord
 from noroshi.application.model import Settings
 from noroshi.application.ports import Alert, DeliveryError
 from noroshi.discord_adapter import texts
+from noroshi.storage.repository import CleanupRow
 
 log = logging.getLogger(__name__)
 
 NOTIFICATION_PERMISSIONS = ("view_channel", "send_messages", "embed_links", "read_message_history")
 PANEL_PERMISSIONS = (*NOTIFICATION_PERMISSIONS, "pin_messages")
+# Direct search: Manage Messages in the panel channel only, to remove a member's selected query.
+SEARCH_PERMISSIONS = ("view_channel", "send_messages", "read_message_history", "manage_messages")
 NETWORK_ERRORS = (aiohttp.ClientError, TimeoutError, OSError)
 
 
@@ -81,7 +85,7 @@ class DiscordGateway:
             log.warning("notification role cannot be mentioned; alerting without a mention")
         return None
 
-    def setup_problems(self, settings: Settings) -> list[str]:
+    def setup_problems(self, settings: Settings, *, direct_search: bool = False) -> list[str]:
         """What an administrator should fix. Contains no identifiers."""
         guild = self.guild
         if guild is None:
@@ -98,6 +102,10 @@ class DiscordGateway:
                 problems.append(f"the {name} channel is not available")
             elif missing := self.missing_permissions(channel, required):
                 problems.append(f"the {name} channel lacks permissions: {', '.join(missing)}")
+        panel = guild.get_channel(settings.dashboard_channel_id or 0)
+        if direct_search and isinstance(panel, discord.TextChannel):  # noqa: SIM102
+            if missing := self.missing_permissions(panel, SEARCH_PERMISSIONS):
+                problems.append(f"direct search lacks permissions: {', '.join(missing)}")
         if settings.notification_role_id is not None:
             role = guild.get_role(settings.notification_role_id)
             if role is None:
@@ -138,6 +146,35 @@ class DiscordGateway:
                 "administrators could not be notified", extra={"error": classify(error).category}
             )
 
+    async def delete_member_query(self, cleanup: CleanupRow) -> bool:
+        """Delete a member's selected name message, if it is still exactly that message.
+
+        False means that it was deliberately left alone: it changed, moved or cannot be checked.
+        Discord has no compare-and-delete, so an edit or pin between the check and the deletion
+        is still possible; the window is one request long.
+        """
+        guild = self.guild
+        channel = guild.get_channel(cleanup.channel_id) if guild else None
+        if not isinstance(channel, discord.TextChannel):
+            return False
+        if self.missing_permissions(channel, SEARCH_PERMISSIONS):
+            raise DeliveryError("missing_permissions", transient=False)
+        try:
+            message = await channel.fetch_message(cleanup.message_id)
+            if (
+                message.author.id != cleanup.author_id
+                or message.type is not discord.MessageType.default
+                or message.pinned
+                or edit_time(message.edited_at) != cleanup.edited_at
+            ):
+                return False
+            await message.delete()
+        except discord.NotFound:
+            return True
+        except (discord.DiscordException, *NETWORK_ERRORS) as error:
+            raise classify(error) from error
+        return True
+
     async def delete_own_message(self, channel_id: int, message_id: int) -> None:
         """Delete a message this bot recorded as its own. One that is already gone is fine."""
         try:
@@ -146,3 +183,8 @@ class DiscordGateway:
             return
         except (discord.DiscordException, *NETWORK_ERRORS) as error:
             raise classify(error) from error
+
+
+def edit_time(edited_at: datetime | None) -> int | None:
+    """Discord's edit timestamp in milliseconds, as recorded for a query."""
+    return None if edited_at is None else round(edited_at.timestamp() * 1000)

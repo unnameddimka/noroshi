@@ -375,6 +375,37 @@ def reset_applied(applied: ResetApplied, user_id: int, limit: int = 1800) -> str
     return "\n".join(lines)
 
 
+# Direct search in the panel channel. The query itself is never repeated.
+
+SEARCH_OPEN: Final = "開く"
+SEARCH_GONE: Final = (
+    "この検索の返信は期限切れか、すでに使われています。もう一度ボスの名前を入力してください。"
+)
+
+
+def search_found(boss: BossView, requester_id: int, now: int, seconds: int) -> str:
+    return (
+        f"🔎 {row(boss, now)[1:]}\n"
+        f"<@{requester_id}> さんだけが「{SEARCH_OPEN}」で操作できます。"
+        f"開くと、この返信と入力した名前のメッセージは削除されます（{seconds}秒で期限切れ）。"
+    )
+
+
+def search_choices(count: int, requester_id: int, seconds: int) -> str:
+    return (
+        f"🔎 一致するボスが{count}体あります。下から選んでください。\n"
+        f"<@{requester_id}> さんだけが選べます。"
+        f"選ぶと、この返信と入力した名前のメッセージは削除されます（{seconds}秒で期限切れ）。"
+    )
+
+
+def search_too_many(count: int, requester_id: int) -> str:
+    return (
+        f"🔎 一致するボスが{count}体あります（<@{requester_id}> さん）。"
+        "名前をもう少し詳しく入力してください。"
+    )
+
+
 UNRESOLVED_NOTE: Final = (
     "メンテナンス後の初回出現時間が未設定のため、出現予定はなく、自動更新と通知も行いません。"
     "討伐の報告、時刻修正、または管理者による初回出現時間の設定で追跡を再開します。"

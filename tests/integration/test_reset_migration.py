@@ -199,7 +199,6 @@ OLD_TABLES = [
     "notification_delivery",
     "action_audit",
     "processed_interactions",
-    "feedback_cleanup",
 ]
 
 
@@ -225,7 +224,8 @@ def schema_2(tmp_path: Path) -> Path:
 def snapshot(path: Path) -> dict[str, list[dict[str, Any]]]:
     with closing(sqlite3.connect(path)) as connection:
         found = {
-            table: rows(connection, f"SELECT * FROM {table} ORDER BY 1") for table in OLD_TABLES
+            table: rows(connection, f"SELECT * FROM {table} ORDER BY 1")
+            for table in [*OLD_TABLES, "feedback_cleanup"]
         }
         found["cycles"] = rows(connection, "SELECT * FROM cycles ORDER BY id")
         found["bosses"] = rows(connection, "SELECT * FROM bosses ORDER BY id")
@@ -238,7 +238,7 @@ async def test_a50_upgrade_preserves_everything_and_adds_defaults(
     before = snapshot(schema_2)
     database = Database(schema_2)
     backups = tmp_path / "backups"
-    assert await database.open(NOW, backups) == [3]
+    assert await database.open(NOW, backups) == [3, 4]
     await database.close()
 
     after = snapshot(schema_2)
@@ -249,6 +249,11 @@ async def test_a50_upgrade_preserves_everything_and_adds_defaults(
         before["cycles"]
     )
     assert {row["reset_id"] for row in after["cycles"]} == {None}
+    # Existing cleanup records are the bot's own feedback messages.
+    assert after["feedback_cleanup"] == [
+        {**row, "kind": "feedback", "author_id": None, "edited_at": None, "generation": None}
+        for row in before["feedback_cleanup"]
+    ]
     for old, new in zip(before["bosses"], after["bosses"], strict=True):
         assert new == {
             **old,

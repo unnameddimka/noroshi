@@ -10,6 +10,7 @@ from noroshi.discord_adapter.client import NoroshiClient
 from noroshi.discord_adapter.dashboard import Dashboard
 from noroshi.discord_adapter.flows import Flows
 from noroshi.discord_adapter.gateway import DiscordGateway
+from noroshi.discord_adapter.search import DirectSearch
 from tests.contract.fake_discord import FakeDiscord
 from tests.integration.rig import Rig
 from tests.support import ADMIN, GUILD, PANEL_CHANNEL
@@ -22,11 +23,14 @@ class Bot:
         self.rig = rig
         self.monkeypatch = monkeypatch
         self.changes = 0
+        # Direct search, and whether the bot may delete members' messages for it.
+        self.search_enabled = False
+        self.manage_messages = False
 
     async def start(self) -> None:
         """Build everything anew on the same database, as a restart does."""
         previous = getattr(self, "discord", None)
-        self.client = NoroshiClient(GUILD)
+        self.client = NoroshiClient(GUILD, direct_search=self.search_enabled)
         self.discord = FakeDiscord(self.client, self.monkeypatch)
         if previous is not None:
             self.discord.messages = previous.messages
@@ -42,8 +46,11 @@ class Bot:
             panel_feedback_seconds=300,
             on_change=self._changed,
         )
-        self.client.attach(flows, lambda: None)
-        await self.discord.connect()
+        self.search = DirectSearch(
+            self.rig.tracker, self.gateway, self.rig.clock, GUILD, enabled=self.search_enabled
+        )
+        self.client.attach(flows, lambda: None, self.search)
+        await self.discord.connect(manage_messages=self.manage_messages)
         assert await self.client.register_commands()
 
     def _changed(self) -> None:

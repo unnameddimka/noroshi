@@ -6,6 +6,7 @@ import json
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 from noroshi.domain.schedule import Source
@@ -71,7 +72,7 @@ _BOSS = ", ".join(BossRow.__slots__)
 _CYCLE = ", ".join(CycleRow.__slots__)
 _SETTINGS = ", ".join(Settings.__slots__)
 _DELIVERY = ", ".join(DeliveryRow.__slots__)
-_CLEANUP = "message_id, channel_id, attempts, last_error"
+_CLEANUP = "message_id, channel_id, attempts, last_error, kind, author_id, edited_at, generation"
 
 
 def _boss(row: sqlite3.Row) -> BossRow:
@@ -88,14 +89,27 @@ def _cycle(row: sqlite3.Row) -> CycleRow:
     return CycleRow(**values)
 
 
+class CleanupKind(StrEnum):
+    # The bot's own public success message for a player action.
+    FEEDBACK = "feedback"
+    # The bot's own temporary reply to a name typed in the panel channel.
+    SEARCH_REPLY = "search_reply"
+    # A member's own name message, selected by that member; checked again before deletion.
+    SEARCH_QUERY = "search_query"
+
+
 @dataclass(frozen=True, slots=True)
 class CleanupRow:
-    """A temporary message that still has to be deleted."""
+    """A message that still has to be deleted."""
 
     message_id: int
     channel_id: int
     attempts: int
     last_error: str | None
+    kind: CleanupKind = CleanupKind.FEEDBACK
+    author_id: int | None = None
+    edited_at: int | None = None
+    generation: int | None = None
 
 
 class Repository:
@@ -432,12 +446,35 @@ class Repository:
 
     # Temporary panel messages
 
-    def schedule_cleanup(self, channel_id: int, message_id: int, delete_at: int) -> None:
+    def schedule_cleanup(
+        self,
+        channel_id: int,
+        message_id: int,
+        delete_at: int,
+        kind: CleanupKind = CleanupKind.FEEDBACK,
+        *,
+        author_id: int | None = None,
+        edited_at: int | None = None,
+        generation: int | None = None,
+    ) -> None:
+        """Record a message for deletion. Recording it again can only make it due sooner."""
         self._db.execute(
-            "INSERT OR IGNORE INTO feedback_cleanup"
-            " (message_id, guild_id, channel_id, delete_at, next_attempt_at)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (message_id, self.guild_id, channel_id, delete_at, delete_at),
+            "INSERT INTO feedback_cleanup (message_id, guild_id, channel_id, delete_at,"
+            " next_attempt_at, kind, author_id, edited_at, generation)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (message_id) DO UPDATE SET"
+            " delete_at = min(delete_at, excluded.delete_at),"
+            " next_attempt_at = min(next_attempt_at, excluded.next_attempt_at)",
+            (
+                message_id,
+                self.guild_id,
+                channel_id,
+                delete_at,
+                delete_at,
+                kind.value,
+                author_id,
+                edited_at,
+                generation,
+            ),
         )
 
     def due_cleanups(self, now: int, limit: int) -> list[CleanupRow]:
@@ -446,7 +483,12 @@ class Repository:
             " WHERE guild_id = ? AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?",
             (self.guild_id, now, limit),
         )
-        return [CleanupRow(**dict(row)) for row in rows]
+        found = []
+        for row in rows:
+            values = dict(row)
+            values["kind"] = CleanupKind(values["kind"])
+            found.append(CleanupRow(**values))
+        return found
 
     def finish_cleanup(self, message_id: int) -> None:
         self._db.execute("DELETE FROM feedback_cleanup WHERE message_id = ?", (message_id,))

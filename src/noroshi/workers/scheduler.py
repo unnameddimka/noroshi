@@ -11,6 +11,7 @@ from typing import Protocol
 from noroshi.application.alerts import AlertOutbox
 from noroshi.application.ports import AlertGateway, Clock, DeliveryError
 from noroshi.application.tracker import Tracker
+from noroshi.storage.repository import CleanupKind, CleanupRow
 from noroshi.workers.health import Health
 
 log = logging.getLogger(__name__)
@@ -20,6 +21,8 @@ SEND_TIMEOUT_SECONDS = 30.0
 TICK_TIMEOUT_SECONDS = 60.0
 # Give up, so that the container restarts, when nothing has worked for this long.
 FATAL_AFTER_SECONDS = 120.0
+# A member's query is given up after this many failed attempts; it simply stays in the channel.
+MAX_QUERY_ATTEMPTS = 10
 
 
 class WorkerFailedError(Exception):
@@ -32,6 +35,9 @@ class SchedulerGateway(AlertGateway, Protocol):
 
     async def delete_own_message(self, channel_id: int, message_id: int) -> None:
         """Make sure a temporary message is gone, or raise DeliveryError."""
+
+    async def delete_member_query(self, cleanup: CleanupRow) -> bool:
+        """Delete a selected query if it is unchanged; False if it was left alone."""
 
 
 class Scheduler:
@@ -159,7 +165,15 @@ class Scheduler:
         for cleanup in await self._tracker.due_cleanups():
             try:
                 async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
-                    await self._gateway.delete_own_message(cleanup.channel_id, cleanup.message_id)
+                    if cleanup.kind is CleanupKind.SEARCH_QUERY:
+                        if cleanup.attempts >= MAX_QUERY_ATTEMPTS:
+                            log.info("selected query left in place: deletion kept failing")
+                        else:
+                            await self._delete_query(cleanup)
+                    else:
+                        await self._gateway.delete_own_message(
+                            cleanup.channel_id, cleanup.message_id
+                        )
             except DeliveryError as error:
                 failure = error
             except TimeoutError:
@@ -175,6 +189,16 @@ class Scheduler:
             )
             if failure.category != cleanup.last_error:  # once per problem, not on every retry
                 log.warning("temporary message not deleted", extra={"error": failure.category})
+
+    async def _delete_query(self, cleanup: CleanupRow) -> None:
+        """A member's query goes only from the current panel channel and only if unchanged;
+        otherwise it is left alone and the record is finished."""
+        settings = await self._tracker.settings()
+        current = (settings.dashboard_channel_id, settings.dashboard_generation)
+        if current != (cleanup.channel_id, cleanup.generation):
+            log.info("selected query left in place: the panel has moved")
+        elif not await self._gateway.delete_member_query(cleanup):
+            log.info("selected query left in place: it changed or cannot be checked")
 
     async def drain(self, seconds: float) -> None:
         """Let alerts that are being sent finish, so that a restart does not repeat them."""

@@ -96,6 +96,18 @@ class ResetPageId:
     page: int
 
 
+@dataclass(frozen=True, slots=True)
+class SearchId:
+    """The open button or the selector of a temporary reply to a name typed in the panel channel.
+
+    The token refers to the reply's in-memory record, which binds requester, panel generation,
+    source message and offered bosses; it does not survive a restart.
+    """
+
+    token: str
+    pick: bool
+
+
 type ControlId = (
     PanelId
     | ListPageId
@@ -107,6 +119,7 @@ type ControlId = (
     | ResetDialogId
     | ResetConfirmId
     | ResetPageId
+    | SearchId
 )
 
 _NUMBER = r"\d{1,19}"
@@ -122,6 +135,7 @@ _PATTERNS = {
     "confirm": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
     "maint": re.compile(r"(end)"),
     "reset": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
+    "qs": re.compile(r"(open|pick):([\w-]{8,40})", re.ASCII),
     "rpage": re.compile(r"(\d{1,3}):([\w-]{8,40})", re.ASCII),
 }
 
@@ -151,6 +165,8 @@ def encode(control: ControlId) -> str:
             body = f"reset:{'yes' if accept else 'no'}:{token}"
         case ResetPageId(token, page):
             body = f"rpage:{page}:{token}"
+        case SearchId(token, pick):
+            body = f"qs:{'pick' if pick else 'open'}:{token}"
     return f"{VERSION}:{body}"
 
 
@@ -183,5 +199,7 @@ def decode(custom_id: str) -> ControlId | None:
             return ResetConfirmId(fields[1], fields[0] == "yes")
         case "rpage":
             return ResetPageId(fields[1], int(fields[0]))
+        case "qs":
+            return SearchId(fields[1], fields[0] == "pick")
         case _:
             return ConfirmId(fields[1], fields[0] == "yes")

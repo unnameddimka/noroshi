@@ -16,6 +16,7 @@ from noroshi.discord_adapter.client import NoroshiClient
 from noroshi.discord_adapter.dashboard import Dashboard
 from noroshi.discord_adapter.flows import Flows
 from noroshi.discord_adapter.gateway import NETWORK_ERRORS, DiscordGateway, classify
+from noroshi.discord_adapter.search import DirectSearch
 from noroshi.runtime.config import Config
 from noroshi.runtime.lock import exclusive
 from noroshi.storage.database import Database
@@ -43,8 +44,11 @@ class Application:
         self.health = Health(started_at=clock.now())
         self.database = Database(config.db_path)
         self.tracker = Tracker(self.database, clock, config.guild_id, config.default_delay_seconds)
-        self.client = NoroshiClient(config.guild_id)
+        self.client = NoroshiClient(config.guild_id, direct_search=config.direct_search)
         self.gateway = DiscordGateway(self.client, config.guild_id)
+        self.search = DirectSearch(
+            self.tracker, self.gateway, clock, config.guild_id, enabled=config.direct_search
+        )
         self.dashboard = Dashboard(self.tracker, self.gateway)
         self.panel = PanelWorker(
             self.dashboard, self._ready, refresh_seconds=config.dashboard_refresh_seconds
@@ -77,7 +81,7 @@ class Application:
             panel_feedback_seconds=config.panel_feedback_seconds,
             on_change=self.panel.request,
         )
-        self.client.attach(flows, self._on_ready)
+        self.client.attach(flows, self._on_ready, self.search)
 
     async def run(self, stop: asyncio.Event) -> None:
         """Run until `stop` is set. Any other way out raises, so that the process exits nonzero."""
@@ -153,6 +157,17 @@ class Application:
             while not self.client.is_closed():
                 try:
                     await self.client.connect(reconnect=True)
+                except discord.PrivilegedIntentsRequired:
+                    if not self.search.enabled:
+                        raise
+                    # Not a reason to stop tracking, and restarting would only repeat it.
+                    log.error(
+                        "Discord refused the Message Content intent: direct search is off. Enable"
+                        " it for the application in the Discord Developer Portal and restart, or"
+                        " set NOROSHI_DIRECT_SEARCH=false"
+                    )
+                    self.search.intent_denied()
+                    self.client.without_message_content()
                 except AttributeError:
                     # discord.py handles every lost connection itself, but stumbles over its
                     # missing websocket when the very first attempt fails.
@@ -205,10 +220,12 @@ class Application:
     async def _check_setup(self) -> None:
         """Point out setup problems in the log. All of them leave the application running."""
         settings = await self.tracker.settings()
-        for problem in self.gateway.setup_problems(settings):
+        problems = self.gateway.setup_problems(settings, direct_search=self.search.enabled)
+        for problem in problems:
             log.warning("setup problem", extra={"problem": problem})
 
     def _write_health(self) -> None:
         self.health.dashboard_problem = self.dashboard.problem
         self.health.commands_registered = self.client.commands_registered
+        self.health.direct_search = self.search.status.value
         self.health.write(self._config.health_path, self._clock.now())

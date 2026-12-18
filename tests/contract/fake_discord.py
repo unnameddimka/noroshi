@@ -75,13 +75,63 @@ class FakeDiscord:
 
         monkeypatch.setattr(AsyncWebhookAdapter, "request", webhook)
 
-    async def connect(self, *, role_mentionable: bool = True) -> None:
+    async def connect(
+        self, *, role_mentionable: bool = True, manage_messages: bool = False
+    ) -> None:
         await self.client._async_setup_hook()
         state: Any = self.client._connection
         state.user = discord.ClientUser(state=state, data=user(BOT, "noroshi"))  # type: ignore[arg-type]
         state.application_id = BOT
-        state.parse_guild_create(guild(role_mentionable=role_mentionable))
+        state.parse_guild_create(
+            guild(role_mentionable=role_mentionable, manage_messages=manage_messages)
+        )
         self.client._ready.set()
+
+    async def post(
+        self, text: str, *, by: int = PLAYER, channel: int = PANEL_CHANNEL, **fields: Any
+    ) -> int:
+        """A member writes a message, delivered as a gateway event; returns its ID.
+
+        `fields` override parts of the raw message, for example `attachments` or `guild_id=None`
+        for a direct message.
+        """
+        message_id = next(self.ids)
+        data: Json = {
+            "id": str(message_id),
+            "channel_id": str(channel),
+            "guild_id": str(GUILD),
+            "author": user(by),
+            "member": {
+                "roles": [],
+                "joined_at": "2026-01-01T00:00:00+00:00",
+                "deaf": False,
+                "mute": False,
+                "flags": 0,
+            },
+            "content": text,
+            "embeds": [],
+            "components": [],
+            "flags": 0,
+            "timestamp": "2026-12-17T03:00:00+00:00",
+            "edited_timestamp": None,
+            "tts": False,
+            "mention_everyone": False,
+            "mentions": [],
+            "mention_roles": [],
+            "attachments": [],
+            "pinned": False,
+            "type": 0,
+            **fields,
+        }
+        if data["guild_id"] is None:
+            del data["guild_id"], data["member"]
+        self.messages[message_id] = data
+        before = asyncio.all_tasks()
+        state: Any = self.client._connection
+        state.parse_message_create(dict(data))
+        while pending := asyncio.all_tasks() - before - {asyncio.current_task()}:
+            await asyncio.wait(pending)
+        return message_id
 
     # Outgoing traffic
 
@@ -385,7 +435,7 @@ class FakeDiscord:
         ]
 
 
-def guild(*, role_mentionable: bool = True) -> Json:
+def guild(*, role_mentionable: bool = True, manage_messages: bool = False) -> Json:
     def role(role_id: int, name: str, permissions: int, mentionable: bool) -> Json:
         return {
             "id": str(role_id),
@@ -404,6 +454,7 @@ def guild(*, role_mentionable: bool = True) -> Json:
         view_channel=True, send_messages=True, embed_links=True, read_message_history=True
     )
     granted.pin_messages = True
+    granted.manage_messages = manage_messages
     everyone = discord.Permissions(view_channel=True)
 
     def channel(channel_id: int) -> Json:

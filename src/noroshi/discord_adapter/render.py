@@ -23,6 +23,7 @@ from noroshi.discord_adapter.ids import (
     ResetConfirmId,
     ResetDialogId,
     ResetPageId,
+    SearchId,
     Verb,
     encode,
 )
@@ -312,6 +313,21 @@ def time_dialog(control: ActionId) -> discord.ui.Modal:
             max_length=40,
         ),
     )
+
+
+def search_reply(
+    found: Sequence[BossView], token: str, requester_id: int, now: int
+) -> tuple[str, discord.ui.View]:
+    """The temporary public reply to a name typed in the panel channel."""
+    seconds = 120
+    if len(found) == 1:
+        return texts.search_found(found[0], requester_id, now, seconds), view_of(
+            button(texts.SEARCH_OPEN, SearchId(token, False), BUTTON.primary)
+        )
+    if len(found) <= OPTION_LIMIT:
+        menu = boss_select(found, SearchId(token, True), "ボスを選択")
+        return texts.search_choices(len(found), requester_id, seconds), view_of(menu)
+    return texts.search_too_many(len(found), requester_id), view_of()
 
 
 def reset_dialog() -> discord.ui.Modal:

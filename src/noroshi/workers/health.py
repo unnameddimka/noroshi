@@ -33,6 +33,8 @@ class Health:
     dashboard_configured: bool = False
     dashboard_problem: str | None = None
     commands_registered: bool = False
+    # disabled, active, intent_denied or missing_permissions; a degraded search is not unhealthy.
+    direct_search: str = "disabled"
     last_backup_at: int | None = None
     backup_problem: str | None = None
 

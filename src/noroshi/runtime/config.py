@@ -40,6 +40,9 @@ class Config:
     backup_days: int = 14
     startup_failure_delay_seconds: int = STARTUP_FAILURE_DELAY_SECONDS
     log_level: str = "INFO"
+    # Direct name search in the panel channel needs the privileged Message Content intent, which
+    # must first be enabled for the application in the Discord Developer Portal.
+    direct_search: bool = False
 
 
 def _required(env: Mapping[str, str], name: str) -> str:
@@ -59,6 +62,15 @@ def _integer(env: Mapping[str, str], name: str, default: int, low: int, high: in
     if not low <= value <= high:
         raise ConfigError(f"{name} must be a whole number from {low} to {high}")
     return value
+
+
+def _switch(env: Mapping[str, str], name: str) -> bool:
+    raw = env.get(name, "").strip().lower()
+    if raw in ("", "0", "false", "no", "off"):
+        return False
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    raise ConfigError(f"{name} must be true or false")
 
 
 def load_config(env: Mapping[str, str]) -> Config:
@@ -100,6 +112,7 @@ def load_config(env: Mapping[str, str]) -> Config:
             env, "NOROSHI_STARTUP_FAILURE_DELAY_SECONDS", STARTUP_FAILURE_DELAY_SECONDS, 0, 600
         ),
         log_level=log_level,
+        direct_search=_switch(env, "NOROSHI_DIRECT_SEARCH"),
     )
 
 

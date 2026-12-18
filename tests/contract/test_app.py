@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 
 import aiohttp
@@ -13,6 +14,7 @@ import pytest
 
 from noroshi.application.model import Actor
 from noroshi.application.ports import SystemClock
+from noroshi.discord_adapter.search import SearchStatus
 from noroshi.runtime import app as app_module
 from noroshi.runtime.app import Application
 from noroshi.runtime.config import Config
@@ -151,6 +153,38 @@ async def test_a25_transient_login_and_connection_failures_are_retried(
     await running.until(running.app.gateway.available)
     assert running.logins == 4
     await running.finish()
+
+
+async def test_a54_refused_message_content_intent_turns_only_search_off(
+    config: Config, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    running = Running(replace(config, direct_search=True), monkeypatch)
+    assert running.app.client.intents.message_content
+    running.connect_errors = [discord.PrivilegedIntentsRequired(None)]
+    running.start()
+    await running.until(running.app.gateway.available)
+    assert running.app.search.status is SearchStatus.INTENT_DENIED
+    assert not running.app.client.intents.message_content
+    assert "Developer Portal" in caplog.text
+    await running.until(
+        lambda: (
+            '"direct_search": "intent_denied"' in config.health_path.read_text("utf-8")
+            if config.health_path.exists()
+            else False
+        )
+    )
+    await running.finish()
+
+
+async def test_a54_refused_intent_without_search_ends_the_process(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    running = Running(config, monkeypatch)
+    running.connect_errors = [discord.PrivilegedIntentsRequired(None)]
+    running.start()
+    with pytest.raises(discord.PrivilegedIntentsRequired):
+        async with asyncio.timeout(10):
+            await running.task
 
 
 async def test_failed_command_registration_is_retried(

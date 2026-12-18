@@ -6,7 +6,7 @@ import asyncio
 import logging
 import sqlite3
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import discord
 
@@ -52,12 +52,16 @@ from noroshi.discord_adapter.ids import (
     ResetConfirmId,
     ResetDialogId,
     ResetPageId,
+    SearchId,
     Verb,
     decode,
 )
 from noroshi.domain.errors import DomainError
 from noroshi.domain.names import normalize_name, rank_matches
 from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst, parse_maintenance_end
+
+if TYPE_CHECKING:
+    from noroshi.discord_adapter.search import DirectSearch
 
 log = logging.getLogger(__name__)
 
@@ -150,6 +154,8 @@ class Flows:
         self.clock = clock
         self._panel_feedback_seconds = panel_feedback_seconds
         self._on_change = on_change
+        # Set by the client when direct search is configured.
+        self.search: DirectSearch | None = None
 
     @staticmethod
     def actor(interaction: Interaction) -> Actor:
@@ -450,6 +456,11 @@ class Flows:
                 await reply.private(None, embed, view)
             case ResetDialogId():
                 await interaction.response.send_modal(render.reset_dialog())
+            case SearchId():
+                if self.search is None:
+                    await reply.private(texts.SEARCH_GONE)
+                else:
+                    await self.search.on_control(reply, actor, control, values, self.show_boss)
             case ConfirmId(token=token, accept=accept):
                 try:
                     if accept:

@@ -63,6 +63,8 @@ def test_a01_missing_required_value_is_rejected(name: str, value: str | None) ->
         ("NOROSHI_PANEL_FEEDBACK_SECONDS", "-1"),
         ("NOROSHI_PANEL_FEEDBACK_SECONDS", "30.5"),
         ("NOROSHI_PANEL_FEEDBACK_SECONDS", "off"),
+        ("NOROSHI_DIRECT_SEARCH", "maybe"),
+        ("NOROSHI_DIRECT_SEARCH", "2"),
     ],
 )
 def test_invalid_value_is_rejected(name: str, value: str) -> None:
@@ -113,3 +115,13 @@ def test_logs_are_json_and_redact_registered_secrets() -> None:
     assert output.count("\n") == 1
     assert '"level": "ERROR"' in output
     assert "synthetic-token" not in output
+
+
+@pytest.mark.parametrize(
+    ("value", "enabled"),
+    [("", False), ("false", False), ("0", False), ("OFF", False), ("true", True), ("1", True)],
+)
+def test_a54_direct_search_is_off_unless_switched_on(value: str, enabled: bool) -> None:
+    env = {**REQUIRED, "NOROSHI_DIRECT_SEARCH": value}
+    assert load_config(env).direct_search is enabled
+    assert load_config(REQUIRED).direct_search is False

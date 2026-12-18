@@ -35,6 +35,7 @@ from noroshi.application.model import (
     ResetCategory,
     ResetEntry,
     ResetPreview,
+    SearchQuery,
     Unchanged,
 )
 from noroshi.application.ports import Clock
@@ -54,7 +55,14 @@ from noroshi.domain.schedule import (
 )
 from noroshi.domain.timeinput import to_minute
 from noroshi.storage.database import Database, transaction
-from noroshi.storage.repository import BossRow, CleanupRow, CycleRow, Repository, Settings
+from noroshi.storage.repository import (
+    BossRow,
+    CleanupKind,
+    CleanupRow,
+    CycleRow,
+    Repository,
+    Settings,
+)
 
 log = logging.getLogger(__name__)
 
@@ -448,12 +456,41 @@ class Tracker:
         now = self._clock.now()
         return await self._db.run(lambda db: self._reconcile_all(db, now))
 
-    async def schedule_cleanup(self, channel_id: int, message_id: int, after_seconds: int) -> None:
+    async def schedule_cleanup(
+        self,
+        channel_id: int,
+        message_id: int,
+        after_seconds: int,
+        kind: CleanupKind = CleanupKind.FEEDBACK,
+    ) -> None:
         delete_at = self._clock.now() + after_seconds
 
         def work(db: sqlite3.Connection) -> None:
             with transaction(db):
-                self._repo(db).schedule_cleanup(channel_id, message_id, delete_at)
+                self._repo(db).schedule_cleanup(channel_id, message_id, delete_at, kind)
+
+        await self._db.run(work)
+
+    async def schedule_search_cleanup(
+        self, channel_id: int, reply_id: int | None, query: SearchQuery
+    ) -> None:
+        """After the requester opened a boss: remove the reply now and their query after checks."""
+        now = self._clock.now()
+
+        def work(db: sqlite3.Connection) -> None:
+            repo = self._repo(db)
+            with transaction(db):
+                if reply_id is not None:
+                    repo.schedule_cleanup(channel_id, reply_id, now, CleanupKind.SEARCH_REPLY)
+                repo.schedule_cleanup(
+                    channel_id,
+                    query.message_id,
+                    now,
+                    CleanupKind.SEARCH_QUERY,
+                    author_id=query.author_id,
+                    edited_at=query.edited_at,
+                    generation=query.generation,
+                )
 
         await self._db.run(work)
 

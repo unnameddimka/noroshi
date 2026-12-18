@@ -228,3 +228,13 @@ class ResetApplied:
 
     def of(self, category: ResetCategory) -> list[ResetEntry]:
         return [entry for entry in self.entries if entry.category is category]
+
+
+@dataclass(frozen=True, slots=True)
+class SearchQuery:
+    """The identity of a member's name message that may be deleted once they opened a boss."""
+
+    message_id: int
+    author_id: int
+    edited_at: int | None
+    generation: int

@@ -10,6 +10,7 @@ import discord
 
 from noroshi.discord_adapter.commands import CommandTree, add_commands
 from noroshi.discord_adapter.flows import Flows, Interaction
+from noroshi.discord_adapter.search import DirectSearch
 
 log = logging.getLogger(__name__)
 
@@ -18,9 +19,13 @@ MAX_RATE_LIMIT_SECONDS = 30.0
 
 
 class NoroshiClient(discord.Client):
-    def __init__(self, guild_id: int) -> None:
-        # Guild metadata only: no members, presences or message content.
+    def __init__(self, guild_id: int, *, direct_search: bool = False) -> None:
+        # Guild metadata only: no members or presences. Message content only for direct search,
+        # and no message is ever cached (max_messages=None).
         intents = discord.Intents(guilds=True)
+        if direct_search:
+            intents.guild_messages = True
+            intents.message_content = True
         super().__init__(
             intents=intents,
             allowed_mentions=discord.AllowedMentions.none(),
@@ -29,13 +34,21 @@ class NoroshiClient(discord.Client):
         )
         self.tree = CommandTree(self)
         self.flows: Flows | None = None
+        self.search: DirectSearch | None = None
         self.commands_registered = False
         self._target = discord.Object(guild_id)
         self._on_first_ready: Callable[[], None] = lambda: None
 
-    def attach(self, flows: Flows, on_first_ready: Callable[[], None]) -> None:
+    def attach(
+        self,
+        flows: Flows,
+        on_first_ready: Callable[[], None],
+        search: DirectSearch | None = None,
+    ) -> None:
         """Connect the application once, before logging in."""
         self.flows = flows
+        self.search = search
+        flows.search = search
         self._on_first_ready = on_first_ready
         add_commands(self.tree, flows, self._target)
 
@@ -75,6 +88,21 @@ class NoroshiClient(discord.Client):
         routed = (discord.InteractionType.component, discord.InteractionType.modal_submit)
         if interaction.type in routed and self.flows is not None:
             await self.flows.on_component(interaction)
+
+    async def on_message(self, message: discord.Message) -> None:
+        """Only delivered with direct search; everything else is discarded unread."""
+        if self.search is not None:
+            await self.search.on_message(message)
+
+    def without_message_content(self) -> None:
+        """Connect again without the privileged intent after Discord refused it.
+
+        discord.py has no public way to change intents once the client exists; the state's own
+        intents are what the next IDENTIFY sends.
+        """
+        intents: discord.Intents = self._connection._intents
+        intents.message_content = False
+        intents.guild_messages = False
 
     async def on_error(self, event_method: str, /, *args: Any, **kwargs: Any) -> None:
         log.exception("event handler failed", extra={"event": event_method})

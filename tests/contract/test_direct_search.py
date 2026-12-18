@@ -1,0 +1,463 @@
+"""A52–A54: direct name search in the panel channel, its cleanup and its Discord access."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import pytest
+
+from noroshi.application.alerts import AlertOutbox
+from noroshi.application.model import BossView, DeleteBoss
+from noroshi.discord_adapter import search as search_module
+from noroshi.discord_adapter import texts
+from noroshi.discord_adapter.search import SearchStatus
+from noroshi.workers.health import Health
+from noroshi.workers.scheduler import Scheduler
+from tests.contract.conftest import Bot
+from tests.contract.fake_discord import BOT, http_error
+from tests.support import ADMIN, CHANNEL, GUILD, OTHER_PLAYER, PANEL_CHANNEL, PLAYER
+
+SECRET = "今日の晩ごはんはカレーにしよう"
+
+
+@pytest.fixture
+async def searching(bot: Bot) -> Bot:
+    """Direct search on, with Manage Messages in the panel channel and a small catalog."""
+    bot.search_enabled = True
+    bot.manage_messages = True
+    await bot.start()
+    for name in ("タラキン", "タラスク", "フェリス"):
+        await bot.rig.add(name)
+    await bot.panel()
+    await bot.dashboard.publish()
+    return bot
+
+
+def replies(bot: Bot) -> list[int]:
+    """The bot's public search replies that are still in the panel channel."""
+    return [
+        number
+        for number, message in bot.discord.messages.items()
+        if message["channel_id"] == str(PANEL_CHANNEL)
+        and message["author"]["id"] == str(BOT)
+        and message["content"].startswith("🔎")
+    ]
+
+
+def stored(database: Path, text: str) -> bool:
+    """Whether the text is anywhere in the database files."""
+    files = [database, database.with_name(database.name + "-wal")]
+    return any(text.encode() in file.read_bytes() for file in files if file.exists())
+
+
+async def sweep(bot: Bot) -> None:
+    """One round of the real cleanup worker."""
+    scheduler = Scheduler(
+        bot.rig.tracker,
+        AlertOutbox(bot.rig.db, bot.rig.clock, GUILD),
+        bot.gateway,
+        bot.rig.clock,
+        Health(started_at=0),
+        tick_seconds=5,
+        on_change=lambda: None,
+        on_tick=lambda: None,
+    )
+    await scheduler.clean_up()
+
+
+async def timers(bot: Bot) -> list[dict[str, object]]:
+    return await bot.rig.rows("SELECT * FROM cycles ORDER BY id")
+
+
+async def open_found(bot: Bot, text: str, *, by: int = PLAYER) -> tuple[int, int, str]:
+    """Search, open the single match and return query, reply and the private view's text."""
+    query = await bot.discord.post(text, by=by)
+    reply = max(replies(bot))
+    answer = await bot.discord.click(reply, texts.SEARCH_OPEN, by=by)
+    return query, reply, bot.discord.private(answer)
+
+
+# A52: matching and replies
+
+
+async def test_a52_exact_match_opens_the_same_private_view(searching: Bot) -> None:
+    before = await timers(searching)
+    query = await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    content = searching.discord.messages[reply]["content"]
+    assert "タラキン" in content
+    assert f"<@{PLAYER}>" in content
+    assert "削除されます" in content
+    assert searching.discord.labels(reply) == [texts.SEARCH_OPEN]
+    sent = next(r for r in searching.discord.requests if r[0] == "POST" and "content" in r[2])
+    assert sent[2]["allowed_mentions"]["parse"] == []
+    assert not sent[2]["allowed_mentions"].get("replied_user")
+    answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    view = searching.discord.private(answer)
+    assert "タラキン" in view
+    assert "今、討伐した" in searching.discord.labels(answer.original or 0)
+    # Looking is not reporting: no timer changes.
+    assert await timers(searching) == before
+    assert query in searching.discord.messages
+
+
+async def test_a52_exact_match_wins_over_longer_names(searching: Bot) -> None:
+    await searching.rig.add("タラ")
+    await searching.discord.post("ﾀﾗ")  # half-width katakana normalizes to the same name
+    (reply,) = replies(searching)
+    assert searching.discord.labels(reply) == [texts.SEARCH_OPEN]
+    answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert searching.discord.private(answer).startswith("タラ\n") or "タラスク" not in (
+        searching.discord.private(answer)
+    )
+
+
+async def test_a52_unambiguous_partial_and_too_short_partial(searching: Bot) -> None:
+    await searching.discord.post("フェ")
+    (reply,) = replies(searching)
+    assert "フェリス" in searching.discord.messages[reply]["content"]
+    await searching.discord.post("フ", by=OTHER_PLAYER)
+    assert replies(searching) == [reply]
+
+
+async def test_a52_ambiguous_partial_offers_a_choice(searching: Bot) -> None:
+    before = await timers(searching)
+    await searching.discord.post("タラ")
+    (reply,) = replies(searching)
+    menu = searching.discord.menu(reply)
+    assert sorted(option["label"] for option in menu["options"]) == ["タラキン", "タラスク"]
+    answer = await searching.discord.select(reply, "タラスク")
+    assert "タラスク" in searching.discord.private(answer)
+    assert await timers(searching) == before
+
+
+async def test_a52_more_than_25_matches_asks_for_more_and_deletes_nothing(searching: Bot) -> None:
+    for number in range(26):
+        await searching.rig.add(f"ボス{number:02}")
+    query = await searching.discord.post("ボス")
+    (reply,) = replies(searching)
+    assert "もう少し詳しく" in searching.discord.messages[reply]["content"]
+    assert searching.discord.components(reply) == []
+    searching.rig.clock.advance(search_module.REPLY_SECONDS)
+    await sweep(searching)
+    assert query in searching.discord.messages
+    assert replies(searching) == []
+
+
+async def test_a52_no_match_is_ignored_and_nothing_is_kept(
+    searching: Bot, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    requests = len(searching.discord.requests)
+    query = await searching.discord.post(SECRET)
+    assert searching.discord.requests[requests:] == []
+    assert await searching.rig.rows("SELECT * FROM feedback_cleanup") == []
+    assert query in searching.discord.messages
+    assert SECRET not in caplog.text
+    await searching.rig.restart()
+    assert not stored(searching.rig.path, SECRET)
+
+
+@pytest.mark.parametrize(
+    ("where", "fields"),
+    [
+        ({"channel": CHANNEL}, {}),
+        ({}, {"guild_id": None}),
+        ({}, {"guild_id": str(GUILD + 1)}),
+        (
+            {},
+            {
+                "author": {
+                    "id": str(OTHER_PLAYER),
+                    "username": "b",
+                    "discriminator": "0",
+                    "avatar": None,
+                    "global_name": None,
+                    "bot": True,
+                }
+            },
+        ),
+        ({}, {"webhook_id": "5"}),
+        (
+            {},
+            {
+                "type": 19,
+                "message_reference": {"message_id": "1", "channel_id": str(PANEL_CHANNEL)},
+            },
+        ),
+        (
+            {},
+            {
+                "attachments": [
+                    {"id": "1", "filename": "a.png", "size": 1, "url": "x", "proxy_url": "x"}
+                ]
+            },
+        ),
+        ({}, {"pinned": True}),
+        ({}, {"edited_timestamp": "2026-12-17T03:01:00+00:00"}),
+        ({}, {"mention_everyone": True}),
+    ],
+)
+async def test_a52_irrelevant_messages_are_ignored(
+    searching: Bot, where: dict[str, int], fields: dict[str, object]
+) -> None:
+    requests = len(searching.discord.requests)
+    await searching.discord.post("タラキン", **where, **fields)
+    assert searching.discord.requests[requests:] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "/討伐 タラキン",
+        "!タラキン",
+        "https://example.com/タラキン",
+        "タラキン\nフェリス",
+        "<@1> タラキン",
+        "",
+    ],
+)
+async def test_a52_commands_links_and_conversation_are_not_names(searching: Bot, text: str) -> None:
+    requests = len(searching.discord.requests)
+    await searching.discord.post(text)
+    assert searching.discord.requests[requests:] == []
+
+
+async def test_a52_a_repeated_event_is_answered_once(searching: Bot) -> None:
+    query = await searching.discord.post("タラキン")
+    state = searching.client._connection
+    state.parse_message_create(dict(searching.discord.messages[query]))
+    await searching.discord.post("フェリス", by=OTHER_PLAYER)
+    assert len(replies(searching)) == 2
+
+
+async def test_a52_concurrent_members_each_use_only_their_own_reply(searching: Bot) -> None:
+    await searching.discord.post("タラキン")
+    await searching.discord.post("フェリス", by=OTHER_PLAYER)
+    mine, theirs = replies(searching)
+    denied = await searching.discord.click(theirs, texts.SEARCH_OPEN)
+    assert searching.discord.private(denied) == texts.NOT_YOURS
+    assert (
+        await searching.rig.rows("SELECT * FROM feedback_cleanup WHERE kind != ?", "search_reply")
+        == []
+    )
+    answer = await searching.discord.click(theirs, texts.SEARCH_OPEN, by=OTHER_PLAYER)
+    assert "フェリス" in searching.discord.private(answer)
+    answer = await searching.discord.click(mine, texts.SEARCH_OPEN)
+    assert "タラキン" in searching.discord.private(answer)
+
+
+async def test_a52_a_second_click_does_not_open_twice(searching: Bot) -> None:
+    query = await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    await searching.discord.click(reply, texts.SEARCH_OPEN)
+    again = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert searching.discord.private(again) == texts.SEARCH_GONE
+    rows = await searching.rig.rows("SELECT message_id FROM feedback_cleanup")
+    assert sorted(row["message_id"] for row in rows) == sorted([query, reply])
+
+
+async def test_a52_switch_off_means_no_search(bot: Bot) -> None:
+    await bot.rig.add("タラキン")
+    await bot.panel()
+    requests = len(bot.discord.requests)
+    await bot.discord.post("タラキン")
+    assert bot.discord.requests[requests:] == []
+
+
+# A53: cleanup
+
+
+async def test_a53_selected_query_and_reply_are_deleted_and_nothing_else(searching: Bot) -> None:
+    other = await searching.discord.post(SECRET, by=OTHER_PLAYER)
+    kept = set(searching.discord.messages)
+    audit = await searching.rig.rows("SELECT * FROM action_audit")
+    before = await timers(searching)
+    query, reply, _ = await open_found(searching, "タラキン")
+    rows = await searching.rig.rows("SELECT * FROM feedback_cleanup ORDER BY kind")
+    assert [(row["kind"], row["message_id"]) for row in rows] == [
+        ("search_query", query),
+        ("search_reply", reply),
+    ]
+    assert rows[0]["author_id"] == PLAYER
+    await sweep(searching)
+    assert query not in searching.discord.messages
+    assert reply not in searching.discord.messages
+    assert kept <= set(searching.discord.messages)
+    assert other in searching.discord.messages
+    assert await searching.rig.rows("SELECT * FROM feedback_cleanup") == []
+    assert await searching.rig.rows("SELECT * FROM action_audit") == audit
+    assert await timers(searching) == before
+
+
+async def test_a53_unselected_reply_expires_and_the_query_stays(searching: Bot) -> None:
+    query = await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    searching.rig.clock.advance(search_module.REPLY_SECONDS - 1)
+    await sweep(searching)
+    assert reply in searching.discord.messages
+    searching.rig.clock.advance(1)
+    late = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert searching.discord.private(late) == texts.SEARCH_GONE
+    await sweep(searching)
+    assert reply not in searching.discord.messages
+    assert query in searching.discord.messages
+
+
+async def test_a53_superseded_reply_goes_and_its_query_stays(searching: Bot) -> None:
+    first = await searching.discord.post("タラキン")
+    (old,) = replies(searching)
+    other = await searching.discord.post("フェリス", by=OTHER_PLAYER)
+    second = await searching.discord.post("フェリス")
+    await sweep(searching)
+    assert old not in searching.discord.messages
+    assert first in searching.discord.messages
+    assert len(replies(searching)) == 2  # the other member's reply was not touched
+    assert other in searching.discord.messages
+    assert second in searching.discord.messages
+
+
+@pytest.mark.parametrize(
+    "change", [{"edited_timestamp": "2026-12-17T03:01:00+00:00"}, {"pinned": True}]
+)
+async def test_a53_edited_or_pinned_query_stays(searching: Bot, change: dict[str, object]) -> None:
+    query = await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    searching.discord.messages[query].update(change)
+    await searching.discord.click(reply, texts.SEARCH_OPEN)
+    await sweep(searching)
+    assert query in searching.discord.messages
+    assert reply not in searching.discord.messages
+    assert await searching.rig.rows("SELECT * FROM feedback_cleanup") == []
+
+
+async def test_a53_controls_expire_on_restart_but_recorded_cleanup_remains(searching: Bot) -> None:
+    pending = await searching.discord.post("タラキン")
+    (unused,) = replies(searching)
+    query, reply, _ = await open_found(searching, "フェリス", by=OTHER_PLAYER)
+    await searching.restart()
+    gone = await searching.discord.click(unused, texts.SEARCH_OPEN)
+    assert searching.discord.private(gone) == texts.SEARCH_GONE
+    await sweep(searching)
+    assert query not in searching.discord.messages
+    assert reply not in searching.discord.messages
+    assert pending in searching.discord.messages
+
+
+async def test_a53_query_stays_after_the_panel_moves(searching: Bot) -> None:
+    pending = await searching.discord.post("フェリス", by=OTHER_PLAYER)
+    (unused,) = replies(searching)
+    query, reply, _ = await open_found(searching, "タラキン")
+    await searching.discord.command("パネル", by=ADMIN, options={"チャンネル": CHANNEL})
+    gone = await searching.discord.click(unused, texts.SEARCH_OPEN, by=OTHER_PLAYER)
+    assert searching.discord.private(gone) == texts.SEARCH_GONE
+    await sweep(searching)
+    assert query in searching.discord.messages
+    assert reply not in searching.discord.messages
+    assert pending in searching.discord.messages
+
+
+async def test_a53_a_failed_private_response_deletes_nothing(searching: Bot) -> None:
+    query = await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    target = await boss(searching, "タラキン")
+    await searching.rig.confirm(
+        await searching.rig.tracker.submit(searching.rig.admin(), DeleteBoss(target.id)),
+        ADMIN,
+        admin=True,
+    )
+    answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert searching.discord.private(answer) == texts.BOSS_GONE
+    kinds = await searching.rig.rows("SELECT kind FROM feedback_cleanup")
+    assert kinds == [{"kind": "search_reply"}]
+    searching.rig.clock.advance(search_module.REPLY_SECONDS)
+    await sweep(searching)
+    assert query in searching.discord.messages
+
+
+async def test_a53_transient_failure_is_retried(searching: Bot) -> None:
+    query, _, _ = await open_found(searching, "タラキン")
+    searching.discord.fail("DELETE", rf"/channels/\d+/messages/{query}", http_error(503))
+    await sweep(searching)
+    assert query in searching.discord.messages
+    (row,) = await searching.rig.rows("SELECT * FROM feedback_cleanup")
+    assert (row["attempts"], row["last_error"]) == (1, "http_503_0")
+    searching.rig.clock.advance(3600)
+    await sweep(searching)
+    assert query not in searching.discord.messages
+
+
+async def test_a53_already_deleted_query_is_fine(searching: Bot) -> None:
+    query, _, _ = await open_found(searching, "タラキン")
+    del searching.discord.messages[query]
+    await sweep(searching)
+    assert await searching.rig.rows("SELECT * FROM feedback_cleanup") == []
+
+
+async def test_a53_lost_permission_leaves_the_query_and_gives_up(searching: Bot) -> None:
+    query, _, _ = await open_found(searching, "タラキン")
+    searching.manage_messages = False
+    await searching.start()
+    for _ in range(12):
+        searching.rig.clock.advance(3600)
+        await sweep(searching)
+    assert query in searching.discord.messages
+    assert not any(r[0] == "DELETE" and str(query) in r[1] for r in searching.discord.requests)
+    assert await searching.rig.rows("SELECT * FROM feedback_cleanup") == []
+
+
+async def boss(bot: Bot, name: str) -> BossView:
+    (found,) = await bot.rig.tracker.search(bot.rig.admin(), name)
+    return found
+
+
+# A54: access
+
+
+async def test_a54_intents_follow_the_switch(bot: Bot) -> None:
+    for enabled in (False, True):
+        bot.search_enabled = enabled
+        await bot.start()
+        intents = bot.client.intents
+        assert (intents.message_content, intents.guild_messages) == (enabled, enabled)
+        assert not intents.members
+        assert not intents.presences
+        assert intents.guilds
+        assert bot.client._connection.max_messages is None
+
+
+async def test_a54_missing_permission_degrades_search_but_not_commands(bot: Bot) -> None:
+    bot.search_enabled = True
+    await bot.start()
+    await bot.rig.add("タラキン")
+    await bot.panel()
+    problems = bot.gateway.setup_problems(await bot.rig.tracker.settings(), direct_search=True)
+    assert "direct search lacks permissions: manage_messages" in problems
+    without = bot.gateway.setup_problems(await bot.rig.tracker.settings())
+    assert not any("direct search" in problem for problem in without)
+    requests = len(bot.discord.requests)
+    await bot.discord.post("タラキン")
+    assert bot.discord.requests[requests:] == []
+    assert bot.search.status is SearchStatus.MISSING_PERMISSIONS
+    answer = await bot.discord.command("次のボス")
+    assert "タラキン" in bot.discord.private(answer)
+
+
+async def test_a54_denied_intent_turns_search_off(searching: Bot) -> None:
+    searching.search.intent_denied()
+    searching.client.without_message_content()
+    assert not searching.client.intents.message_content
+    requests = len(searching.discord.requests)
+    await searching.discord.post("タラキン")
+    assert searching.discord.requests[requests:] == []
+    assert searching.search.status is SearchStatus.INTENT_DENIED
+
+
+async def test_a54_a_stale_control_from_a_disabled_search_is_refused(searching: Bot) -> None:
+    await searching.discord.post("タラキン")
+    (reply,) = replies(searching)
+    searching.search_enabled = False
+    await searching.start()
+    answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
+    assert searching.discord.private(answer) == texts.SEARCH_GONE
