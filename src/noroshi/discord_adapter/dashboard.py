@@ -23,9 +23,9 @@ _MENTIONS = discord.AllowedMentions.none()
 
 
 class _Place:
-    """Keeps the panel where it is while results are posted.
+    """Keeps the panel where it is while results are posted or members' queries are deleted.
 
-    Any number of posts may be under way at once. A move waits for them, and new posts wait for
+    Any number of these may be under way at once. A move waits for them, and new posts wait for
     the move, which only takes one database write.
     """
 
@@ -67,7 +67,10 @@ class Dashboard:
 
     @asynccontextmanager
     async def keep_place(self) -> AsyncIterator[int | None]:
-        """The panel's channel, which does not change until the block is left."""
+        """The panel's channel, which does not change until the block is left.
+
+        Also its generation: only a move changes either, and a move waits for the block.
+        """
         async with self._place.kept():
             yield (await self._tracker.settings()).dashboard_channel_id
 

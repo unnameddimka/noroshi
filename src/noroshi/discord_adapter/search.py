@@ -110,6 +110,8 @@ class Session:
     # Empty when there were too many matches to offer.
     offered: tuple[int, ...]
     expires_at: int
+    # Increases with every session; the newest per member is the only one that may return.
+    serial: int = 0
     # None while the reply is being sent.
     reply_id: int | None = None
 
@@ -140,6 +142,9 @@ class DirectSearch:
         self._by_requester: dict[int, str] = {}
         self._seen: OrderedDict[int, None] = OrderedDict()
         self._in_flight = 0
+        # Each member's newest accepted session, also after it was used or removed.
+        self._serial = 0
+        self._newest: OrderedDict[int, int] = OrderedDict()
 
     @property
     def enabled(self) -> bool:
@@ -253,6 +258,13 @@ class DirectSearch:
             self._forget(next(iter(self._sessions)))
         previous = self._by_requester.get(session.requester_id)
         superseded = self._forget(previous) if previous else None
+        self._serial += 1
+        session.serial = self._serial
+        self._newest[session.requester_id] = session.serial
+        self._newest.move_to_end(session.requester_id)
+        while len(self._newest) > REMEMBERED_MESSAGES:
+            # A member forgotten here simply cannot get an old reply back.
+            self._newest.popitem(last=False)
         self._sessions[session.token] = session
         self._by_requester[session.requester_id] = session.token
         return superseded
@@ -306,8 +318,11 @@ class DirectSearch:
 
     def _give_back(self, session: Session) -> bool:
         """After a failed response, the reply may be used again, unless it expired, search was
-        turned off or the member has asked again meanwhile."""
+        turned off or the member has asked again meanwhile, even if that newer reply is already
+        used or gone."""
         if self._clock.now() >= session.expires_at or not self.enabled:
+            return False
+        if self._newest.get(session.requester_id) != session.serial:
             return False
         if session.requester_id in self._by_requester or session.token in self._sessions:
             return False

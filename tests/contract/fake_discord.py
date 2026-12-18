@@ -70,6 +70,9 @@ class FakeDiscord:
         # While set and not released, new channel messages wait: for races of sends.
         self.held_sends: asyncio.Event | None = None
         self.waiting_sends = 0
+        # Requests (method, path pattern) that wait until their event is set.
+        self.held: list[tuple[str, str, asyncio.Event]] = []
+        self.waiting = 0
         monkeypatch.setattr(client.http, "request", self._bot_request)
         outer = self
 
@@ -167,6 +170,10 @@ class FakeDiscord:
         ):
             self.waiting_sends += 1
             await self.held_sends.wait()
+        for method, pattern, event in self.held:
+            if method == route.method and re.fullmatch(pattern, path):
+                self.waiting += 1
+                await event.wait()
         return self._handle(route.method, path, payload)
 
     def _handle(self, method: str, path: str, payload: Any) -> Any:

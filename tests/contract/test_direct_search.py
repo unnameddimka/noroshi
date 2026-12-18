@@ -16,6 +16,7 @@ from noroshi.application.model import BossView, DeleteBoss
 from noroshi.discord_adapter import search as search_module
 from noroshi.discord_adapter import texts
 from noroshi.discord_adapter.search import SearchStatus
+from noroshi.workers import scheduler as scheduler_module
 from noroshi.workers.health import Health
 from noroshi.workers.scheduler import Scheduler
 from tests.contract.conftest import Bot
@@ -66,6 +67,7 @@ async def sweep(bot: Bot) -> None:
         tick_seconds=5,
         on_change=lambda: None,
         on_tick=lambda: None,
+        panel_kept=bot.dashboard.keep_place,
     )
     await scheduler.clean_up()
 
@@ -362,6 +364,69 @@ async def test_a53_query_stays_after_the_panel_moves(searching: Bot) -> None:
     assert pending in searching.discord.messages
 
 
+async def test_rev011_a_move_waits_for_a_query_deletion_under_way(searching: Bot) -> None:
+    other = await searching.discord.post(SECRET, by=OTHER_PLAYER)
+    query, _, _ = await open_found(searching, "タラキン")
+    fetched = asyncio.Event()
+    searching.discord.held.append(("GET", rf"/channels/\d+/messages/{query}", fetched))
+    before = asyncio.all_tasks()
+    cleanup = asyncio.create_task(sweep(searching))
+    await until(lambda: searching.discord.waiting == 1)
+    move = asyncio.create_task(
+        searching.discord.command("パネル", by=ADMIN, options={"チャンネル": CHANNEL})
+    )
+    await until(
+        lambda: any(f"/channels/{CHANNEL}/messages" in r[1] for r in searching.discord.requests)
+    )
+    for _ in range(20):
+        await asyncio.sleep(0)
+    # The new panel is posted, but it cannot become the active one yet.
+    assert (await searching.rig.tracker.settings()).dashboard_channel_id == PANEL_CHANNEL
+    assert not move.done()
+    fetched.set()
+    await cleanup
+    await move
+    await settle(before)
+    deletions = [r[1] for r in searching.discord.requests if r[0] == "DELETE"]
+    assert f"/channels/{PANEL_CHANNEL}/messages/{query}" in deletions
+    assert (await searching.rig.tracker.settings()).dashboard_channel_id == CHANNEL
+    assert other in searching.discord.messages
+
+
+async def test_rev011_a_query_is_not_deleted_once_the_panel_has_moved(
+    searching: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The deletion runs out of time while the message is being read; the move goes ahead and
+    the next attempt leaves the query alone."""
+    other = await searching.discord.post(SECRET, by=OTHER_PLAYER)
+    query, _, _ = await open_found(searching, "タラキン")
+    fetched = asyncio.Event()
+    searching.discord.held.append(("GET", rf"/channels/\d+/messages/{query}", fetched))
+    monkeypatch.setattr(scheduler_module, "SEND_TIMEOUT_SECONDS", 0.05)
+    before = asyncio.all_tasks()
+    cleanup = asyncio.create_task(sweep(searching))
+    await until(lambda: searching.discord.waiting == 1)
+    move = asyncio.create_task(
+        searching.discord.command("パネル", by=ADMIN, options={"チャンネル": CHANNEL})
+    )
+    await cleanup
+    await move
+    assert (await searching.rig.tracker.settings()).dashboard_channel_id == CHANNEL
+    (row,) = await searching.rig.rows("SELECT * FROM feedback_cleanup WHERE kind = 'search_query'")
+    assert (row["attempts"], row["last_error"]) == (1, "timeout")
+    fetched.set()
+    await settle(before)
+    searching.rig.clock.advance(3600)
+    await sweep(searching)
+    assert query in searching.discord.messages
+    assert other in searching.discord.messages
+    deletions = [r[1] for r in searching.discord.requests if r[0] == "DELETE"]
+    assert not any(str(query) in path or str(other) in path for path in deletions)
+    assert (
+        await searching.rig.rows("SELECT * FROM feedback_cleanup WHERE kind = 'search_query'") == []
+    )
+
+
 async def test_a53_a_failed_private_response_deletes_nothing(searching: Bot) -> None:
     query = await searching.discord.post("タラキン")
     (reply,) = replies(searching)
@@ -646,6 +711,43 @@ async def test_rev007_failed_response_can_be_retried_while_valid(searching: Bot)
     )
     answer = await searching.discord.click(reply, texts.SEARCH_OPEN)
     assert "タラキン" in searching.discord.private(answer)
+
+
+CALLBACK = r"/interactions/\d+/.+/callback"
+
+
+@pytest.mark.parametrize("newer_outcome", ["used", "failed"])
+async def test_rev007_failed_response_after_a_newer_reply_was_used_stays_gone(
+    searching: Bot, monkeypatch: pytest.MonkeyPatch, newer_outcome: str
+) -> None:
+    """The newer reply is no longer active when the old response fails; the old one stays gone."""
+    old_query = await searching.discord.post("タラキン")
+    (old,) = replies(searching)
+    held = hold(searching, monkeypatch, boss=1)
+    click = asyncio.create_task(searching.discord.click(old, texts.SEARCH_OPEN))
+    await until(lambda: held.waiting == 1)
+    newer_query = await searching.discord.post("フェリス")
+    (newer,) = [number for number in replies(searching) if number != old]
+    if newer_outcome == "failed":
+        searching.discord.fail("POST", CALLBACK, http_error(503))
+    await searching.discord.click(newer, texts.SEARCH_OPEN)
+    searching.discord.fail("POST", CALLBACK, http_error(503))
+    held.release.set()
+    await click
+    again = await searching.discord.click(old, texts.SEARCH_OPEN)
+    assert searching.discord.private(again) == texts.SEARCH_GONE
+    rows = await searching.rig.rows(
+        "SELECT message_id FROM feedback_cleanup WHERE kind = 'search_query'"
+    )
+    used = [newer_query] if newer_outcome == "used" else []
+    assert [row["message_id"] for row in rows] == used
+    await sweep(searching)
+    assert old not in replies(searching)
+    assert old_query in searching.discord.messages
+    if newer_outcome == "failed":
+        # The newer reply failed on its own and may still be used.
+        answer = await searching.discord.click(newer, texts.SEARCH_OPEN)
+        assert "フェリス" in searching.discord.private(answer)
 
 
 @pytest.fixture

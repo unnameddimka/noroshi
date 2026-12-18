@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
 from typing import Protocol
 
@@ -52,6 +53,7 @@ class Scheduler:
         tick_seconds: float,
         on_change: Callable[[], None],
         on_tick: Callable[[], None],
+        panel_kept: Callable[[], AbstractAsyncContextManager[object]],
         fatal_after: float = FATAL_AFTER_SECONDS,
     ) -> None:
         self._tracker = tracker
@@ -62,6 +64,8 @@ class Scheduler:
         self._tick_seconds = tick_seconds
         self._on_change = on_change
         self._on_tick = on_tick
+        # Keeps the panel where it is: a move waits until the block is left.
+        self._panel_kept = panel_kept
         self._fatal_after = fatal_after
         self._unresolved: set[int] = set()
         self._sending: dict[int, asyncio.Task[None]] = {}
@@ -192,13 +196,18 @@ class Scheduler:
 
     async def _delete_query(self, cleanup: CleanupRow) -> None:
         """A member's query goes only from the current panel channel and only if unchanged;
-        otherwise it is left alone and the record is finished."""
-        settings = await self._tracker.settings()
-        current = (settings.dashboard_channel_id, settings.dashboard_generation)
-        if current != (cleanup.channel_id, cleanup.generation):
-            log.info("selected query left in place: the panel has moved")
-        elif not await self._gateway.delete_member_query(cleanup):
-            log.info("selected query left in place: it changed or cannot be checked")
+        otherwise it is left alone and the record is finished.
+
+        The panel cannot move from reading its channel until the deletion has been answered; a
+        move waits for that, at most as long as the cleanup's time limit.
+        """
+        async with self._panel_kept():
+            settings = await self._tracker.settings()
+            current = (settings.dashboard_channel_id, settings.dashboard_generation)
+            if current != (cleanup.channel_id, cleanup.generation):
+                log.info("selected query left in place: the panel has moved")
+            elif not await self._gateway.delete_member_query(cleanup):
+                log.info("selected query left in place: it changed or cannot be checked")
 
     async def drain(self, seconds: float) -> None:
         """Let alerts that are being sent finish, so that a restart does not repeat them."""

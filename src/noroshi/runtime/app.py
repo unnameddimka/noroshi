@@ -62,6 +62,7 @@ class Application:
             tick_seconds=config.tick_seconds,
             on_change=self.panel.request,
             on_tick=self._write_health,
+            panel_kept=self.dashboard.keep_place,
         )
         self._maintenance = Maintenance(
             self.tracker,

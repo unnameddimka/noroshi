@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import sqlite3
 from pathlib import Path
@@ -43,6 +44,7 @@ class Bench:
             tick_seconds=0.01,
             on_change=self._changed,
             on_tick=lambda: None,
+            panel_kept=contextlib.nullcontext,
             fatal_after=fatal_after,
         )
 
