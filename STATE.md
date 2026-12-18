@@ -4,7 +4,7 @@
 **Active transition:** Verification → Implementation
 **Active stage:** Implementation — bounded correction of independent review findings REV-006–010
 **Transition authority:** Human developer, 2026-12-18: following the P07 review discussion and confirmation that no product decision is needed, explicitly instructed publication of the review, return to Implementation and push.
-**Work status:** R07–R10 candidate `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0` failed the P07 gate. Review 002 records five open findings (four High, one Medium). Corrections, regression, new candidate publication and independent re-verification are pending. OBS-005 awaits the human's Development Triage; it does not block this correction round.
+**Work status:** R07–R10 candidate `1c6ff9300acdcc072aab1ede26ba6ab91da4ddc0` failed the P07 gate (Review 002, five findings). Claude corrected all five; corrected candidate `2cd48b5f6e578151079ec3492efa32d62d5d5cc8` is published and its evidence recorded (see Correction outcome). Independent recheck is pending. Awaiting human direction. OBS-005 awaits the human's Development Triage; it does not block this correction round.
 **Next transition:** Implementation → Verification only on explicit human authorization after corrections and candidate evidence. P07 must pass before any separately authorized Deployment (P08). No live guild access, credential handling, catalog execution, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
@@ -31,6 +31,16 @@
 | doc/obs/, doc/ja/obs/ | Further observations if discovered, according to normal publication authorization; not changes to active contracts |
 
 Claude is authorized to correct the five review findings within existing scope, add targeted deterministic regressions, execute full applicable lint/type/unit/integration/contract/container checks and publish the corrected combined candidate through the established CI/image pipeline. No separate approval for internal correction tasks is required within this bounded Implementation round; use the normal discussion/authorization rule for scope changes and report blockers or upstream defects. Do not edit intent, specification, plan, frozen amendment records, methodology or project rules. Claude may report Fixed or Disputed with evidence, but only ChatGPT as independent reviewer may mark Verified. Do not mark the P07 gate passed, change the stage or deploy without the human's authorization.
+
+## Correction outcome — REV-006–010, 2026-12-18
+
+Claude corrected the five findings of Review 002 within the existing scope and recorded per-finding responses (Fixed, none disputed) in [Review 002](doc/review/002-candidate-1c6ff93.md) and its [Japanese counterpart](doc/ja/review/002-candidate-1c6ff93.md). Self-reported implementer evidence; only the independent reviewer marks findings Verified.
+
+- **Corrected candidate:** `2cd48b5f6e578151079ec3492efa32d62d5d5cc8`. Image `ghcr.io/unnameddimka/noroshi@sha256:364e418aaad2724a341611f81df175ec847a3fa2b83eca33f4cf2f7634888001`, tag `sha-2cd48b5f6e578151079ec3492efa32d62d5d5cc8`, linux/amd64 and linux/arm64, revision and source labels match, pulled anonymously; user 10001:10001. CI [50291534540](https://github.com/unnameddimka/noroshi/actions/runs/50291534540) succeeded (checks, container image, publication). The later commit `4547ac8` only adds a test (the image contains only `src`); later documentation and state commits also publish images that are not the selected candidate.
+- **Changes:** `src/noroshi/discord_adapter/search.py` (REV-006, REV-007, REV-010), `src/noroshi/application/tracker.py` and `model.py` (REV-008, REV-009). No migration, schema, configuration, command, text or guide change.
+- **Checks:** ruff format/check and mypy strict clean; 656 unit, integration and contract tests at `2cd48b5` and 658 at `4547ac8`; 656 on the base image's SQLite 3.46.1; 6 container tests on the published image (amd64). 18 of the new test cases fail on `1c6ff93` and pass on the correction. The isolated upgrade from the `c4b8ac3` image (schema 2), refusal by the older image, pre-migration restore and second upgrade were repeated with this image: data preserved, healthy, nothing left over. Same limits as before: implementer evidence, amd64 only, no live Discord, not the independent A36 drill.
+- **Behavioral consequence (REV-009):** if any boss advances automatically between the reset preview and the confirmation, the administrator receives a refreshed preview and confirms again, as §2.3 requires.
+- **Blockers:** none known for the recheck.
 
 ## Verification outcome — Review 002, 2026-12-18
 
