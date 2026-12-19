@@ -10,7 +10,7 @@
 
 **Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; their implementation (R11–R14) is in progress, not independently verified or deployed.
 
-**Next transition:** Implementation → Verification (P07) only on explicit human authorization, after the candidate and its evidence are recorded. Preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** After the Implementation candidate and evidence are recorded, bring [OBS-008](doc/obs/008-dashboard-replacement-pin-denial.md) to human-directed Development Triage before affected Verification (P07); reconcile affected contracts/evidence under separate authorization following the decision. Implementation remains the active stage; no downstream transition is authorized by filing the observation. Preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -19,7 +19,7 @@
 | doc/intent.md, doc/ja/intent.md | Current governing product intent |
 | doc/spec.md | Current governing English-only specification, incorporating 012–017 |
 | doc/plan.md | Remaining work; R11–R14 define this stage |
-| OBS-005–007, English and Japanese; doc/amend/012-* through 017-* (English) | Observations and frozen accepted decisions |
+| OBS-005–008, English and Japanese; doc/amend/012-* through 017-* (English) | Observations and frozen accepted decisions |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
@@ -44,6 +44,8 @@ Answered by the human developer before the start of R11–R14; details the speci
 - **Refused pin permission:** the replacement panel is pinned before the switch as planned; if Discord refuses the pin, the new panel is activated nevertheless and marked degraded, with the existing notice to administrators. This narrows the plan's "pinned before the canonical generation switch" for that one failure and follows specification §3.2 (degraded dashboard, continue).
 
 Implementer's reading, stated before the start without objection: input typed with a Japanese IME is folded to ASCII before the strict HHMM / HH:MM check, as existing input already is.
+
+**Pending observation for later triage:** [OBS-008 — dashboard replacement when pinning is refused](doc/obs/008-dashboard-replacement-pin-denial.md) ([Japanese](doc/ja/obs/008-dashboard-replacement-pin-denial.md)). Developer asked to file the discrepancy now while Implementation is in progress, then reconcile through the normal procedure. The recorded pin-denial decision remains factual implementation context; Specification §3.2 and Plan R12/P08 still need formal reconciliation, including degraded-versus-pinned commissioning evidence (A21/A22/A62). No accepted amendment, protected document edit, independent verification or live action is authorized by the observation. Preserve already authorized work and review the discrepancy at the next human-directed triage before affected verification.
 
 ## Documentation language policy — 2026-12-19 (effective immediately)
 
