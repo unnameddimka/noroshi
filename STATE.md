@@ -4,15 +4,15 @@
 
 **Active transition:** Intent → Specification (return from Development Triage after Implementation)
 
-**Active stage:** Specification — integration of [Amendment 018](doc/amend/018-panel-replacement-without-pin.md) pending.
+**Active stage:** Specification — [Amendment 018](doc/amend/018-panel-replacement-without-pin.md) integrated; awaiting authorization to proceed to Plan.
 
-**Transition authority:** Human developer, 2026-12-19: accepted the proposed disposition of OBS-008 as Amendment 018 and instructed recording it with Specification as the next stage. Integrate it on separate explicit instruction; plan, code and later outputs remain protected.
+**Transition authority:** Human developer, 2026-12-19: accepted the disposition of OBS-008 as Amendment 018 with return to Specification, then instructed integrating it into the specification and pushing. Plan, code and later outputs remain protected.
 
 **Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; R11–R14 are implemented as one release candidate `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d`, schema 5; it is not independently verified or deployed and needs the 018 correction before P07. See Implementation outcome below.
 
-**Next transition:** Specification → Plan after integration of 018 and explicit human authorization; then, each separately authorized, Plan → Implementation for the small code delta and a new candidate image, and Implementation → Verification (P07) on that candidate. P07 must not start on `2333536`. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** Specification → Plan on explicit human authorization, to integrate 018 there; then, each separately authorized, Plan → Implementation for the small code delta and a new candidate image, and Implementation → Verification (P07) on that candidate. P07 must not start on `2333536`. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
-**Pending contract change (blocks P07):** if Discord explicitly refuses to pin a replacement panel, because the permission is missing or the channel's pin list is full, the new panel becomes canonical nevertheless, degraded, with a notice to administrators and continued pin attempts. After any other pin failure a still working old panel stays canonical. `/パネル` is unchanged. P08 passes only with the canonical panel actually pinned. Specification §3.2 and Plan R12/P08 do not say this yet.
+**Pending contract change (blocks P07):** if Discord explicitly refuses to pin a replacement panel, because the permission is missing or the channel's pin list is full, the new panel becomes canonical nevertheless, degraded, with a notice to administrators and continued pin attempts. After any other pin failure a still working old panel stays canonical. `/パネル` is unchanged. P08 passes only with the canonical panel actually pinned. Specification §3.2, §7.1 and A21/A22/A62 now say this; Plan R12/P07/P08 and the code do not yet.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -25,15 +25,19 @@
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — Specification integration pending
+## Outgoing artifacts — Specification integration complete
 
 | Artifact | Role |
 |---|---|
-| doc/spec.md | Integrate 018 when instructed (English only) |
+| doc/spec.md | 018 integrated (English only) |
 | STATE.md, doc/amend/STATE.md | Factual stage and propagation status (English only) |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-This triage authorizes publishing the decision and the markers, not changing specification, plan, code or tests, starting P07 or changing the running service. Claude does not mark its own work Verified.
+The current authorization covers the specification and the markers, not changing plan, code or tests, starting P07 or changing the running service. Claude does not mark its own work Verified.
+
+## Specification integration outcome — 018, 2026-12-19
+
+Integrated in `doc/spec.md`, blob `adbff4a18cb005e23ce19d89a3b556816b30c2af`: decision D24; §3.2 order of replacement and the outcome of each kind of pin failure; §7.1 commissioning needs a pinned canonical panel; expected results of A21, A22 and A62. No decision or criterion was removed; there are now 24 decisions and still 62 criteria. Author self-review compared all four points of 018 with every passage on panel, pin, degradation and commissioning; this is not independent review. `/パネル` keeps its behavior. No blocker or new amendment identified.
 
 ## Development Triage of OBS-008 after Implementation — 2026-12-19
 
@@ -93,7 +97,7 @@ OBS-008 recorded the pin decision as a discrepancy with the contracts; it was tr
 - The panel has room for ten rows. Private pages do not survive a restart.
 - Rolling back to the deployed release requires the pre-migration backup and loses what was recorded since the update.
 
-**Outstanding:** 018 in specification, plan and code, with a new candidate; P07; all live, mobile and target-host evidence (P08); acceptance (P09). Entering probability values is a separate, separately authorized catalog task.
+**Outstanding:** 018 in plan and code, with a new candidate; P07; all live, mobile and target-host evidence (P08); acceptance (P09). Entering probability values is a separate, separately authorized catalog task.
 
 ## Documentation language policy — 2026-12-19 (effective immediately)
 
