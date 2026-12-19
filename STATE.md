@@ -2,38 +2,42 @@
 
 **Mode:** Development
 
-**Active transition:** Development Triage → Specification (Intent → Specification)
+**Active transition:** Specification → Plan
 
-**Active stage:** Specification — AMEND-019 accepted; integration pending. Intent unchanged.
+**Active stage:** Plan — AMEND-019 specification integrated; plan reconciliation pending. Intent unchanged.
 
-**Transition authority:** Human developer, 2026-12-19, accepted the OBS-009 triage disposition and requested publication of the amendment and correction of the catalog. Return to Specification for the accepted specification-level change; this publication does not integrate it or authorize downstream work or unrestricted production writes.
+**Transition authority:** Human developer, 2026-12-19, approved the specification discussion and explicitly requested specification publication and marker advancement to Plan.
 
-**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. No new deployment or contract integration performed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
+**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 specification integrated; no new deployment performed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
 
-**Pending specification change:** For the retained private two-hour upcoming schedule, make defeat/non-appearance row actions durable owner-scoped entry points to a fresh action flow. Preserve fixed snapshot membership/order, existing authorization, identity, occurrence/revision checks, idempotency and bounded mandatory confirmations. Never silently rebind an old intended occurrence to a newer one; specify explicit stale/ambiguous feedback and recovery. Establish actual platform feasibility and specify a low-friction alternative if necessary, without promising unlimited private controls. Reconcile §§3.2, 3.4, A58–A59 and affected criteria. Intent stays unchanged.
+**Pending plan change:** Reconcile AMEND-019 / D25, §§3.2, 3.4 and A63 with the existing plan. Verify platform feasibility, compact control encoding, restart routing and actual iPhone behavior. Preserve existing mutation safeguards and unrelated lists.
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Complete the specification integration only within human-authorized scope, then obtain explicit authorization for Specification → Plan. Carry forward outstanding P08 full commissioning and P09 actual Irina acceptance obligations; do not infer acceptance. Keep direct search disabled unless separately authorized. No automatic restore losing intervening live data.
+**Next transition:** Complete Plan reconciliation, then obtain explicit authorization for Plan → Implementation. Preserve outstanding P08 commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Governing product intent; unchanged |
-| doc/plan.md, source/tests, candidate and prior verification/deployment evidence | Prior downstream work; retain for later reconciliation |
-| OBS-009, accepted amendment records, current specification baseline | Triage evidence and applicable constraints |
+| doc/spec.md, source/tests, candidate and prior verification/deployment evidence | Prior downstream work; retain for later reconciliation |
+| OBS-009, accepted amendment records, current specification | Triage evidence and applicable constraints |
 | METHODOLOGY.md, AGENTS.md | Process and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Specification
+## Outgoing artifacts — READ-WRITE within authorized Plan
 
 | Artifact | Role |
 |---|---|
-| doc/spec.md | Integrate AMEND-019 when explicitly directed; reconcile affected acceptance criteria |
+| doc/plan.md | Reconcile AMEND-019 and affected acceptance criteria within Plan scope |
 | STATE.md, doc/amend/STATE.md | Factual status and propagation; no self-authorized stage transition |
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals when appropriate; accepted numbered decisions remain frozen |
 
-No changes to intent, plan, source, deployment or live catalog under this specification scope. Separate operational authorization remains necessary for future catalog deltas and other gated live actions. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+No changes to intent, specification, source, deployment or live catalog under this Plan scope. Specification integration is complete; plan content has not yet changed. Separate operational authorization remains necessary for future catalog deltas and other gated live actions. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Specification integration outcome — 019, 2026-12-19
+
+Integrated D25, §§3.2, 3.4, 9 and A63 after five discussion passes with the developer. Author self-review checked snapshot semantics, original occurrence eligibility, catalog-only edits, restart, requester isolation and unchanged mutation safeguards. Platform delivery, encoding capacity and actual iPhone behavior remain unverified; no independent review or implementation claimed. Developer authorized transition to Plan.
 
 ## P08 controlled deployment outcome — 2026-12-19
 

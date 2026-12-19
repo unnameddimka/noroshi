@@ -6,7 +6,7 @@ This is the sole current lifecycle register for amendments. Each numbered record
 
 ## Current status
 
-2026-12-19: OBS-009 triaged. 009.2 accepted as 019, returning to Specification with unchanged Intent; integration and all downstream work pending. 009.1 is a separate catalog reconciliation, not an amendment. Concrete zero-delay delta separately approved and applied on 2026-12-19 via validated operator edits: 25 unknown initial delays became known zero; 18 unresolved timers recovered, seven valid timers preserved by the edit, all unrelated definitions and historical data preserved. Verified backup, audit, integrity and restarted service health; see root STATE.md. P08 commissioning and P09 acceptance remain outstanding. See root STATE.md.
+2026-12-19: OBS-009 triaged. 009.2 accepted as 019, Specification integrated with unchanged Intent; Plan authorized, downstream integration pending. 009.1 is a separate catalog reconciliation, not an amendment. Concrete zero-delay delta separately approved and applied on 2026-12-19 via validated operator edits: 25 unknown initial delays became known zero; 18 unresolved timers recovered, seven valid timers preserved by the edit, all unrelated definitions and historical data preserved. Verified backup, audit, integrity and restarted service health; see root STATE.md. P08 commissioning and P09 acceptance remain outstanding. See root STATE.md.
 
 2026-12-19: the controlled P08 upgrade to verified `dca4829` (schema 5) completed. Actual host health, schema migration/backup integrity, preservation of catalog and timers, exactly one pinned V2 panel and command registration confirmed. Coordinated commissioning/P09 remain pending; no catalog changes. OBS-009 pending separate triage. See root STATE.md for deployment evidence.
 
@@ -34,7 +34,7 @@ Review 004 recheck of `dca4829`: REV-012 and REV-013 independently Verified; 816
 | [016 — Schedule and reference views](016-schedule-and-reference-views.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
 | [017 — Compact mobile notifications](017-compact-mobile-notifications.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
 | [018 — Panel replacement without a pin](018-panel-replacement-without-pin.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
-| [019 — Upcoming action lifetime](019-upcoming-action-lifetime.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+| [019 — Upcoming action lifetime](019-upcoming-action-lifetime.md) | Accepted | N/A | Integrated | Pending | Pending | Pending |
 
 P07 started and independently reviewed `ced493b` on 2026-12-19. [Review 004](../review/004-p07-verification-ced493b.md) found two Open implementation defects (REV-012/013) in panel replacement/retirement. Developer authorized publication and return to Implementation for the corrections; no numbered decision or governing contract changed. P07 remains incomplete for 012–018, with independent candidate recheck and A36 rehearsal still required. Preserve previous verified baseline evidence and separate P08/P09 obligations.
 
@@ -82,6 +82,8 @@ Decisions 001–007 were authorized on 2026-12-17; decisions 008–014 on 2026-1
 For 006, ChatGPT independently inspected the single production-code condition change, the repository's successful-delivery copy rule, timestamp comparison, 25 new test cases and successful CI jobs. The A46 delta is consistent with the accepted specification; no new finding was identified in that delta. This is static review and CI-result inspection, not independent test execution or live verification. Claude's full regression (491 unit/integration/contract tests and six container tests) and isolated upgrade/restore remain implementation evidence. See root STATE.md for exact candidate/image identity and test evidence.
 
 For 001–005, preserve the prior independent review and implementation evidence; do not infer full P07 passage from a corrected finding or green CI. Historical pending P07 statements above are superseded by Review 003, including complete acceptance traceability and the isolated independent upgrade/rollback drill. Remaining shared checks include live Discord smoke and target commissioning during P08. User acceptance remains pending.
+
+| 019 | Specification D25, §§3.2, 3.4, 9, A63; developer-approved discussion and author self-review, 2026-12-19 | Pending; platform feasibility and actual iPhone evidence outstanding |
 
 ## Register maintenance
 
