@@ -85,8 +85,8 @@ Every command has a Japanese and an English name. Both are always available, wha
 | `/討伐` `ボス` [`討伐時刻`] | `/defeat` `boss` [`defeat_time`] | Everyone |
 | `/時刻修正` `ボス` `出現予定` | `/correct` `boss` `appearance_time` | Everyone |
 | `/未出現` `ボス` | `/missed` `boss` | Everyone |
-| `/登録` `名前` `リスポーン時間` `出現予定` [`討伐待機秒数`] [`初回出現時間`] [`リセット対象`] | `/add` `name` `respawn_hours` `appearance_time` [`defeat_delay_seconds`] [`initial_delay_hours`] [`maintenance_included`] | Administrators |
-| `/編集` `ボス` [`名前`] [`リスポーン時間`] [`討伐待機秒数`] [`デフォルトに戻す`] [`初回出現時間`] [`初回時間を未設定に`] [`リセット対象`] | `/edit` `boss` [`name`] [`respawn_hours`] [`defeat_delay_seconds`] [`reset_delay`] [`initial_delay_hours`] [`clear_initial_delay`] [`maintenance_included`] | Administrators |
+| `/登録` `名前` `リスポーン時間` `出現予定` [`討伐待機秒数`] [`初回出現時間`] [`リセット対象`] [`通常出現確率`] | `/add` `name` `respawn_hours` `appearance_time` [`defeat_delay_seconds`] [`initial_delay_hours`] [`maintenance_included`] [`appearance_probability_percent`] | Administrators |
+| `/編集` `ボス` [`名前`] [`リスポーン時間`] [`討伐待機秒数`] [`デフォルトに戻す`] [`初回出現時間`] [`初回時間を未設定に`] [`リセット対象`] [`通常出現確率`] [`出現確率を未設定に`] | `/edit` `boss` [`name`] [`respawn_hours`] [`defeat_delay_seconds`] [`reset_delay`] [`initial_delay_hours`] [`clear_initial_delay`] [`maintenance_included`] [`appearance_probability_percent`] [`clear_appearance_probability`] | Administrators |
 | `/削除` `ボス` | `/remove` `boss` | Administrators |
 | `/通知先` `チャンネル` | `/channel` `channel` | Administrators |
 | `/通知ロール` [`ロール`] | `/role` [`role`] | Administrators |
@@ -94,19 +94,21 @@ Every command has a Japanese and an English name. Both are always available, wha
 | `/リセット` `メンテ終了日時` | `/reset` `maintenance_end` | Administrators |
 | `/ヘルプ` | `/help` | Everyone |
 
-Times are Japan time, as `21:30` or `2026-12-31 21:30`. `/missed` means that the boss did not appear, not that the group missed it: it pauses the timer and the alerts of that boss until a defeat or a new time is entered.
+Times are Japan time, as `21:30`, `2130`, `2026-12-31 21:30` or `2026-12-31 2130`; without the colon exactly four digits are needed. The maintenance end always needs the date.
+
+`/next` shows the bosses expected within two hours from the moment it was opened. `/list` is ordered by name. Both, and the panel's 全予定 and 一覧 buttons, open a private view that works for 15 minutes and is forgotten on restart; members simply open it again. `/missed` means that the boss did not appear, not that the group missed it: it pauses the timer and the alerts of that boss until a defeat or a new time is entered.
 
 `/reset` (also the panel button メンテナンスリセット) takes the actual end of a game maintenance with its full date, never in the future. After a preview and a confirmation, every included boss gets the first estimate "maintenance end + initial delay" in one step. An initial delay of 0 is valid. A boss without a known initial delay shows 初回出現時刻未設定 and gets no alerts until a defeat, a correction or its initial delay is entered. Excluded bosses, and bosses with a defeat reported after the maintenance end, stay unchanged. Repeating the same end changes nothing, and an end before the last applied one is refused.
 
 ### Catalog reconciliation
 
-Boss data (names, intervals, initial delays, inclusion in resets) is changed only through the administrator commands; there is no import and no direct database editing. For a one-off reconciliation against an external source, such as an official timing table:
+Boss data (names, intervals, initial delays, inclusion in resets, ordinary appearance probabilities) is changed only through the administrator commands; there is no import and no direct database editing. For a one-off reconciliation against an external source, such as an official timing table:
 
 1. Agree on the source, its date and the game server. Do the comparison in a protected place, not in this repository or in CI.
-2. Compare the current state, from `/list` and each boss's card in the panel, per boss and per field. A dash or a missing value in the source means unknown, never 0.
+2. Compare the current state, from `/list` and each boss's card in the panel, per boss and per field. A dash or a missing value in the source means unknown, never 0. This holds for initial delays and probabilities alike: 0 is a real value, an unset one is unknown, and neither is guessed from other bosses.
 3. Write the delta as a reviewable list: boss, field, current value, proposed value, source and reason. Mark explicitly what stays unchanged or unknown, and keep better confirmed local values.
 4. Have the delta approved. Then take and check a backup (section 6).
-5. Apply only the approved changes, one boss at a time, with `/edit` (and `/add` or `/remove` for agreed roster changes). Changing an interval, initial delay or inclusion does not move a running timer; only the next reset uses initial delay and inclusion.
+5. Apply only the approved changes, one boss at a time, with `/edit` (and `/add` or `/remove` for agreed roster changes). Changing an interval, initial delay or inclusion does not move a running timer; only the next reset uses initial delay and inclusion. A probability is a whole percentage that is only displayed; setting or clearing it changes no timer and no alert. A source with fractions needs a decision before it is entered; the bot does not round.
 6. Check the result against the delta with `/list` and the cards. Do not run `/reset` only because data changed.
 
 If anything differs from the expected starting state, stop and ask before continuing. Every change is in the audit history; to undo one, apply the previous value the same way.
@@ -171,7 +173,8 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 | `another Noroshi process is using this database` | A second container uses the same volume. Stop one |
 | `setup problem` | Missing channel, role or permission. Fix it in Discord; no restart needed |
 | Alerts arrive without a mention | The role cannot be mentioned, see section 2 |
-| Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` or `/panel` again. Commands and alerts work meanwhile |
+| Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` or `/panel` again. Commands and alerts work meanwhile. `dashboard_problem` is `pin` if only pinning fails |
+| Two pinned panels | Only one is active; the buttons of the other answer that it is no longer used. See "The panel after an update or rollback" in section 7 |
 | `temporary message not deleted` | Discord refused to delete an old result in the panel channel or was not reachable. The bot keeps trying. If the log shows `http_403`, let the bot see that channel again |
 | `the database file system does not support WAL mode` | `/data` is on a network file system. Use a local volume |
 | `backup failed` | Usually ownership or free space of the backup directory |
@@ -223,6 +226,24 @@ docker compose exec noroshi rm /data/drill.sqlite3
 To roll back, set the previous digest and run `docker compose up --detach`. If the log then says that the database schema is newer than the application, the update had changed the database: restore the `pre-migration` backup with the previous image.
 
 The release with maintenance reset and direct search adds database migrations 3 and 4. They keep all bosses, timers, alerts and history; existing bosses become included in resets with an unknown initial delay. Images before this release refuse the migrated database, so a rollback past it needs the `pre-migration` backup, and anything recorded after the update is lost.
+
+The release with appearance probabilities adds database migration 5 (schema 5). It adds one empty column: every boss starts with an unknown probability and nothing else changes. The same rule applies: an image with schema 4 refuses the migrated database and logs that the schema is newer. **Rolling back means restoring the `pre-migration` backup, which loses every defeat, correction, setting and probability recorded since the update.** Decide on a rollback early, write down what was reported meanwhile and enter it again afterwards. If keeping the newer data matters more, leave the new image stopped or running as it is and ask for a fix instead. Never edit the schema version or the tables by hand.
+
+### The panel after an update or rollback
+
+The release with a button per boss uses another message format (Components V2) than the releases before it. Discord cannot convert such a message back, so the bot changes the format with a new message:
+
+- **Update.** At the first refresh the bot posts the new panel in the same channel, pins it and only then makes it the active one. The old message keeps working until that moment and is deleted right afterwards. Nothing has to be done. Channels, roles, timers and alerts are not touched.
+- **Interrupted update.** If Discord or the bot fails on the way, the old panel stays active and the next refresh (about a minute later, or after a restart) continues with the message that was already posted. The bot recognizes it by its own authorship and the panel number in its buttons, searches only the pins and the latest 100 messages of the panel channel, and touches nothing else there.
+- **Missing permission.** If the bot may not post, the old panel stays and administrators get one notice in the notification channel. If it may post but not pin, the new panel becomes active without a pin, with the same notice; after the permission is granted it is pinned at the next refresh. Slash commands work throughout.
+- **Rollback.** With the restored backup the older release looks for its own panel. That message was deleted, so it posts and pins a new one by itself. If it does not, use `/パネル` or `/panel`. The newer panel stays in the channel, but its buttons only answer that it is no longer used: unpin or delete that one message by hand, after comparing it with the panel that works.
+- **Update again.** If the newer panel was left in place, the bot takes it over instead of posting another one.
+
+After each of these, check that exactly one panel is pinned and that 操作 in one row opens the right boss.
+
+### Checks on a phone
+
+Text and buttons are laid out by the Discord app, so a check on a computer is not enough. On an iPhone, with the people involved: the pinned panel and its buttons, `/next` and `/list` including page changes, one boss opened from a row, and the preview of a real alert on the lock screen. How much of an alert a preview shows is decided by Discord, iOS and the user's settings. Keep the evidence outside this repository.
 
 Never use `docker compose down --volumes` and never delete the volume `noroshi_data`: it holds all timers and settings.
 
@@ -379,9 +400,10 @@ The audit does not replace the restart policy.
 
 - Discord and the database cannot be updated in one step. If the process is killed between sending an alert and recording it, that alert can arrive twice. Normal restarts do not cause this.
 - After an outage that covers the whole five-minute window, the missed alert is not sent late.
-- A restart expires open confirmations (valid for 120 seconds). The player simply starts again; panel buttons and time dialogs keep working.
+- A restart expires open confirmations (valid for 120 seconds). The player simply starts again; panel buttons and time dialogs keep working. Private schedule and list pages (valid for 15 minutes) also expire on restart; buttons of cards that were opened from them do not.
 - Results of defeats, time corrections and non-appearance reports in the panel channel disappear after five minutes (`NOROSHI_PANEL_FEEDBACK_SECONDS`) so that the panel stays visible. Everything else remains: alerts, administrator notices and results, the panel itself, messages of other people, and all messages in other channels. The history in the database is not affected.
 - A deletion that is due while the bot or Discord is down happens afterwards, also after the panel has moved. Failed deletions are repeated after 30 seconds at first and then ever more rarely, at least once an hour, until the message is gone. If the process is killed between posting a result and recording it, that message stays; delete it by hand.
+- The panel shows about ten bosses, because Discord allows 40 components in one message and every row with a button takes three. The remaining bosses are counted on the panel and listed completely under 全予定.
 - A maintenance reset cannot recall an alert that is already being sent for a boss it changes. Defeats before a boss's last reset are refused. A reset does not undo itself; correct individual bosses afterwards.
 - Direct search: a reply and its buttons are valid for 120 seconds and expire on restart or when the panel moves; the member then types the name again. A name message is deleted only after its author opened the boss, and only if it is still the same unedited, unpinned message in the current panel channel. Discord has no conditional deletion, so an edit or pin in the moment between the final check and the deletion cannot be excluded. Name messages that were not opened stay.
 
