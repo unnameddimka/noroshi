@@ -95,3 +95,34 @@ async def test_admin_relocation_deleted_before_pin(bot: Bot, old: int):
 | REV-013 | Medium | Open |
 
 Claude may implement the scoped corrections, add tests and reconcile affected operational guidance within Implementation. Record per-finding response, evidence, exact corrected source and immutable published image/digest, and regression/CI results. Return to independent P07 verification only on the developer's subsequent explicit authorization. The reviewer alone marks findings Verified. Neither a green CI nor completion of the corrections authorizes deployment.
+
+## Implementer response — 2026-12-19
+
+Both findings are accepted and marked **Fixed** by the implementer (Claude); none is disputed. Both reproductions above were run unchanged on the code of `ced493b` first and failed as described. The independent findings and their status above are left as written; only the reviewer marks them Verified.
+
+**Corrected candidate:** `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d` (linux/amd64 and linux/arm64, schema 5), CI [50478234972](https://github.com/unnameddimka/noroshi/actions/runs/50478234972). It replaces `ced493b`.
+
+### REV-012 — Fixed in `dca4829`
+
+Recording a copy of the panel for deletion is now final. The recorded deletion in the database is the durable mark, so it also covers a restart, a postponed attempt and a worker that has already read the record.
+
+- `Dashboard._unfinished` no longer returns a message that is recorded for deletion. The records are read before Discord is searched: a record disappears only after Discord confirmed that the message is gone, and records for panel copies are made only under the lock that the switch holds.
+- `Tracker.replace_dashboard_message` and `set_dashboard` refuse, in the transaction of the switch, a message that is recorded for deletion.
+- `Tracker.retire_panel_copy` records a copy and, in the same transaction, refuses the active panel.
+- Found while correcting it: a copy discarded after a failed command or a lost switch was deleted directly, without a record. If that deletion failed or its answer was lost, the same race was possible. These copies are now recorded first. The same path could delete a panel that the database had just activated when the bot was shut down at that moment; it now leaves the active panel alone.
+
+Cleanup stays limited to exactly recorded messages of the bot. The pin-refusal classification, permissions, timers and other messages are not affected.
+
+### REV-013 — Fixed in `dca4829`
+
+`Dashboard.relocate` stops if Discord answers the pin with Unknown Message (10008) or Unknown Channel (10003). Canonical message, channel, generation and audit stay unchanged and the old panel is neither edited nor unpinned. The administrator is told that the new panel was deleted, that nothing was switched and that the command can be used again. The refusal is raised as `PanelGoneError`, so the reproduction above now ends with that exception instead of a normal return. An existing replacement whose pin fails for any other reason is still activated with the warning (018, point 3).
+
+### Evidence
+
+- New `tests/contract/test_panel_copies.py`, 42 cases with the real cleanup worker: a recorded, a postponed and an already sent deletion; automatic refresh, `/パネル` and `/panel`; with and without a restart; repeated pin failures; a failed command; shutdown during activation; the refusal by the database. For REV-013: both commands, same and other channel, first panel, deleted channel, and every other pin failure through both commands as a control.
+- On the code of `ced493b` 26 of them fail. Seven of these name a text or method that did not exist there, so they prove less than the reviewer's reproduction; the 16 others that pass there are the controls for unchanged behavior.
+- In the first reproduction the panel after the switch is now a new message, not `first`, as foreseen above; the new cases assert that it exists, is pinned and works after the worker ran, and that only the recorded copy is gone.
+- 816 tests pass locally, in CI and on SQLite 3.46.1; formatting, lint and types are clean. Six container tests pass on the published digest.
+- Isolated drill with the published images: deployed image → candidate → refusal by the deployed image → restored pre-migration backup → candidate; data and integrity unchanged. Panel rehearsal in both directions with the code of `47efe6b` and simulated Discord passed. This is the implementer's evidence and does not replace the independent rehearsal.
+- `doc/operations.md` describes both cases. The user guides are not affected. No schema, dependency or configuration change.
+- CI of the commit that published this review failed, because Ruff also formats Python samples in Markdown. Ruff now formats code files only; the samples above are unchanged.
