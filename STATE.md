@@ -4,13 +4,13 @@
 
 **Active transition:** Intent → Specification (resumed after Development Triage of OBS-007)
 
-**Active stage:** Specification — discussion and reconciliation of Amendments 012–017 pending (016 partially supersedes 012).
+**Active stage:** Specification — authorized bilingual reconciliation of Amendments 012–017 complete (016 partially supersedes 012); ready for human decision on the next transition.
 
-**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. On 2026-12-19 the developer accepted Amendments 015–017 at Development Triage of OBS-007 and directed publication and resumption of Specification without changing Intent. Discuss specification choices before editing the bilingual specification on separate explicit instruction; Plan and later outputs remain protected.
+**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. On 2026-12-19 the developer accepted Amendments 015–017 at Development Triage of OBS-007 and directed publication and resumption of Specification without changing Intent. After specification discussion, the developer explicitly instructed writing and pushing the reconciled bilingual specification on 2026-12-19. Plan and later outputs remain protected.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified. P07 applicable non-live verification and independent A36 drill passed for this release; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Amendment 013 is integrated in the bilingual intent. The new accepted changes are not integrated in Specification, implemented or deployed.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified. P07 applicable non-live verification and independent A36 drill passed for this release; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Amendment 013 is integrated in the bilingual intent. The accepted 012–017 are integrated in both specifications, not integrated in Plan, implemented, independently verified or deployed.
 
-**Next transition:** Specification → Plan after bilingual integration of 012–017 (with 016 partially superseding 012), resolution of any material specification questions and explicit human authorization. Preserve the remaining applicable P08/P09 obligations.
+**Next transition:** Specification → Plan only on explicit human authorization. The bilingual reconciliation is complete; no material specification question remains known. Preserve the remaining applicable P08/P09 obligations.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -23,19 +23,29 @@
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and evidence to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — Specification reconciliation pending
+## Outgoing artifacts — Specification reconciliation complete
 
 | Artifact | Role |
 |---|---|
-| doc/spec.md, doc/ja/spec.md | Reconcile 012–017, honoring the partial supersession in 016, with the current intent after discussion and explicit authorization to edit |
+| doc/spec.md, doc/ja/spec.md | Completed reconciliation of 012–017 with the current intent, honoring partial supersession in 016 |
 | STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual stage and propagation status |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-The earlier triage authorized publication of decisions and the return stage. The subsequent explicit instruction authorized the now-completed intent integration and this transition to Specification. The latest OBS-007 triage authorized publication of 015–017 and resumption at this same stage, not changes to the intent or specification itself. No specification edit, plan/code change, catalog application, change to Discord permissions or running service is authorized by the transition alone.
+The earlier triage authorized publication of decisions and the return stage. The subsequent explicit instruction authorized the now-completed intent integration and this transition to Specification. The latest OBS-007 triage authorized publication of 015–017 and resumption at this same stage. The separate subsequent human instruction authorized this specification edit and publication, not a plan/code change, catalog application, change to Discord permissions or running service.
+
+## Specification integration outcome — 2026-12-19
+
+The developer instructed writing and pushing the discussed specification after confirming no further product questions. Integrated 012–017 directly in the English and Japanese governing specifications (specification blobs `66d693007d9b3544e93a06f45c42d19c5e8ade71` (EN), `2ddac6c0b94c046eaddac26cf53b03396c002003` (JA)). 016's two-hour /next and name-ordered /list replace the superseded parts of 012; the original amendment records remain frozen. See the [amendment register](doc/amend/STATE.md) for section/criterion traceability.
+
+- Three compact views; dated JST schedule, nearest highlight, full name-ordered reference, direct per-row personal action entry points using supported Components V2 Section/Button; retain all-boss access, 25-suggestion explanation, existing search and safety. Account for V2 resource limits and format-incompatible dashboard upgrade/rollback.
+- Optional integer ordinary appearance probability (including 0), NULL unknown, admin set/clear; display only applicable known probability on appearance rows/warnings. Initial/manual/first post-maintenance estimates do not establish ordinary applicability. Keep known catalog value distinctly labeled in reference/card; separate source-aware catalog proposal and approval. No probability effect on timer or warning logic.
+- Strict HHMM and HH:MM in short/full input; maintenance still requires explicit full date; unchanged timestamp and confirmation rules.
+- Boss-first mobile warning with actual remaining time, known applicable probability and compact uncertainty marker with legend, full JST/server and optional role in details; actual iPhone rendering/interaction and notification preview evidence required. A01–A55 retained with reconciled expected results where affected; A56–A62 added.
+- Author self-review: checked all six accepted amendment scopes, superseded clauses, bilingual section/decision/acceptance identifiers (23 decisions, 62 criteria, 13 logical slash commands), input/permission and notification boundaries. No independent review, implementation tests or live verification performed for this specification; no new blocker or amendment identified. Carry forward OBS-007.1 and OBS-007.6 clarifications, source-aware probability catalog review, prior P08/P09 obligations, and applicable fresh verification for the eventual candidate. No live data/configuration/deployment change performed.
 
 ## Development Triage of OBS-007 during Specification — 2026-12-19
 
-The developer accepted three new Specification-level amendments. Intent is unchanged. Reconcile all pending 012–017 in the same Specification pass; no intermediate implementation of the superseded provisions.
+The developer accepted three new Specification-level amendments. Intent is unchanged. At triage, directed reconciliation of all pending 012–017 in the same Specification pass (now complete); no intermediate implementation of the superseded provisions.
 
 - [015 — Compact numeric time input](doc/amend/015-compact-time-input.md), accepted (007.3): accept four-digit HHMM in addition to HH:MM for applicable manual times, retain strict validation, JST interpretation, existing mutation/confirmation semantics and explicit full maintenance date. Earliest affected stage Specification.
 - [016 — Schedule and reference views](doc/amend/016-schedule-and-reference-views.md), accepted (007.4–5): pinned panel stays chronological with row actions; /next shows the next two hours; /list becomes a full alphabetical/name-ordered reference with ordinary respawn intervals and access to estimates/status/actions. Partially supersedes 012's nearest-only /next, chronological /list, exclusion of a two-hour view and interval-display restriction for the new reference list; the frozen 012 remains unchanged and its unaffected requirements apply. No configurable horizon or additional /boss command. Preserve name refinement and all-boss access under the native 25-option autocomplete constraint. Earliest affected stage Specification.
@@ -45,7 +55,7 @@ The developer accepted three new Specification-level amendments. Intent is uncha
 - OBS-007.4: native 25-suggestion limit is consistent with the existing contract; improve full-list access and name refinement under 016/014, not a defect or promise of 50 native suggestions.
 - OBS-007.6: possible catalog correction under the existing zero-versus-unknown model. Ask Irina to confirm that each of the 25 currently unknown initial delays is really zero (identify exceptions). The count alone is not evidence; no assumed zero, global reset, algorithm change or live/catalog write is authorized. If confirmed, prepare an explicit authorized targeted data correction using existing validated operations and preserve ordinary intervals and valid timers. Carry this clarification forward independently of specification reconciliation.
 
-No new Research authorized. The earlier 013 intent integration stands. Update the current specification only when explicitly instructed; the deployed baseline and uncompleted P08/P09 evidence obligations remain unchanged.
+No new Research authorized. The earlier 013 intent integration stands. The subsequent explicitly authorized specification integration is recorded above; the deployed baseline and uncompleted P08/P09 evidence obligations remain unchanged.
 
 ## Development Triage during P08 — 2026-12-18
 
@@ -58,7 +68,7 @@ No further Research cycles accepted. The highest affected level was Intent becau
 
 ## Intent integration outcome — 2026-12-18
 
-The developer explicitly authorized the discussed 013 integration and transition to Specification. Integrated the new player planning need directly in §§1, 3, 4.1, 6 and 7 of both intent versions: sourced optional game-defined appearance probability, distinct from timer uncertainty; unknown values omitted from the compact overview and never guessed; administrator maintenance; informational only, with no change to scheduling, warnings, provisional progression or non-appearance handling. Automatic acquisition and numerical probability calculation/prediction remain out of scope. The representation and applicability of ordinary versus initial post-maintenance probabilities, compact presentation, and row actions remain Specification decisions. Author self-review checked all accepted points and bilingual semantic/section parity; independent document review is not claimed. No new amendment or blocker at Intent. Neither the specification nor the running service or catalog has changed.
+The developer explicitly authorized the discussed 013 integration and transition to Specification. Integrated the new player planning need directly in §§1, 3, 4.1, 6 and 7 of both intent versions: sourced optional game-defined appearance probability, distinct from timer uncertainty; unknown values omitted from the compact overview and never guessed; administrator maintenance; informational only, with no change to scheduling, warnings, provisional progression or non-appearance handling. Automatic acquisition and numerical probability calculation/prediction remain out of scope. The representation and applicability of ordinary versus initial post-maintenance probabilities, compact presentation, and row actions were deferred to Specification and are now resolved as recorded above. Author self-review checked all accepted points and bilingual semantic/section parity; independent document review is not claimed. No new amendment or blocker at Intent. At that Intent integration the specification, running service and catalog had not changed.
 
 ## Current operational and commissioning boundary
 
