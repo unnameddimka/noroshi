@@ -2,15 +2,15 @@
 
 **Mode:** Development
 
-**Active transition:** Specification → Plan
+**Active transition:** Plan → Implementation
 
-**Active stage:** Plan — [Amendment 018](doc/amend/018-panel-replacement-without-pin.md) integrated as package R15; awaiting authorization to proceed to Implementation.
+**Active stage:** Implementation — R15, the correction of [Amendment 018](doc/amend/018-panel-replacement-without-pin.md), completing the combined release candidate R11–R15.
 
-**Transition authority:** Human developer, 2026-12-19: accepted the disposition of OBS-008 as Amendment 018, instructed integrating it into the specification, then authorized the Plan stage and integrating it into the plan and pushing. Code, tests, guides and later outputs remain protected.
+**Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R15" after the integration of 018 into specification and plan.
 
 **Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; R11–R14 are implemented as one release candidate `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d`, schema 5; it is not independently verified or deployed and needs the 018 correction before P07. See Implementation outcome below.
 
-**Next transition:** Plan → Implementation of R15 on explicit human authorization, with a new combined candidate; then Implementation → Verification (P07) on that candidate, separately authorized. P07 must not start on `2333536`. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** Implementation → Verification (P07) only on explicit human authorization, after the corrected candidate and its evidence are recorded. P07 must not start on `2333536`. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 **Pending correction (blocks P07):** if Discord explicitly refuses to pin a replacement panel, because the permission is missing or the channel's pin list is full, the new panel becomes canonical nevertheless, degraded, with a notice to administrators and continued pin attempts. After any other pin failure a still working old panel stays canonical. `/パネル` is unchanged. P08 passes only with the canonical panel actually pinned. Specification and plan say this; the code does not yet (R15).
 
@@ -21,20 +21,21 @@
 | doc/intent.md, doc/ja/intent.md | Current governing product intent, unchanged by 018 |
 | OBS-008, English and Japanese; doc/amend/018-panel-replacement-without-pin.md | Observation and frozen accepted decision |
 | doc/spec.md | Governing specification, incorporating 012–018 |
-| Guides, code and tests | Downstream baseline, not current write scope |
+| doc/plan.md | Remaining work; R15 defines this stage |
 | Candidate `2333536` and its evidence below | Completed R11–R14 work to retain |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — Plan integration complete
+## Outgoing artifacts — READ-WRITE within authorized Implementation work
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md | 018 integrated (English only) |
-| STATE.md, doc/amend/STATE.md | Factual stage and propagation status (English only) |
+| Source and tests | R15 |
+| doc/operations.md | Technical operator guide, English only |
+| STATE.md, doc/amend/STATE.md | Factual progress, evidence, exact candidate/image, blockers (English only) |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-The current authorization covers the plan and the markers, not changing intent, specification, guides, code or tests, starting P07 or changing the running service. Claude does not mark its own work Verified.
+Do not edit intent, specification, plan, frozen amendment records, methodology or project rules, start P07 or change the running service. Claude does not mark its own work Verified.
 
 ## Plan integration outcome — 018, 2026-12-19
 
