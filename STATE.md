@@ -2,15 +2,15 @@
 
 **Mode:** Development
 
-**Active transition:** Specification → Plan (after authorized Specification reconciliation of 012–017)
+**Active transition:** Plan → Implementation
 
-**Active stage:** Plan — authorized reconciliation and remaining-work plan R11–R14 complete; ready for human decision on Implementation transition.
+**Active stage:** Implementation — R11–R14 as internal packages of one release candidate.
 
-**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. On 2026-12-19 the developer accepted 015–017 at Development Triage of OBS-007 and resumed Specification without changing Intent; separately instructed writing/pushing the reconciled specification. After discussion of the remaining-work plan and confirmation of no blocking questions, the developer explicitly instructed writing the plan on 2026-12-19. This authorizes Specification → Plan and the plan/marker publication, not Implementation or live activity. The developer subsequently explicitly instructed the documentation-language policy change on 2026-12-19 and its publication; only the language-policy reconciliation is authorized by that instruction.
+**Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R11–R14" after the implementer's review of the plan and the answers recorded under Implementation decisions below.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Amendment 013 is integrated in both intent versions. Accepted 012–017 are integrated in the governing specification and plan (the prior Japanese translations are frozen historical copies), not implemented, independently verified or deployed. No new implementation, live or catalog write was performed in this Plan stage.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; their implementation (R11–R14) is in progress, not independently verified or deployed.
 
-**Next transition:** Plan → Implementation only on explicit human authorization. No known material Plan blocker; preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate.
+**Next transition:** Implementation → Verification (P07) only on explicit human authorization, after the candidate and its evidence are recorded. Preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -18,20 +18,32 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current governing product intent |
 | doc/spec.md | Current governing English-only specification, incorporating 012–017 |
+| doc/plan.md | Remaining work; R11–R14 define this stage |
 | OBS-005–007, English and Japanese; doc/amend/012-* through 017-* (English) | Observations and frozen accepted decisions |
-| Deployed baseline source, tests, guides and CI assets | Existing implementation/evidence; inspect only during Plan |
-| Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Completed work to retain |
+| Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — Plan reconciliation complete
+## Outgoing artifacts — READ-WRITE within authorized Implementation work
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md | Integrated English-only remaining work R11–R14, P07/P08/P09, traceability A01–A62, CI/operational boundaries |
-| STATE.md, doc/amend/STATE.md | Factual stage and propagation status (English only) |
+| Source, tests, migrations, configuration and packaging | R11–R14 |
+| doc/user-guide.md, doc/ja/user-guide.md | User guide, both languages in the same commit |
+| doc/operations.md | Technical operator guide, English only |
+| STATE.md, doc/amend/STATE.md | Factual progress, evidence, exact candidate/image, blockers (English only) |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-No source/test/guide/CI edits, implementation, image selection/deployment, catalog application, Discord permission change, infrastructure change or research is authorized by this stage. The previous completed Specification and governing documents remain protected. R11–R14 would be internal implementation packages only after a separate human instruction for that transition.
+Do not edit intent, specification, plan, frozen amendment records, methodology or project rules. Claude does not mark its own work Verified, pass the P07 gate, change the stage or deploy.
+
+## Implementation decisions — 2026-12-19
+
+Answered by the human developer before the start of R11–R14; details the specification and plan leave open:
+
+- **Pinned panel rows:** a button on every row and the limit of 40 components leave about ten rows. Up to two go to bosses awaiting a report, the others to the nearest upcoming ones; suspended and unresolved bosses get rows only if space is left, otherwise they are counted.
+- **Private schedule and reference pages** work for 15 minutes after they were opened, then ask the player to reopen them. Pending confirmations keep 120 seconds; the pinned panel's own controls do not expire.
+- **Refused pin permission:** the replacement panel is pinned before the switch as planned; if Discord refuses the pin, the new panel is activated nevertheless and marked degraded, with the existing notice to administrators. This narrows the plan's "pinned before the canonical generation switch" for that one failure and follows specification §3.2 (degraded dashboard, continue).
+
+Implementer's reading, stated before the start without objection: input typed with a Japanese IME is folded to ASCII before the strict HHMM / HH:MM check, as existing input already is.
 
 ## Documentation language policy — 2026-12-19 (effective immediately)
 
