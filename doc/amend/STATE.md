@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-19.
 
-This is the sole current lifecycle register for amendments. Each numbered record preserves the problem, rationale, decision, affected scope and alternatives; it is not a progress log. The register records decision, per-stage propagation, evidence and pending work. The root [STATE.md](../../STATE.md) governs the current project stage, authorization and blockers, not individual amendment histories. The active intent, specification and plan remain the authoritative product contracts.
+This is the sole current lifecycle register for amendments. Each numbered record preserves the problem, rationale, decision, affected scope and alternatives; it is not a progress log. The register records decision, per-stage propagation, evidence and pending work. The root [STATE.md](../../STATE.md) governs the current project stage, authorization and blockers, not individual amendment histories. The active intent, specification and plan remain the authoritative product contracts. Effective 2026-12-19 the developer instructed English-only amendment decisions and register under AGENTS.md; `doc/ja/amend/` is frozen historical evidence, not a current register or required input. Earlier bilingual integration references below remain historical evidence.
 
 ## Current status
 

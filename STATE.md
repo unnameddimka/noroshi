@@ -4,11 +4,11 @@
 
 **Active transition:** Specification → Plan (after authorized Specification reconciliation of 012–017)
 
-**Active stage:** Plan — authorized bilingual reconciliation and remaining-work plan R11–R14 complete; ready for human decision on Implementation transition.
+**Active stage:** Plan — authorized reconciliation and remaining-work plan R11–R14 complete; ready for human decision on Implementation transition.
 
-**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. On 2026-12-19 the developer accepted 015–017 at Development Triage of OBS-007 and resumed Specification without changing Intent; separately instructed writing/pushing the reconciled specification. After discussion of the remaining-work plan and confirmation of no blocking questions, the developer explicitly instructed writing the plan on 2026-12-19. This authorizes Specification → Plan and the plan/marker publication, not Implementation or live activity.
+**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. On 2026-12-19 the developer accepted 015–017 at Development Triage of OBS-007 and resumed Specification without changing Intent; separately instructed writing/pushing the reconciled specification. After discussion of the remaining-work plan and confirmation of no blocking questions, the developer explicitly instructed writing the plan on 2026-12-19. This authorizes Specification → Plan and the plan/marker publication, not Implementation or live activity. The developer subsequently explicitly instructed the documentation-language policy change on 2026-12-19 and its publication; only the language-policy reconciliation is authorized by that instruction.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Amendment 013 is integrated in both intent versions. Accepted 012–017 are integrated in both specifications and plans, not implemented, independently verified or deployed. No new implementation, live or catalog write was performed in this Plan stage.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Amendment 013 is integrated in both intent versions. Accepted 012–017 are integrated in the governing specification and plan (the prior Japanese translations are frozen historical copies), not implemented, independently verified or deployed. No new implementation, live or catalog write was performed in this Plan stage.
 
 **Next transition:** Plan → Implementation only on explicit human authorization. No known material Plan blocker; preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate.
 
@@ -17,8 +17,8 @@
 | Artifact | Role |
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current governing product intent |
-| doc/spec.md, doc/ja/spec.md | Current governing specification, incorporating 012–017 |
-| OBS-005–007, English and Japanese; doc/amend/012-* through 017-* with Japanese counterparts | Observations and frozen accepted decisions |
+| doc/spec.md | Current governing English-only specification, incorporating 012–017 |
+| OBS-005–007, English and Japanese; doc/amend/012-* through 017-* (English) | Observations and frozen accepted decisions |
 | Deployed baseline source, tests, guides and CI assets | Existing implementation/evidence; inspect only during Plan |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
@@ -27,11 +27,17 @@
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md, doc/ja/plan.md | Integrated remaining work R11–R14, P07/P08/P09, traceability A01–A62, CI/operational boundaries |
-| STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual stage and propagation status |
+| doc/plan.md | Integrated English-only remaining work R11–R14, P07/P08/P09, traceability A01–A62, CI/operational boundaries |
+| STATE.md, doc/amend/STATE.md | Factual stage and propagation status (English only) |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
 No source/test/guide/CI edits, implementation, image selection/deployment, catalog application, Discord permission change, infrastructure change or research is authorized by this stage. The previous completed Specification and governing documents remain protected. R11–R14 would be internal implementation packages only after a separate human instruction for that transition.
+
+## Documentation language policy — 2026-12-19 (effective immediately)
+
+The human developer explicitly limited maintained Japanese translations to Intent, Observation and user-facing documentation to reduce token/maintenance cost. Adopted in AGENTS.md, with language-policy-only reconciliation of the English specification, plan and current process/register markers. User-facing Japanese behavior and English command aliases are unchanged. Technical operator guides, specification, plan, amendments, review, verification and process documents are English-only. Research Intent and Observation are included in the translation requirement; other Research documentation is English-only.
+
+Existing now out-of-scope Japanese files are frozen historical copies as of the preceding plan commit `46cb0038975bb6eb1f09cddd0c71360633509c3f`. No routine loading or synchronization of those copies, no deletion/rewrite of frozen history; only English files govern current technical work. Historical evidence references below retain the previous revisions, as they were produced under the previous policy. This is an explicitly authorized process-rule change, **not** a product amendment or a lifecycle transition. Plan remains complete; Implementation still requires explicit authorization. No implementation or live action performed.
 
 ## Plan integration outcome — 2026-12-19
 
@@ -40,7 +46,7 @@ The human developer explicitly instructed writing the discussed plan after confi
 - R11: nullable checked ordinary game probability migration/admin set-clear, source applicability projection and preservation of schema-4 timers, delivery/audit/settings; no production data.
 - R12: three mobile views/row controls and private pagination; retain direct search and action safety; V2 layout budget and recoverable legacy/V2 canonical panel replacement in both directions.
 - R13: HHMM and HH:MM full/short parsing including full maintenance date; boss-first actual remaining-time warning, source-aware probability/uncertainty and unchanged eligibility/dedup/roles.
-- R14: bilingual user/operations guides, integrated regression, migration/rollback and panel-format rehearsal, one combined reviewed-ready candidate via existing CI/GHCR.
+- R14: user guides (EN/JA) and technical operations guide (EN only under the subsequent language-policy decision), integrated regression, migration/rollback and panel-format rehearsal, one combined reviewed-ready candidate via existing CI/GHCR.
 - P07: fresh independent delta/acceptance mapping A01–A62, exact candidate and applicable image/schema/format verification, retain unaffected evidence. P08: separately authorized upgrade and remaining live/target commissioning, actual iPhone preview/mobile row checks, safe synthetic reset, direct search opt-in/least privilege; P09 actual Irina acceptance. Separate source-aware probability delta proposal and approval, OBS-007.6 per-boss zero confirmation and OBS-007.1 clarification are retained; do not reapply 011 or guess values.
 - Author self-review: inspected current module/test layout and relevant migration/projection/parser/outbox/dashboard seams; checked all accepted requirement scopes, package dependencies, same bilingual structure and all 62 acceptance IDs/phase mappings, old operational obligations and current authorization. No independent document review, implementation, tests, live verification or deployment performed during Plan. No new observation/amendment or known blocker requiring triage. The engineering decomposition and proposed checks are bounded planning choices, not changes to product intent/specification.
 
