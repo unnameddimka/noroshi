@@ -2,35 +2,38 @@
 
 **Mode:** Development
 
-**Active transition:** Verification → Deployment (P08)
+**Active transition:** Development Triage → Specification (Intent → Specification)
 
-**Active stage:** Deployment — P08 controlled upgrade completed; outstanding commissioning of the existing Noroshi instance running `dca4829b5709891e0a83cff1c60086ef4014a558`. No second staging service.
+**Active stage:** Specification — AMEND-019 accepted; integration pending. Intent unchanged.
 
-**Transition authority:** Human developer, 2026-12-19: "Фиксируй результат, проверяй что там тебе надо на хецнере и переходим к деплою." The independent P07 gate is passed; this authorizes the controlled deployment, not unrestricted operational changes or user acceptance.
+**Transition authority:** Human developer, 2026-12-19, accepted the OBS-009 triage disposition and requested publication of the amendment and correction of the catalog. Return to Specification for the accepted specification-level change; this publication does not integrate it or authorize downstream work or unrestricted production writes.
 
-**Work status:** Selected candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`, is deployed on the existing Hetzner instance and healthy as independently checked; schema 5, 50 bosses and 236 cycles preserved, no current-cycle change, canonical Components V2 panel pinned with ten boss rows and previous panel retired, 26 commands registered. Prior release `47efe6bb0c44e93de39e62f495a589a3ff87fd47` and schema-4 pre-upgrade backups retained. P07 passed; REV-012/013 Verified. 012–018 integrated and deployed; 011 previously completed. P08 controlled upgrade and read-only host/live panel checks complete; full coordinated commissioning and P09 acceptance remain pending. OBS-009 awaits separate triage and no catalog/interaction-lifetime decision or write is authorized. See P08 outcome below, [Review 004](doc/review/004-p07-verification-ced493b.md), and [amendment register](doc/amend/STATE.md).
+**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. No new deployment, catalog edit or contract integration performed. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
 
-**Next transition:** P08 controlled deployment and commissioning, then explicit human authorization of Deployment → Acceptance only after relevant checks; A26 requires Irina's actual acceptance. OBS-009 remains awaiting separate Development Triage, nonblocking as recorded; no new amendment integrated. Proposed catalog probability/zero-delay application needs a protected concrete per-field delta and separately explicit approval. No automatic rollback that restores older data without explicit authorization; preserve any intervening live state.
+**Pending specification change:** For the retained private two-hour upcoming schedule, make defeat/non-appearance row actions durable owner-scoped entry points to a fresh action flow. Preserve fixed snapshot membership/order, existing authorization, identity, occurrence/revision checks, idempotency and bounded mandatory confirmations. Never silently rebind an old intended occurrence to a newer one; specify explicit stale/ambiguous feedback and recovery. Establish actual platform feasibility and specify a low-friction alternative if necessary, without promising unlimited private controls. Reconcile §§3.2, 3.4, A58–A59 and affected criteria. Intent stays unchanged.
+
+**Separate operational task — OBS-009.1:** Accepted as catalog reconciliation, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. Prior reconciliation recorded 25 unknown delays; verify the current exact boss identities against the confirmed set, prepare a protected per-field unknown → known zero delta and obtain explicit approval before applying it using the validated edit path with backup, audit and verification. Preserve credible known delays, ordinary intervals, valid timers, unrelated fields and history; no global reset or probability edit. Read-only host preflight attempted 2026-12-19; sudo denied Docker and evidence-directory inspection. No current catalog or delta verified, no write performed. The operational task remains pending, independently gated; resolve authorized access and obtain explicit approval of the concrete delta before any write.
+
+**Next transition:** Complete the specification integration only within human-authorized scope, then obtain explicit authorization for Specification → Plan. Carry forward outstanding P08 full commissioning and P09 actual Irina acceptance obligations; do not infer acceptance. Keep direct search disabled unless separately authorized. No automatic restore losing intervening live data.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts, including accepted 012–018, P08–P09 and A01–A62 |
-| Candidate `dca4829`, immutable digest above, Review 004, prior Reviews 001–003 | Verified release and evidence; do not deploy superseded candidates |
-| doc/operations.md, user guides EN/JA; existing protected host configuration | Deployment and commissioning procedures |
-| OBS-005–009, frozen accepted amendment records; prior baseline `47efe6b` and P08 evidence | Historical/relevant constraints and pending confirmations; OBS-009 does not authorize contract or data changes |
+| doc/intent.md, doc/ja/intent.md | Governing product intent; unchanged |
+| doc/plan.md, source/tests, candidate and prior verification/deployment evidence | Prior downstream work; retain for later reconciliation |
+| OBS-009, accepted amendment records, current specification baseline | Triage evidence and applicable constraints |
 | METHODOLOGY.md, AGENTS.md | Process and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Deployment
+## Outgoing artifacts — READ-WRITE within authorized Specification
 
 | Artifact | Role |
 |---|---|
-| Existing Noroshi service and protected operational evidence | Exact selected image, verified pre-upgrade backup, persistent settings/data and least privilege, health and panel checks; no other workload or privilege change |
-| STATE.md, doc/amend/STATE.md; new deployment evidence if needed | Actual deployment facts, verified checks, blockers and outstanding commissioning, English only |
-| doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals when appropriate; no changes to accepted numbered decisions |
+| doc/spec.md | Integrate AMEND-019 when explicitly directed; reconcile affected acceptance criteria |
+| STATE.md, doc/amend/STATE.md | Factual status and propagation; no self-authorized stage transition |
+| doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals when appropriate; accepted numbered decisions remain frozen |
 
-Separate authorization required for catalog writes, app permission/role/channel changes, destructive live tests and restore that would lose intervening data. Do not change intent/spec/plan/source or deploy unrelated services. Keep direct search disabled unless separately authorized; preserve 011 and unknown probabilities/delays, obtain coordinated live/mobile commissioning evidence. Keep P08 open until complete; do not declare acceptance. 
+No changes to intent, plan, source, deployment or live catalog under this specification scope. Separate operational authorization remains necessary for the catalog delta and other gated live actions. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
 
 ## P08 controlled deployment outcome — 2026-12-19
 

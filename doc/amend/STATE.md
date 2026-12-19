@@ -6,6 +6,8 @@ This is the sole current lifecycle register for amendments. Each numbered record
 
 ## Current status
 
+2026-12-19: OBS-009 triaged. 009.2 accepted as 019, returning to Specification with unchanged Intent; integration and all downstream work pending. 009.1 is a separate catalog reconciliation, not an amendment. Current concrete zero-delay delta has not been verified or approved; host preflight was denied sudo access and no data changed. P08 commissioning and P09 acceptance remain outstanding. See root STATE.md.
+
 2026-12-19: the controlled P08 upgrade to verified `dca4829` (schema 5) completed. Actual host health, schema migration/backup integrity, preservation of catalog and timers, exactly one pinned V2 panel and command registration confirmed. Coordinated commissioning/P09 remain pending; no catalog changes. OBS-009 pending separate triage. See root STATE.md for deployment evidence.
 
 2026-12-19: P07 applicable non-live gate passed on `dca4829`, REV-012/013 Verified and independent A36/A62 rehearsals complete; controlled P08 deployment authorized, not yet performed. OBS-009 awaits separate Development Triage and concrete catalog delta authorization; no accepted amendment changed. See [Review 004](../review/004-p07-verification-ced493b.md).
@@ -32,6 +34,7 @@ Review 004 recheck of `dca4829`: REV-012 and REV-013 independently Verified; 816
 | [016 — Schedule and reference views](016-schedule-and-reference-views.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
 | [017 — Compact mobile notifications](017-compact-mobile-notifications.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
 | [018 — Panel replacement without a pin](018-panel-replacement-without-pin.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
+| [019 — Upcoming action lifetime](019-upcoming-action-lifetime.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
 
 P07 started and independently reviewed `ced493b` on 2026-12-19. [Review 004](../review/004-p07-verification-ced493b.md) found two Open implementation defects (REV-012/013) in panel replacement/retirement. Developer authorized publication and return to Implementation for the corrections; no numbered decision or governing contract changed. P07 remains incomplete for 012–018, with independent candidate recheck and A36 rehearsal still required. Preserve previous verified baseline evidence and separate P08/P09 obligations.
 
