@@ -4,15 +4,13 @@
 
 **Active transition:** Plan → Implementation
 
-**Active stage:** Implementation — R15, the correction of [Amendment 018](doc/amend/018-panel-replacement-without-pin.md), completing the combined release candidate R11–R15.
+**Active stage:** Implementation — R15 and with it the combined release candidate R11–R15 are complete; awaiting authorization to proceed to Verification (P07).
 
 **Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R15" after the integration of 018 into specification and plan.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; R11–R14 are implemented as one release candidate `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d`, schema 5; it is not independently verified or deployed and needs the 018 correction before P07. See Implementation outcome below.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–018 are integrated in the governing specification and plan; R11–R15 are implemented as one release candidate `ced493ba7a1f5a6abe53abc25d480d733b7ea052`, image `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe`, schema 5. It is not independently verified or deployed. See the implementation outcomes below.
 
-**Next transition:** Implementation → Verification (P07) only on explicit human authorization, after the corrected candidate and its evidence are recorded. P07 must not start on `2333536`. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
-
-**Pending correction (blocks P07):** if Discord explicitly refuses to pin a replacement panel, because the permission is missing or the channel's pin list is full, the new panel becomes canonical nevertheless, degraded, with a notice to administrators and continued pin attempts. After any other pin failure a still working old panel stays canonical. `/パネル` is unchanged. P08 passes only with the canonical panel actually pinned. Specification and plan say this; the code does not yet (R15).
+**Next transition:** Implementation → Verification (P07) of candidate `ced493b` only on explicit human authorization. The earlier candidate `2333536` is superseded and must not be verified or deployed. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -22,7 +20,7 @@
 | OBS-008, English and Japanese; doc/amend/018-panel-replacement-without-pin.md | Observation and frozen accepted decision |
 | doc/spec.md | Governing specification, incorporating 012–018 |
 | doc/plan.md | Remaining work; R15 defines this stage |
-| Candidate `2333536` and its evidence below | Completed R11–R14 work to retain |
+| Superseded candidate `2333536` and its evidence below | Completed R11–R14 work to retain |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
@@ -37,6 +35,19 @@
 
 Do not edit intent, specification, plan, frozen amendment records, methodology or project rules, start P07 or change the running service. Claude does not mark its own work Verified.
 
+## Implementation outcome — R15, 2026-12-19
+
+**Candidate:** `ced493ba7a1f5a6abe53abc25d480d733b7ea052`, image `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe` (linux/amd64 and linux/arm64, revision label equal to the commit, anonymous pull checked). CI [50467652261](https://github.com/unnameddimka/noroshi/actions/runs/50467652261) succeeded. It replaces candidate `2333536` for R11–R15. Later documentation-only commits also publish images; they are not the candidate. This is the implementer's own evidence, not independent verification.
+
+- **Change `2a0920e`:** `discord_adapter/dashboard.py` recognizes a refused pin only by Discord's error codes 50013 (permission) and 30003 (pin list full, 250), as in the current Discord documentation, which gives no HTTP status for them. 50001 (no access to the channel) is not counted as a refusal. After every other failure a working old panel stays canonical and is not scheduled for deletion. A replacement that no longer exists never becomes canonical during an automatic replacement or recreation. The classification used for deliveries and `/パネル` are unchanged. `doc/operations.md` describes each case. No schema, configuration or dependency change.
+- **Test-only change `ced493b`:** one existing scheduler test allowed a fixed 0.1 s and failed once when two test containers ran in parallel; it now waits for the state it checks.
+- **New cases in `tests/contract/test_panel_format.py`** (A22, A62): both refusals; outage, rate limit, lost answer, missing access, unknown permanent answer, a 403 without a known code; replacement deleted before the pin; recreated panel refused, failed or deleted; the replacement cases also across a restart; number of notices and later success. Nine of them, including the deleted replacement, failed on the code of `2333536`.
+- **Repeated checks:** 774 tests locally, in CI and on SQLite 3.46.1; formatting, lint and types clean; six container tests on the published digest; isolated drill deployed image → candidate → refusal by the deployed image → restored pre-migration backup → candidate, data and integrity unchanged; panel rehearsal in both directions with the code of `47efe6b`. Nothing was left over.
+
+**Known and unchanged:** with `/パネル`, a new panel that somebody deletes before it is pinned is still recorded as active; the administrator is told that it is not pinned and the next refresh posts the panel again (018, point 3).
+
+**Outstanding:** P07 on this candidate; all live, mobile and target-host evidence (P08), including that the canonical panel is actually pinned; acceptance (P09).
+
 ## Plan integration outcome — 018, 2026-12-19
 
 Integrated in `doc/plan.md`, blob `8f2d49ecbf4c4231b46197c335ba08c485824f61`. New package R15: tell an explicit pin refusal from every other failure, keep the working old panel after the others, test each case, update the operations guide, and publish one corrected candidate for R11–R15. R12 names the exception; P07 depends on R15 and reviews each pin failure; P08 keeps a degraded panel in use but passes only with the canonical panel pinned; A21, A22 and A62 traced accordingly. R11–R14 stay as the contract for the independent review and are not scheduled again. Author self-review against specification D24, §§3.2 and 7.1; not independent review. No blocker or new amendment identified.
@@ -47,8 +58,8 @@ Integrated in `doc/spec.md`, blob `adbff4a18cb005e23ce19d89a3b556816b30c2af`: de
 
 ## Development Triage of OBS-008 after Implementation — 2026-12-19
 
-- [018 — Panel replacement when Discord refuses the pin](doc/amend/018-panel-replacement-without-pin.md), accepted (OBS-008): see the pending correction above. Earliest affected stage Specification; intent unchanged.
-- Discrepancy found in candidate `2333536` during triage: every permanent pin error counts as a refusal. If the new panel is deleted between posting and pinning, the bot switches to the missing message and removes the old panel; the next refresh, about a minute later, posts a panel again. Timers are unaffected. To be corrected with tests in the Implementation delta.
+- [018 — Panel replacement when Discord refuses the pin](doc/amend/018-panel-replacement-without-pin.md), accepted (OBS-008): if Discord explicitly refuses the pin of a replacement panel (permission missing or pin list full), the new panel becomes canonical unpinned and degraded; after any other pin failure a working old panel stays canonical; `/パネル` unchanged; P08 passes only with the canonical panel pinned. Earliest affected stage Specification; intent unchanged.
+- Discrepancy found in candidate `2333536` during triage: every permanent pin error counts as a refusal. If the new panel is deleted between posting and pinning, the bot switches to the missing message and removes the old panel; the next refresh, about a minute later, posts a panel again. Timers are unaffected. Corrected in R15.
 
 No Research authorized. R11–R14 and their evidence are retained; only the checks affected by the delta and the candidate-specific image evidence must be repeated.
 
@@ -66,7 +77,7 @@ OBS-008 recorded the pin decision as a discrepancy with the contracts; it was tr
 
 ## Implementation outcome — R11–R14, 2026-12-19
 
-**Candidate:** `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d` (linux/amd64 and linux/arm64, revision label equal to the commit, anonymous pull checked). CI [50461675409](https://github.com/unnameddimka/noroshi/actions/runs/50461675409) succeeded. Later documentation-only commits also publish images; they are not the candidate. The following is the implementer's own evidence, not independent verification.
+**Candidate, superseded by `ced493b` (R15 above):** `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d` (linux/amd64 and linux/arm64, revision label equal to the commit, anonymous pull checked). CI [50461675409](https://github.com/unnameddimka/noroshi/actions/runs/50461675409) succeeded. Later documentation-only commits also publish images; they are not the candidate. The following is the implementer's own evidence, not independent verification.
 
 | Package | Result |
 |---|---|
@@ -97,13 +108,13 @@ OBS-008 recorded the pin decision as a discrepancy with the contracts; it was tr
 
 **For the reviewer**
 
-- Refused pinning follows the developer's decision of 2026-12-19, except that the candidate counts any permanent HTTP error as a refusal, which is wider than Amendment 018 allows and has to be corrected. Such an answer activates the new panel unpinned and degraded; an ambiguous or passing failure leaves the old panel in charge and the next refresh continues with the message already posted. The same order, pin before switch, now also applies to `/パネル`. Specification and plan are unchanged.
+- Refused pinning follows the developer's decision of 2026-12-19, except that this superseded candidate counts any permanent HTTP error as a refusal, which is wider than Amendment 018 allows (corrected in R15). Such an answer activates the new panel unpinned and degraded; an ambiguous or passing failure leaves the old panel in charge and the next refresh continues with the message already posted. The same order, pin before switch, now also applies to `/パネル`. 
 - The replaced message of the other format is deleted, not edited: its removal is recorded in the same transaction as the switch, so that an interruption cannot leave it behind, and the deployed release posts its own panel again after a rollback. A panel moved with `/パネル` still points to the new one, as before.
 - 最終更新 on the panel is when its content last changed. Rows no longer contain a countdown, so an unchanged panel is not edited every minute.
 - The panel has room for ten rows. Private pages do not survive a restart.
 - Rolling back to the deployed release requires the pre-migration backup and loses what was recorded since the update.
 
-**Outstanding:** 018 in code (R15), with a new candidate; P07; all live, mobile and target-host evidence (P08); acceptance (P09). Entering probability values is a separate, separately authorized catalog task.
+**Outstanding at that time, besides R15:** P07; all live, mobile and target-host evidence (P08); acceptance (P09). Entering probability values is a separate, separately authorized catalog task.
 
 ## Documentation language policy — 2026-12-19 (effective immediately)
 
