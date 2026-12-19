@@ -4,17 +4,17 @@
 
 **Active transition:** Specification → Plan
 
-**Active stage:** Plan — AMEND-019 specification integrated; plan reconciliation pending. Intent unchanged.
+**Active stage:** Plan — AMEND-019 integrated in the specification and the plan; awaiting the developer's decision on Plan → Implementation (R16). Intent unchanged.
 
 **Transition authority:** Human developer, 2026-12-19, approved the specification discussion and explicitly requested specification publication and marker advancement to Plan.
 
-**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 specification integrated; no new deployment performed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
+**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 specification and plan integrated, not implemented; no new deployment performed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
 
-**Pending plan change:** Reconcile AMEND-019 / D25, §§3.2, 3.4 and A63 with the existing plan. Verify platform feasibility, compact control encoding, restart routing and actual iPhone behavior. Preserve existing mutation safeguards and unrelated lists.
+**Plan change (completed):** AMEND-019 / D25, §§3.2, 3.4 and A63 are reconciled in the plan as package R16, see the outcome below. Delivery by Discord and actual iPhone behavior remain unverified.
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Complete Plan reconciliation, then obtain explicit authorization for Plan → Implementation. Preserve outstanding P08 commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized.
+**Next transition:** On explicit human authorization: Plan → Implementation (R16). Preserve outstanding P08 commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -33,7 +33,19 @@
 | STATE.md, doc/amend/STATE.md | Factual status and propagation; no self-authorized stage transition |
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals when appropriate; accepted numbered decisions remain frozen |
 
-No changes to intent, specification, source, deployment or live catalog under this Plan scope. Specification integration is complete; plan content has not yet changed. Separate operational authorization remains necessary for future catalog deltas and other gated live actions. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+No changes to intent, specification, source, deployment or live catalog under this Plan scope. Specification and plan integration are complete. Separate operational authorization remains necessary for future catalog deltas and other gated live actions. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Plan integration outcome — 019, 2026-12-19
+
+Integrated in `doc/plan.md`, blob `0c880dec654382692ca9b42174282c033ff37ea9`, by the implementer after the developer's explicit instruction.
+
+- **New package R16:** self-contained, integrity-protected row controls for `/次のボス` and `/next`; eligibility decided by the original occurrence and its appearance instant; all four actions of the fresh card bound to that occurrence; mutation rules, confirmations and all other lists unchanged; tests, guidance in both languages and one new candidate.
+- **Engineering choices within the specification:** the key is derived from the existing bot token, so no new secret, setting or record is needed; the appearance instant is added to the control because a restored database can issue an occurrence number again. Six 64-bit numbers and a 128-bit MAC take at most 94 of 100 characters (calculated, not yet tested in Discord). No schema change is expected.
+- **From reading the code, to be proven by tests:** reports, corrections and resets that change a boss replace its cycle; non-appearance keeps it and sets the suspended state; catalog edits keep it and raise the human revision. Eligibility therefore needs no additional history.
+- **Baseline brought up to date:** deployed release `dca4829`, R11–R15 and P07 for it completed, the zero initial delays of OBS-009.1 applied; P07–P09, traceability (A14, A15, A36–A38, A58, A59, new A63) and risks reconciled.
+- **Platform limit:** Discord's own FAQ says that private messages disappear after some time or when Discord restarts. The plan recommends an early observation on an iPhone with the deployed release; it changes nothing there and is not a gate.
+
+Author self-review against amendment 019, D25, §§3.2, 3.4 and A63; not independent review. No blocker or new amendment identified.
 
 ## Specification integration outcome — 019, 2026-12-19
 
