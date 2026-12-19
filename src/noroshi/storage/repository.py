@@ -494,6 +494,13 @@ class Repository:
             found.append(CleanupRow(**values))
         return found
 
+    def cleanup_ids(self) -> frozenset[int]:
+        """Every message recorded for deletion, whether or not it is due."""
+        rows = self._db.execute(
+            "SELECT message_id FROM feedback_cleanup WHERE guild_id = ?", (self.guild_id,)
+        )
+        return frozenset(row["message_id"] for row in rows)
+
     def finish_cleanup(self, message_id: int) -> None:
         self._db.execute("DELETE FROM feedback_cleanup WHERE message_id = ?", (message_id,))
 

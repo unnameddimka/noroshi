@@ -37,6 +37,10 @@ line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
 
+[tool.ruff.format]
+# Code samples in documents, such as published reviews, stay as their author wrote them.
+exclude = ["*.md"]
+
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "SIM", "RUF", "PT", "DTZ", "T20"]
 # Japanese user-facing text legitimately uses full-width punctuation.

@@ -434,6 +434,8 @@ class Tracker:
                 generation = values.get("dashboard_generation")
                 if generation is not None and generation != current.dashboard_generation + 1:
                     raise DashboardChangedError
+                if values.get("dashboard_message_id") in repo.cleanup_ids():
+                    raise DashboardChangedError  # see retire_panel_copy
                 repo.update_settings(now, **values)
                 if "notification_channel_id" in values:
                     # A valid channel may rescue warnings whose window is still open.
@@ -455,7 +457,7 @@ class Tracker:
         self, channel_id: int, old_message_id: int, message_id: int, generation: int
     ) -> bool:
         """Make a replacement in the same channel the active panel; False if another was activated
-        meanwhile.
+        meanwhile or the replacement is itself waiting to be deleted.
 
         The generation stays when a deleted message is posted again. A new generation means that
         the old message still exists in a format that cannot be edited any more: its removal is
@@ -473,6 +475,8 @@ class Tracker:
                     old_message_id,
                 ) or generation not in (previous, previous + 1):
                     return False
+                if message_id in repo.cleanup_ids():  # see retire_panel_copy
+                    return False
                 values = {"dashboard_message_id": message_id, "dashboard_generation": generation}
                 repo.update_settings(now, **values)
                 operation = "dashboard_recreated"
@@ -488,6 +492,28 @@ class Tracker:
                 return True
 
         return await self._db.run(work)
+
+    async def retire_panel_copy(self, channel_id: int, message_id: int) -> bool:
+        """Record a copy of the panel for deletion; False if it is the active panel.
+
+        This is final. A deletion can be under way or be repeated at any time, also after a
+        restart, so a recorded message never becomes the active panel again.
+        """
+        now = self._clock.now()
+
+        def work(db: sqlite3.Connection) -> bool:
+            repo = self._repo(db)
+            with transaction(db):
+                if repo.settings().dashboard_message_id == message_id:
+                    return False
+                repo.schedule_cleanup(channel_id, message_id, now, CleanupKind.FEEDBACK)
+                return True
+
+        return await self._db.run(work)
+
+    async def retired_messages(self) -> frozenset[int]:
+        """The messages that are recorded for deletion and not known to be deleted yet."""
+        return await self._db.run(lambda db: self._repo(db).cleanup_ids())
 
     # Background work
 

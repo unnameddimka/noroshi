@@ -16,6 +16,7 @@ from noroshi.application.errors import (
     DashboardChangedError,
     DuplicateRequestError,
     NotAllowedError,
+    PanelGoneError,
     StaleActionError,
 )
 from noroshi.application.model import (
@@ -250,6 +251,8 @@ class Flows:
                     await reply.private(texts.DUPLICATE)
                 case DashboardChangedError():
                     await reply.private(texts.DASHBOARD_CHANGED)
+                case PanelGoneError():
+                    await reply.private(texts.PANEL_GONE)
                 case _:
                     log.error(
                         "interaction failed",

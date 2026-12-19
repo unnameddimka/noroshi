@@ -33,5 +33,9 @@ class DuplicateRequestError(RequestError):
     """Discord delivered an interaction again that has already been carried out."""
 
 
+class PanelGoneError(RequestError):
+    """The newly posted panel was deleted before it could become the active one."""
+
+
 class DashboardChangedError(RequestError):
     """Another administrator created a panel at the same time."""

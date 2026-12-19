@@ -11,7 +11,7 @@ from typing import Any
 
 import discord
 
-from noroshi.application.errors import DuplicateRequestError
+from noroshi.application.errors import DuplicateRequestError, PanelGoneError
 from noroshi.application.model import Actor, Overview
 from noroshi.application.ports import DeliveryError
 from noroshi.application.tracker import Tracker
@@ -22,6 +22,7 @@ from noroshi.discord_adapter.ids import PanelId, decode
 log = logging.getLogger(__name__)
 
 _MENTIONS = discord.AllowedMentions.none()
+UNKNOWN_CHANNEL = 10003
 UNKNOWN_MESSAGE = 10008
 # Discord's answers that mean "this message will not be pinned": the permission is missing, or the
 # channel has no room for another pin. The documentation gives no HTTP status for them.
@@ -42,7 +43,7 @@ class _PinFailure:
 
     @property
     def message_gone(self) -> bool:
-        return self.code == UNKNOWN_MESSAGE
+        return self.code in (UNKNOWN_MESSAGE, UNKNOWN_CHANNEL)
 
 
 class _Place:
@@ -172,7 +173,7 @@ class Dashboard:
                 channel_id, old_id, message.id, generation
             )
         if not switched:
-            await self._quietly(message.delete())  # this copy was never active
+            await self._discard(message)
             return None
         self._published = (message.id, _content(target))
         log.info("panel was posted again", extra={"new_format": old_works})
@@ -185,7 +186,7 @@ class Dashboard:
         view = render.panel(overview)
         found = await self._unfinished(channel, overview, active_id)
         for extra in found[1:]:
-            await self._tracker.schedule_cleanup(extra.channel.id, extra.id, 0)
+            await self._tracker.retire_panel_copy(extra.channel.id, extra.id)
         if found:
             log.info("interrupted panel replacement is continued")
             return await found[0].edit(view=view, allowed_mentions=_MENTIONS)
@@ -196,9 +197,13 @@ class Dashboard:
     ) -> list[discord.Message]:
         """Panels this bot posted for this very switch that never became active, newest first.
 
-        Only its own messages with panel controls of exactly this generation qualify. Discord may
-        also have accepted a message although sending it seemed to fail.
+        Only its own messages with panel controls of exactly this generation qualify, and none that
+        is recorded for deletion. Discord may also have accepted a message although sending it
+        seemed to fail.
         """
+        # Read before the search: a record disappears only once its message is gone, and new ones
+        # for panels are made only under the lock that is held here.
+        retired = await self._tracker.retired_messages()
         found: dict[int, discord.Message] = {}
         try:
             async for pinned in channel.pins(limit=SEARCHED_PINS):
@@ -212,6 +217,7 @@ class Dashboard:
             message
             for _, message in sorted(found.items(), reverse=True)
             if message.id != active_id
+            and message.id not in retired
             and self._gateway.is_own(message)
             and _panel_generation(message) == generation
         ]
@@ -219,8 +225,9 @@ class Dashboard:
     async def relocate(self, actor: Actor, channel: discord.TextChannel) -> bool:
         """Post and pin a new panel, make it the active one, then retire the old one.
 
-        Returns whether the new panel could be pinned. Until the new message is recorded the old
-        panel stays active; afterwards its controls are rejected by their generation.
+        Returns whether the new panel could be pinned. It is used without a pin as well, but not
+        if it no longer exists. Until the new message is recorded the old panel stays active;
+        afterwards its controls are rejected by their generation.
         """
         self._tracker.authorize(actor, admin=True)
         async with self._lock:
@@ -232,6 +239,8 @@ class Dashboard:
             message = await self._post(channel, target, old.dashboard_message_id)
             try:
                 failure = await self._pin(message)
+                if failure and failure.message_gone:
+                    raise PanelGoneError
                 async with self._place.moved():
                     activated = await self._tracker.set_dashboard(
                         actor, channel.id, message.id, target.settings.dashboard_generation
@@ -239,7 +248,7 @@ class Dashboard:
                 if not activated:
                     raise DuplicateRequestError
             except BaseException:
-                await self._quietly(message.delete())
+                await self._discard(message)
                 raise
             self._published = (message.id, _content(target))
             self.problem = None if failure is None else "pin"
@@ -249,6 +258,20 @@ class Dashboard:
                     self._retire(old.dashboard_channel_id, old.dashboard_message_id)
                 )
             return failure is None
+
+    async def _discard(self, message: discord.Message) -> None:
+        """Delete a copy that did not become the active panel, now or later.
+
+        It is recorded first, because the answer to the deletion can get lost. If that fails, the
+        message stays, and the next attempt continues with it.
+        """
+        try:
+            retired = await self._tracker.retire_panel_copy(message.channel.id, message.id)
+        except Exception:
+            log.exception("unused panel left in place")
+            return
+        if retired:
+            await self._quietly(message.delete())
 
     async def _retire(self, channel_id: int, message_id: int) -> None:
         """Point to the new panel in the format the old message has, and unpin it."""
