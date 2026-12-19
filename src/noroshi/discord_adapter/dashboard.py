@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 import discord
@@ -23,9 +23,26 @@ log = logging.getLogger(__name__)
 
 _MENTIONS = discord.AllowedMentions.none()
 UNKNOWN_MESSAGE = 10008
+# Discord's answers that mean "this message will not be pinned": the permission is missing, or the
+# channel has no room for another pin. The documentation gives no HTTP status for them.
+PIN_REFUSED = frozenset({50013, 30003})
 # How far an interrupted replacement is searched for.
 SEARCHED_PINS = 50
 SEARCHED_MESSAGES = 100
+
+
+@dataclass(frozen=True)
+class _PinFailure:
+    error: DeliveryError
+    code: int | None  # Discord's own error code, if it answered
+
+    @property
+    def refused(self) -> bool:
+        return self.code in PIN_REFUSED
+
+    @property
+    def message_gone(self) -> bool:
+        return self.code == UNKNOWN_MESSAGE
 
 
 class _Place:
@@ -110,7 +127,7 @@ class Dashboard:
 
     async def _update(
         self, overview: Overview, channel_id: int, message_id: int
-    ) -> DeliveryError | None:
+    ) -> _PinFailure | None:
         """Returns why the panel could not be pinned, if so."""
         wanted = (message_id, _content(overview))
         message = self._gateway.channel(channel_id).get_partial_message(message_id)
@@ -137,19 +154,19 @@ class Dashboard:
 
     async def _replace(
         self, overview: Overview, channel_id: int, old_id: int, generation: int
-    ) -> DeliveryError | None:
+    ) -> _PinFailure | None:
         """Post, pin, switch, in this order. A repeated attempt continues an interrupted one.
 
-        A new generation means that the old message still works; then a passing failure leaves it
-        in charge and the next refresh tries again. If Discord refuses the pin, the panel is
-        replaced nevertheless and marked as degraded.
+        A new generation means that the old message still works. Then only an explicit refusal of
+        the pin lets the new one take over unpinned, marked as degraded; after any other failure
+        the old one stays in charge and the next refresh tries again.
         """
         target = _with_generation(overview, generation)
         old_works = generation != overview.settings.dashboard_generation
         message = await self._post(self._gateway.channel(channel_id), target, old_id)
         failure = await self._pin(message)
-        if failure is not None and failure.transient and old_works:
-            raise failure
+        if failure and (failure.message_gone or (old_works and not failure.refused)):
+            raise failure.error
         async with self._place.moved():
             switched = await self._tracker.replace_dashboard_message(
                 channel_id, old_id, message.id, generation
@@ -243,13 +260,14 @@ class Dashboard:
             await self._quietly(message.edit(content=None, embed=embed, view=None))
         await self._quietly(message.unpin())
 
-    async def _pin(self, message: discord.Message | discord.PartialMessage) -> DeliveryError | None:
+    async def _pin(self, message: discord.Message | discord.PartialMessage) -> _PinFailure | None:
         try:
             await message.pin()
         except (discord.DiscordException, *NETWORK_ERRORS) as error:
             failure = classify(error)
             log.info("pinning failed", extra={"error": failure.category})
-            return failure
+            code = error.code if isinstance(error, discord.HTTPException) else None
+            return _PinFailure(failure, code)
         return None
 
     async def _quietly(self, operation: Any) -> None:

@@ -192,17 +192,118 @@ async def test_a62_refused_posting_keeps_the_old_panel_and_tells_administrators(
     await assert_replaced(bot, old)
 
 
-async def test_a62_refused_pin_switches_and_warns(bot: Bot, old: int) -> None:
-    """The developer's decision of 2026-12-19: an unpinned new panel beats an outdated one."""
-    bot.discord.fail(*PIN, http_error(403, 50013), times=2)
-    await bot.dashboard.publish()
-    await bot.dashboard.publish()
+REFUSED = {"permission": (403, 50013), "full": (400, 30003)}
+# Anything else is no refusal, not even another answer that would not change by itself.
+FAILED = {
+    "outage": http_error(503),
+    "rate limit": http_error(429),
+    "access": http_error(403, 50001),
+    "unknown answer": http_error(400, 50035),
+    "wrong status": http_error(403),
+    "lost": TimeoutError(),
+}
+
+
+@pytest.mark.parametrize("restart", [False, True])
+@pytest.mark.parametrize("reason", REFUSED)
+async def test_a62_refused_pin_switches_and_warns(
+    bot: Bot, old: int, reason: str, restart: bool
+) -> None:
+    """D24: an unpinned new panel beats an outdated one."""
+    control = bot.discord.component(old, "一覧")["custom_id"]
+    bot.discord.fail(*PIN, http_error(*REFUSED[reason]), times=3)
+    for _ in range(3):
+        await bot.dashboard.publish()
+        assert bot.dashboard.problem == "pin"
+    (current,) = layouts(bot)
     settings = await bot.rig.tracker.settings()
-    assert settings.dashboard_message_id == layouts(bot)[0]
-    assert bot.dashboard.problem == "pin"
+    assert settings.dashboard_message_id == current
+    assert not bot.discord.messages[current]["pinned"]
     assert len(bot.discord.public(CHANNEL)) == 1
-    await bot.dashboard.publish()  # the permission was granted
-    await assert_replaced(bot, old)
+    assert "出現予定" in bot.discord.private(await bot.discord.operate(current, "タラキン"))
+    assert bot.discord.private(await bot.discord.press(old, control)) == texts.OLD_PANEL
+    if restart:
+        await bot.restart()
+    await bot.dashboard.publish()  # the permission was granted, or a pin was removed
+    assert await assert_replaced(bot, old) == current
+    assert len(bot.discord.public(CHANNEL)) == 1
+
+
+@pytest.mark.parametrize("restart", [False, True])
+@pytest.mark.parametrize("reason", FAILED)
+async def test_a62_other_pin_failures_keep_the_old_panel(
+    bot: Bot, old: int, reason: str, restart: bool
+) -> None:
+    bot.discord.fail(*PIN, FAILED[reason], times=3)
+    for _ in range(3):
+        await bot.dashboard.publish()
+        assert bot.dashboard.problem not in (None, "pin")
+    settings = await bot.rig.tracker.settings()
+    assert (settings.dashboard_message_id, settings.dashboard_generation) == (old, OLD_GENERATION)
+    await clean_up(bot)
+    assert bot.discord.messages[old]["pinned"]
+    assert "タラキン" in bot.discord.private(await bot.discord.click(old, "一覧"))
+    (posted,) = layouts(bot)  # every attempt used the same message
+    assert len(bot.discord.public(CHANNEL)) <= 1
+    if restart:
+        await bot.restart()
+    await bot.dashboard.publish()
+    assert await assert_replaced(bot, old) == posted
+
+
+@pytest.mark.parametrize("restart", [False, True])
+async def test_a62_new_panel_deleted_before_it_is_pinned(bot: Bot, old: int, restart: bool) -> None:
+    lost = await publish_and_delete_before_the_pin(bot)
+    settings = await bot.rig.tracker.settings()
+    assert (settings.dashboard_message_id, settings.dashboard_generation) == (old, OLD_GENERATION)
+    await clean_up(bot)
+    assert bot.discord.messages[old]["pinned"]
+    assert "タラキン" in bot.discord.private(await bot.discord.click(old, "一覧"))
+    if restart:
+        await bot.restart()
+    await bot.dashboard.publish()
+    assert await assert_replaced(bot, old) != lost
+
+
+async def publish_and_delete_before_the_pin(bot: Bot) -> int:
+    pin = asyncio.Event()
+    bot.discord.held.append((*PIN, pin))
+    publishing = asyncio.create_task(bot.dashboard.publish())
+    while not bot.discord.waiting:
+        await asyncio.sleep(0.01)
+    (posted,) = layouts(bot)
+    del bot.discord.messages[posted]
+    pin.set()
+    await publishing
+    return posted
+
+
+@pytest.mark.parametrize("error", [http_error(403, 50013), http_error(503)])
+async def test_a22_a62_recreated_panel_is_used_before_it_is_pinned(
+    bot: Bot, old: int, error: Exception
+) -> None:
+    """The panel itself was deleted, so there is nothing else that players could use."""
+    await bot.dashboard.publish()
+    current = await assert_replaced(bot, old)
+    del bot.discord.messages[current]
+    bot.discord.fail(*PIN, error)
+    await bot.dashboard.publish()
+    (recreated,) = layouts(bot)
+    assert (await bot.rig.tracker.settings()).dashboard_message_id == recreated
+    assert bot.dashboard.problem == "pin"
+    assert "出現予定" in bot.discord.private(await bot.discord.operate(recreated, "タラキン"))
+    await bot.dashboard.publish()
+    assert await assert_replaced(bot, old) == recreated
+
+
+async def test_a22_a62_recreated_panel_deleted_before_it_is_pinned(bot: Bot, old: int) -> None:
+    await bot.dashboard.publish()
+    current = await assert_replaced(bot, old)
+    del bot.discord.messages[current]
+    lost = await publish_and_delete_before_the_pin(bot)
+    assert (await bot.rig.tracker.settings()).dashboard_message_id == current  # not the lost one
+    await bot.dashboard.publish()
+    assert await assert_replaced(bot, old) not in (current, lost)
 
 
 async def test_a62_only_leftovers_of_this_replacement_are_touched(bot: Bot, old: int) -> None:

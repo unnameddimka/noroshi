@@ -173,7 +173,7 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 | `another Noroshi process is using this database` | A second container uses the same volume. Stop one |
 | `setup problem` | Missing channel, role or permission. Fix it in Discord; no restart needed |
 | Alerts arrive without a mention | The role cannot be mentioned, see section 2 |
-| Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` or `/panel` again. Commands and alerts work meanwhile. `dashboard_problem` is `pin` if only pinning fails |
+| Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` or `/panel` again. Commands and alerts work meanwhile. `dashboard_problem` is `pin` if the panel is up to date and only the pin is missing: grant Pin Messages there, or remove an old pin if the channel has reached Discord's limit |
 | Two pinned panels | Only one is active; the buttons of the other answer that it is no longer used. See "The panel after an update or rollback" in section 7 |
 | `temporary message not deleted` | Discord refused to delete an old result in the panel channel or was not reachable. The bot keeps trying. If the log shows `http_403`, let the bot see that channel again |
 | `the database file system does not support WAL mode` | `/data` is on a network file system. Use a local volume |
@@ -235,9 +235,13 @@ The release with a button per boss uses another message format (Components V2) t
 
 - **Update.** At the first refresh the bot posts the new panel in the same channel, pins it and only then makes it the active one. The old message keeps working until that moment and is deleted right afterwards. Nothing has to be done. Channels, roles, timers and alerts are not touched.
 - **Interrupted update.** If Discord or the bot fails on the way, the old panel stays active and the next refresh (about a minute later, or after a restart) continues with the message that was already posted. The bot recognizes it by its own authorship and the panel number in its buttons, searches only the pins and the latest 100 messages of the panel channel, and touches nothing else there.
-- **Missing permission.** If the bot may not post, the old panel stays and administrators get one notice in the notification channel. If it may post but not pin, the new panel becomes active without a pin, with the same notice; after the permission is granted it is pinned at the next refresh. Slash commands work throughout.
+- **Posting not allowed.** The old panel stays and administrators get one notice in the notification channel. Give the bot the permission; the next refresh continues.
+- **Pin refused.** If Discord answers that the bot may not pin, or that the channel has no room for another pin (250 at the time of writing), the new panel becomes active without a pin, with the same notice, and `dashboard_problem` is `pin`. Players can use it normally. Grant Pin Messages in the panel channel, or remove a pin that is no longer needed; a refresh then pins the panel by itself and `dashboard_problem` becomes `null`. This alone is no reason for a rollback, but commissioning is not complete until the panel is pinned.
+- **Pinning fails for any other reason,** for example an outage, or somebody deleted the new message at that moment. The old panel stays active and in place, `dashboard_problem` shows the error, and every refresh tries again with the same new message, or with another one if it is gone.
 - **Rollback.** With the restored backup the older release looks for its own panel. That message was deleted, so it posts and pins a new one by itself. If it does not, use `/パネル` or `/panel`. The newer panel stays in the channel, but its buttons only answer that it is no longer used: unpin or delete that one message by hand, after comparing it with the panel that works.
 - **Update again.** If the newer panel was left in place, the bot takes it over instead of posting another one.
+
+Slash commands work in all these cases.
 
 After each of these, check that exactly one panel is pinned and that 操作 in one row opens the right boss.
 
