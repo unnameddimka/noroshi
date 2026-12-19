@@ -1,6 +1,6 @@
 # STATE.md — Amendment register
 
-**Last updated:** 2026-12-18.
+**Last updated:** 2026-12-19.
 
 This is the sole current lifecycle register for amendments. Each numbered record preserves the problem, rationale, decision, affected scope and alternatives; it is not a progress log. The register records decision, per-stage propagation, evidence and pending work. The root [STATE.md](../../STATE.md) governs the current project stage, authorization and blockers, not individual amendment histories. The active intent, specification and plan remain the authoritative product contracts.
 
@@ -19,9 +19,14 @@ This is the sole current lifecycle register for amendments. Each numbered record
 | [009 — Chronological overview](009-chronological-overview.md) | Accepted | N/A | Integrated | Integrated | Implemented; corrected candidate `47efe6b` | P07 complete; P08 live/commissioning pending |
 | [010 — Direct boss search](010-direct-boss-search.md) | Accepted | N/A | Integrated | Integrated | Implemented; corrected candidate `47efe6b`; live permission setup pending P08 | P07 complete; P08 live/commissioning pending (REV-006/007/010/011 independently Verified) |
 | [011 — Boss catalog reconciliation](011-boss-catalog-reconciliation.md) | Accepted | N/A | N/A | Integrated | Approved delta applied in P08; no product import feature | Catalog values, timer/history preservation, backup, integrity and audit verified; P08 shared commissioning pending |
-| [012 — Compact mobile overview](012-compact-mobile-overview.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+| [012 — Compact mobile overview](012-compact-mobile-overview.md) | Accepted; partially superseded by 016, remainder active | N/A | Pending | Pending | Pending | Pending |
 | [013 — Game respawn probability](013-game-respawn-probability.md) | Accepted | Integrated | Pending | Pending | Pending | Pending |
 | [014 — Inline boss actions](014-inline-boss-actions.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+| [015 — Compact time input](015-compact-time-input.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+| [016 — Schedule and reference views](016-schedule-and-reference-views.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+| [017 — Compact mobile notifications](017-compact-mobile-notifications.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+
+015–017 were accepted at Development Triage of OBS-007 on 2026-12-19. Intent is unchanged; resume the same Specification stage and reconcile 012–017 together. 016 partially supersedes 012's nearest-only /next, chronological /list, exclusion of a two-hour view and interval-display restriction for the reference list. The rest of 012 remains active and its historical record remains frozen. 017 refines the warning presentation rule. None of the new changes is integrated or implemented. OBS-007.6's possible zero initial delays are a data correction requiring per-boss confirmation and separate authorization, not an approved live change.
 
 012–014 were accepted at Development Triage on 2026-12-18. The explicitly authorized Intent integration of 013 is complete in both languages; the developer authorized proceeding to Specification. Integrate 012 (refinement of 009), 013 and 014 in Specification after discussion and explicit authorization. None of these changes is integrated in Specification or implemented yet. OBS-005 triage concluded without an amendment; no new Research authorized. Preserve verification evidence for the deployed candidate and remaining P08/P09 obligations.
 
@@ -33,7 +38,7 @@ This is the sole current lifecycle register for amendments. Each numbered record
 
 ## Propagation references
 
-Decisions 001–007 were authorized on 2026-12-17; decisions 008–014 on 2026-12-18. References below identify integration or candidate evidence, not stage authorization by themselves. Later living documents supersede those snapshots.
+Decisions 001–007 were authorized on 2026-12-17; decisions 008–014 on 2026-12-18 and 015–017 on 2026-12-19. References below identify integration or candidate evidence, not stage authorization by themselves. Later living documents supersede those snapshots.
 
 | Amendment | Document integration references | Implementation / relevant evidence |
 |---|---|---|
@@ -51,6 +56,9 @@ Decisions 001–007 were authorized on 2026-12-17; decisions 008–014 on 2026-1
 | 012 | [OBS-006.1–2](../obs/006-mobile-overview-probability-and-quick-actions.md); triage decision 2026-12-18 | Pending |
 | 013 | [OBS-006.3](../obs/006-mobile-overview-probability-and-quick-actions.md), [OBS-004](../obs/004-official-reserve-boss-timing-data.md); triage decision 2026-12-18; Intent §§1, 3, 4.1, 6, 7, blobs `58ada45d6be89212caed4c9e51f9b24c34dba581` (EN), `261cd0f097d940e27d5a10999f859a4069337834` (JA); author self-review of scope and bilingual semantic equivalence, not independent review | Specification and subsequent propagation pending |
 | 014 | [OBS-006.4](../obs/006-mobile-overview-probability-and-quick-actions.md); triage decision 2026-12-18 | Pending |
+| 015 | [OBS-007.3](../obs/007-mobile-commissioning-feedback.md); triage decision 2026-12-19 | Pending |
+| 016 | [OBS-007.4–5](../obs/007-mobile-commissioning-feedback.md); triage decision 2026-12-19, partially supersedes 012 | Pending |
+| 017 | [OBS-007.7](../obs/007-mobile-commissioning-feedback.md); triage decision 2026-12-19 | Pending |
 
 For 006, ChatGPT independently inspected the single production-code condition change, the repository's successful-delivery copy rule, timestamp comparison, 25 new test cases and successful CI jobs. The A46 delta is consistent with the accepted specification; no new finding was identified in that delta. This is static review and CI-result inspection, not independent test execution or live verification. Claude's full regression (491 unit/integration/contract tests and six container tests) and isolated upgrade/restore remain implementation evidence. See root STATE.md for exact candidate/image identity and test evidence.
 

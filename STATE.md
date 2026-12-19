@@ -2,22 +2,22 @@
 
 **Mode:** Development
 
-**Active transition:** Intent → Specification (following return from Development Triage during P08)
+**Active transition:** Intent → Specification (resumed after Development Triage of OBS-007)
 
-**Active stage:** Specification — discussion and reconciliation of Amendments 012–014 pending.
+**Active stage:** Specification — discussion and reconciliation of Amendments 012–017 pending (016 partially supersedes 012).
 
-**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. Discuss specification choices before editing the bilingual specification on separate explicit instruction; Plan and later outputs remain protected.
+**Transition authority:** Human developer, 2026-12-18, approved the Development Triage disposition of OBS-005/006, publication of Amendments 012–014 and return to Intent, then explicitly instructed integration of 013 and proceeding to Specification. On 2026-12-19 the developer accepted Amendments 015–017 at Development Triage of OBS-007 and directed publication and resumption of Specification without changing Intent. Discuss specification choices before editing the bilingual specification on separate explicit instruction; Plan and later outputs remain protected.
 
 **Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified. P07 applicable non-live verification and independent A36 drill passed for this release; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Amendment 013 is integrated in the bilingual intent. The new accepted changes are not integrated in Specification, implemented or deployed.
 
-**Next transition:** Specification → Plan after bilingual integration of 012–014, resolution of any material specification questions and explicit human authorization. Preserve the remaining applicable P08/P09 obligations.
+**Next transition:** Specification → Plan after bilingual integration of 012–017 (with 016 partially superseding 012), resolution of any material specification questions and explicit human authorization. Preserve the remaining applicable P08/P09 obligations.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| OBS-005 and OBS-006, English and Japanese | Research disposition and user feedback |
-| doc/amend/012-*, 013-*, 014-* and Japanese counterparts | Frozen accepted decisions |
+| OBS-005–007, English and Japanese | Research disposition and user feedback |
+| doc/amend/012-* through 017-* and Japanese counterparts | Frozen accepted decisions |
 | doc/intent.md, doc/ja/intent.md | Current authoritative product intent, including 013 |
 | Existing doc/plan.md, its translation, guides, code and tests | Downstream baseline, not current write scope |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and evidence to retain |
@@ -27,16 +27,30 @@
 
 | Artifact | Role |
 |---|---|
-| doc/spec.md, doc/ja/spec.md | Reconcile 012–014 with the current intent after discussion and explicit authorization to edit |
+| doc/spec.md, doc/ja/spec.md | Reconcile 012–017, honoring the partial supersession in 016, with the current intent after discussion and explicit authorization to edit |
 | STATE.md, doc/amend/STATE.md, doc/ja/amend/STATE.md | Factual stage and propagation status |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-The earlier triage authorized publication of decisions and the return stage. The subsequent explicit instruction authorized the now-completed intent integration and this transition to Specification. No specification edit, plan/code change, catalog application, change to Discord permissions or running service is authorized by the transition alone.
+The earlier triage authorized publication of decisions and the return stage. The subsequent explicit instruction authorized the now-completed intent integration and this transition to Specification. The latest OBS-007 triage authorized publication of 015–017 and resumption at this same stage, not changes to the intent or specification itself. No specification edit, plan/code change, catalog application, change to Discord permissions or running service is authorized by the transition alone.
+
+## Development Triage of OBS-007 during Specification — 2026-12-19
+
+The developer accepted three new Specification-level amendments. Intent is unchanged. Reconcile all pending 012–017 in the same Specification pass; no intermediate implementation of the superseded provisions.
+
+- [015 — Compact numeric time input](doc/amend/015-compact-time-input.md), accepted (007.3): accept four-digit HHMM in addition to HH:MM for applicable manual times, retain strict validation, JST interpretation, existing mutation/confirmation semantics and explicit full maintenance date. Earliest affected stage Specification.
+- [016 — Schedule and reference views](doc/amend/016-schedule-and-reference-views.md), accepted (007.4–5): pinned panel stays chronological with row actions; /next shows the next two hours; /list becomes a full alphabetical/name-ordered reference with ordinary respawn intervals and access to estimates/status/actions. Partially supersedes 012's nearest-only /next, chronological /list, exclusion of a two-hour view and interval-display restriction for the new reference list; the frozen 012 remains unchanged and its unaffected requirements apply. No configurable horizon or additional /boss command. Preserve name refinement and all-boss access under the native 25-option autocomplete constraint. Earliest affected stage Specification.
+- [017 — Compact mobile warnings](doc/amend/017-compact-mobile-notifications.md), accepted (007.7): boss name, actual remaining time, applicable known game probability and clear compact uncertainty when relevant in the first line; remove generic introduction. Preserve precise JST information, existing delivery and scheduling semantics, optional authorized role mention and verify actual mobile preview readability. Refines 012's notification label provision. Earliest affected stage Specification.
+- OBS-007.1: keep persistent current entry points under 014; do not remove expiry, authorization, occurrence or revision safeguards for pending mutations. Clarify which buttons Irina meant or reproduce a concrete malfunction if reported. No separate amendment now.
+- OBS-007.2: explanation of administrator-only boss registration; no change.
+- OBS-007.4: native 25-suggestion limit is consistent with the existing contract; improve full-list access and name refinement under 016/014, not a defect or promise of 50 native suggestions.
+- OBS-007.6: possible catalog correction under the existing zero-versus-unknown model. Ask Irina to confirm that each of the 25 currently unknown initial delays is really zero (identify exceptions). The count alone is not evidence; no assumed zero, global reset, algorithm change or live/catalog write is authorized. If confirmed, prepare an explicit authorized targeted data correction using existing validated operations and preserve ordinary intervals and valid timers. Carry this clarification forward independently of specification reconciliation.
+
+No new Research authorized. The earlier 013 intent integration stands. Update the current specification only when explicitly instructed; the deployed baseline and uncompleted P08/P09 evidence obligations remain unchanged.
 
 ## Development Triage during P08 — 2026-12-18
 
 - [OBS-005](doc/obs/005-purple-reporting-feasibility.md): concluded without an amendment. No safe, practical, permitted PURPLE integration has been demonstrated, and Irina does not accept account risk. Retain the Discord workflow, defer unofficial integration and any separate reporting platform. Negative feasibility evidence is a valid research result, not proof of impossibility. No new Research authorized.
-- [012 — Compact mobile overview](doc/amend/012-compact-mobile-overview.md), accepted (OBS-006.1–2): compact rows with name and time primary, JST and calendar-date grouping, concise unambiguous probable marker/legend, detailed parameters in individual view, retain status distinctions and pagination. Keep nearest-only /next and use /list for planning; no separate horizon command. Refines 009. Earliest affected stage Specification.
+- [012 — Compact mobile overview](doc/amend/012-compact-mobile-overview.md), accepted (OBS-006.1–2): compact rows with name and time primary, JST and calendar-date grouping, concise unambiguous probable marker/legend, detailed parameters in individual view, retain status distinctions and pagination. At that triage: keep nearest-only /next and use /list for planning; no separate horizon command (these portions were later superseded by 016; see the 2026-12-19 decision above). Refines 009. Earliest affected stage Specification.
 - [013 — Game respawn probability](doc/amend/013-game-respawn-probability.md), accepted (OBS-006.3): allow players to see known game-defined appearance probability as optional catalog information, distinct from timer uncertainty; unknowns omitted from compact display, no guessed values. Informational only: no statistical calculation or effect on timer/notification/non-appearance logic. Source-aware data review and separately approved catalog application later; use the previously identified official source where applicable. Earliest affected stage Intent.
 - [014 — Inline boss actions](doc/amend/014-inline-boss-actions.md), accepted (OBS-006.4): direct boss-bound action access from a list row for defeat and non-appearance; per-row menu preferred if supported, row button opening the existing personal view acceptable. Preserve safety, permissions and personal/shared isolation; assess platform constraints, pagination and mobile rendering in Specification. Earliest affected stage Specification.
 
