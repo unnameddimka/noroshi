@@ -6,6 +6,8 @@ This is the sole current lifecycle register for amendments. Each numbered record
 
 ## Current status
 
+2026-12-19: P07 applicable non-live gate passed on `dca4829`, REV-012/013 Verified and independent A36/A62 rehearsals complete; controlled P08 deployment authorized, not yet performed. OBS-009 awaits separate Development Triage and concrete catalog delta authorization; no accepted amendment changed. See [Review 004](../review/004-p07-verification-ced493b.md).
+
 Review 004 recheck of `dca4829`: REV-012 and REV-013 independently Verified; 816 non-container tests, three independent reproductions, lint/types and CI evidence passed. P07 is still open pending independent image/upgrade/rollback and remaining verification. See [Review 004](../review/004-p07-verification-ced493b.md).
 
 | Amendment | Decision | Intent | Specification | Plan | Implementation | Independent verification |
@@ -21,13 +23,13 @@ Review 004 recheck of `dca4829`: REV-012 and REV-013 independently Verified; 816
 | [009 — Chronological overview](009-chronological-overview.md) | Accepted | N/A | Integrated | Integrated | Implemented; corrected candidate `47efe6b` | P07 complete; P08 live/commissioning pending |
 | [010 — Direct boss search](010-direct-boss-search.md) | Accepted | N/A | Integrated | Integrated | Implemented; corrected candidate `47efe6b`; live permission setup pending P08 | P07 complete; P08 live/commissioning pending (REV-006/007/010/011 independently Verified) |
 | [011 — Boss catalog reconciliation](011-boss-catalog-reconciliation.md) | Accepted | N/A | N/A | Integrated | Approved delta applied in P08; no product import feature | Catalog values, timer/history preservation, backup, integrity and audit verified; P08 shared commissioning pending |
-| [012 — Compact mobile overview](012-compact-mobile-overview.md) | Accepted; partially superseded by 016, remainder active | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | Pending |
-| [013 — Game respawn probability](013-game-respawn-probability.md) | Accepted | Integrated | Integrated | Integrated | Implemented; candidate `dca4829` | Pending |
-| [014 — Inline boss actions](014-inline-boss-actions.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | Pending |
-| [015 — Compact time input](015-compact-time-input.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | Pending |
-| [016 — Schedule and reference views](016-schedule-and-reference-views.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | Pending |
-| [017 — Compact mobile notifications](017-compact-mobile-notifications.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | Pending |
-| [018 — Panel replacement without a pin](018-panel-replacement-without-pin.md) | Accepted | N/A | Integrated | Integrated | Implemented; corrected candidate `dca4829` | REV-012/013 ([Review 004](../review/004-p07-verification-ced493b.md)) Fixed by the implementer; independent recheck pending |
+| [012 — Compact mobile overview](012-compact-mobile-overview.md) | Accepted; partially superseded by 016, remainder active | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
+| [013 — Game respawn probability](013-game-respawn-probability.md) | Accepted | Integrated | Integrated | Integrated | Implemented; candidate `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
+| [014 — Inline boss actions](014-inline-boss-actions.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
+| [015 — Compact time input](015-compact-time-input.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
+| [016 — Schedule and reference views](016-schedule-and-reference-views.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
+| [017 — Compact mobile notifications](017-compact-mobile-notifications.md) | Accepted | N/A | Integrated | Integrated | Implemented; candidate `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
+| [018 — Panel replacement without a pin](018-panel-replacement-without-pin.md) | Accepted | N/A | Integrated | Integrated | Implemented; corrected candidate `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
 
 P07 started and independently reviewed `ced493b` on 2026-12-19. [Review 004](../review/004-p07-verification-ced493b.md) found two Open implementation defects (REV-012/013) in panel replacement/retirement. Developer authorized publication and return to Implementation for the corrections; no numbered decision or governing contract changed. P07 remains incomplete for 012–018, with independent candidate recheck and A36 rehearsal still required. Preserve previous verified baseline evidence and separate P08/P09 obligations.
 

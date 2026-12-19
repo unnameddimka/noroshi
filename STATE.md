@@ -2,41 +2,39 @@
 
 **Mode:** Development
 
-**Active transition:** Implementation → Verification (P07 recheck)
+**Active transition:** Verification → Deployment (P08)
 
-**Active stage:** Verification — P07, independent pre-deployment recheck of the corrected combined release candidate R11–R15, `dca4829b5709891e0a83cff1c60086ef4014a558`: findings REV-012 and REV-013 of [Review 004](doc/review/004-p07-verification-ced493b.md) and the P07 checks that were still outstanding there.
+**Active stage:** Deployment — controlled upgrade of the existing Noroshi instance to the independently reviewed R11–R15 candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, followed by commissioning. No second staging service.
 
-**Transition authority:** Human developer, 2026-12-19: explicit instruction "Authorize P07 recheck" after the implementer's report on the corrected candidate.
+**Transition authority:** Human developer, 2026-12-19: "Фиксируй результат, проверяй что там тебе надо на хецнере и переходим к деплою." The independent P07 gate is passed; this authorizes the controlled deployment, not unrestricted operational changes or user acceptance.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; approved 011 catalog reconciliation applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–018 are integrated in the governing contracts and implemented in candidate `ced493ba7a1f5a6abe53abc25d480d733b7ea052`, image `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe`, schema 5. Independent P07 review found two implementation defects in that candidate; it must not be deployed. Both are independently Verified in the replacing candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`, schema 5, which is the subject of the authorized P07 recheck. The code recheck passed; independent image execution/A36 and remaining P07 checks are still pending. The candidate is not deployed. See [Review 004](doc/review/004-p07-verification-ced493b.md) and the [amendment register](doc/amend/STATE.md).
+**Work status:** Existing deployed release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, schema 4, healthy as last checked. Selected new source `dca4829b5709891e0a83cff1c60086ef4014a558` and image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`, schema 5. REV-012/013 independently Verified; P07 passed, including isolated A36 and A62 format switch rehearsal. Not yet deployed. 012–018 integrated; 011 completed for baseline. P08 actual deployment/commissioning and P09 acceptance pending. [Review 004](doc/review/004-p07-verification-ced493b.md) and [amendment register](doc/amend/STATE.md) retain evidence.
 
-**Next transition:** On explicit human authorization: Verification → Deployment (P08) after the complete P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals require it. The earlier candidates `2333536` and `ced493b` are superseded and must not be verified or deployed. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** P08 controlled deployment and commissioning, then explicit human authorization of Deployment → Acceptance only after relevant checks; A26 requires Irina's actual acceptance. OBS-009 remains awaiting separate Development Triage, nonblocking as recorded; no new amendment integrated. Proposed catalog probability/zero-delay application needs a protected concrete per-field delta and separately explicit approval. No automatic rollback that restores older data without explicit authorization; preserve any intervening live state.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Current governing product intent |
-| doc/spec.md | Governing specification, incorporating 012–018; 62 acceptance criteria |
-| doc/plan.md | Remaining work; P07 defines this stage, R11–R15 are the contract under review |
-| OBS-005–008, English and Japanese; numbered amendment records | Observations and frozen accepted decisions |
-| Candidate `dca4829`: source, tests, migration, configuration, packaging, image, user guides in both languages and doc/operations.md | Subject of verification; identity and evidence under Implementation outcome — corrections of Review 004 |
-| Superseded candidates `ced493b` and `2333536` with their evidence below | Evidence for R11–R15; applies to the candidate except for the corrected panel replacement and cleanup |
-| Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
-| METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
+| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts, including accepted 012–018, P08–P09 and A01–A62 |
+| Candidate `dca4829`, immutable digest above, Review 004, prior Reviews 001–003 | Verified release and evidence; do not deploy superseded candidates |
+| doc/operations.md, user guides EN/JA; existing protected host configuration | Deployment and commissioning procedures |
+| OBS-005–009, frozen accepted amendment records; prior baseline `47efe6b` and P08 evidence | Historical/relevant constraints and pending confirmations; OBS-009 does not authorize contract or data changes |
+| METHODOLOGY.md, AGENTS.md | Process and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Verification work
+## Outgoing artifacts — READ-WRITE within authorized Deployment
 
 | Artifact | Role |
 |---|---|
-| doc/review/ | Recheck of REV-012/013 in Review 004 or a new linked review (English only); finding status is set by the reviewer; earlier reviews stay as they are |
-| STATE.md, doc/amend/STATE.md | Verification evidence and mapping of A01–A62, checks left to P08/P09, blockers, propagation status (English only) |
-| doc/obs/, doc/ja/obs/ | New observations if discovered |
-| doc/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
+| Existing Noroshi service and protected operational evidence | Exact selected image, verified pre-upgrade backup, persistent settings/data and least privilege, health and panel checks; no other workload or privilege change |
+| STATE.md, doc/amend/STATE.md; new deployment evidence if needed | Actual deployment facts, verified checks, blockers and outstanding commissioning, English only |
+| doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals when appropriate; no changes to accepted numbered decisions |
 
-P07 follows the plan. Besides the two findings, Review 004 left these checks outstanding: execution of the exact image, the independent A36 upgrade/refusal/restore/re-upgrade drill, the panel format switch in both directions (A62), the candidate-specific image, security and operational checks, and the remaining acceptance mapping. They need an environment with Docker; the implementer's runs and CI do not replace them.
+Separate authorization required for catalog writes, app permission/role/channel changes, destructive live tests and restore that would lose intervening data. Do not change intent/spec/plan/source or deploy unrelated services. Keep direct search disabled unless separately authorized; preserve 011 and unknown probabilities/delays, obtain coordinated live/mobile commissioning evidence. Keep P08 open until complete; do not declare acceptance. 
 
-The independent reviewer is ChatGPT; Claude wrote the implementation and the guides and does not mark its own work Verified. Corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, source, guides, methodology or project rules in this stage. Use synthetic data and isolated resources only; no second staging instance. Do not advance to Deployment without human direction.
+## P07 gate — 2026-12-19
+
+See [Review 004](doc/review/004-p07-verification-ced493b.md#independent-p07-gate-and-a36a62-rehearsal--2026-12-19). Code recheck and CI succeeded, REV-012/013 independently Verified. Exact image independently pulled/executed on amd64; previous security/lock/build evidence retained and pinned patched runtime versions confirmed. Guarded isolated Compose rehearsal succeeded: schema 4 → 5, integrity/foreign keys and synthetic role retained, schema-4 backup verified and separately restored, old image refused newer schema, isolated restore → old healthy → new healthy → restart healthy, project volumes removed. Both format directions verified using simulated Discord and actual old/new code. Non-live gate passed. OBS-009 is a newly recorded nonblocking clarification awaiting separate triage, not a new accepted contract or catalog authorization. Developer authorized P08. 
 
 ## Independent recheck outcome — Review 004, 2026-12-19
 
