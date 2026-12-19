@@ -2,38 +2,42 @@
 
 **Mode:** Development
 
-**Active transition:** Specification → Plan
+**Active transition:** Plan → Implementation
 
-**Active stage:** Plan — AMEND-019 integrated in the specification and the plan; awaiting the developer's decision on Plan → Implementation (R16). Intent unchanged.
+**Active stage:** Implementation — R16, lasting row actions in the upcoming-boss list ([Amendment 019](doc/amend/019-upcoming-action-lifetime.md)), yielding one new release candidate. Intent unchanged.
 
-**Transition authority:** Human developer, 2026-12-19, approved the specification discussion and explicitly requested specification publication and marker advancement to Plan.
+**Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R16" after the integration of 019 into specification and plan.
 
-**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 specification and plan integrated, not implemented; no new deployment performed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
+**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 specification and plan integrated, implementation in progress; no new deployment performed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
 
 **Plan change (completed):** AMEND-019 / D25, §§3.2, 3.4 and A63 are reconciled in the plan as package R16, see the outcome below. Delivery by Discord and actual iPhone behavior remain unverified.
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** On explicit human authorization: Plan → Implementation (R16). Preserve outstanding P08 commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized.
+**Next transition:** Implementation → Verification (P07) only on explicit human authorization, after the candidate and its evidence are recorded. Preserve outstanding P08 commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Governing product intent; unchanged |
-| doc/spec.md, source/tests, candidate and prior verification/deployment evidence | Prior downstream work; retain for later reconciliation |
-| OBS-009, accepted amendment records, current specification | Triage evidence and applicable constraints |
+| doc/spec.md | Governing specification, incorporating 012–019; 63 acceptance criteria |
+| doc/plan.md | Remaining work; R16 defines this stage |
+| OBS-009, numbered amendment records | Observations and frozen accepted decisions |
+| Deployed release `dca4829`, Reviews 001–004 and recorded P07/P08 evidence | Baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Process and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Plan
+## Outgoing artifacts — READ-WRITE within authorized Implementation work
 
 | Artifact | Role |
 |---|---|
-| doc/plan.md | Reconcile AMEND-019 and affected acceptance criteria within Plan scope |
-| STATE.md, doc/amend/STATE.md | Factual status and propagation; no self-authorized stage transition |
-| doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals when appropriate; accepted numbered decisions remain frozen |
+| Source, tests, affected build/configuration assets if needed | R16 |
+| doc/user-guide.md, doc/ja/user-guide.md | User guides, both languages in the same commit |
+| doc/operations.md | Technical operator guide, English only |
+| STATE.md, doc/amend/STATE.md | Factual progress, evidence, exact candidate/image, blockers (English only) |
+| doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals if discovered; accepted numbered decisions remain frozen |
 
-No changes to intent, specification, source, deployment or live catalog under this Plan scope. Specification and plan integration are complete. Separate operational authorization remains necessary for future catalog deltas and other gated live actions. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+Do not edit intent, specification, plan, frozen amendment records, methodology or project rules, start P07 or change the running service. Claude does not mark its own work Verified. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
 
 ## Plan integration outcome — 019, 2026-12-19
 
