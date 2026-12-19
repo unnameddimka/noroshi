@@ -126,3 +126,14 @@ Cleanup stays limited to exactly recorded messages of the bot. The pin-refusal c
 - Isolated drill with the published images: deployed image → candidate → refusal by the deployed image → restored pre-migration backup → candidate; data and integrity unchanged. Panel rehearsal in both directions with the code of `47efe6b` and simulated Discord passed. This is the implementer's evidence and does not replace the independent rehearsal.
 - `doc/operations.md` describes both cases. The user guides are not affected. No schema, dependency or configuration change.
 - CI of the commit that published this review failed, because Ruff also formats Python samples in Markdown. Ruff now formats code files only; the samples above are unchanged.
+
+## Independent recheck — 2026-12-19
+
+**Reviewer:** ChatGPT. **Selected source:** `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`.
+
+| Finding | Independent status | Result |
+|---|---|---|
+| REV-012 | Verified | The durable retirement record excludes the copy from reuse, both transactional activation paths refuse a recorded copy, and retirement refuses the current panel. Independent reproduction passed with and without restart, including the actual cleanup worker; the final canonical panel remained pinned and obsolete copies disappeared. Candidate regressions include postponed and in-flight cleanup. |
+| REV-013 | Verified | Independent deletion-before-pin reproduction now raises PanelGoneError, preserves exact old settings and pin, and leaves the old controls usable after cleanup. Candidate regressions cover both command aliases, other channel/first panel and existing unpinned replacement under the unchanged D24 rules. |
+
+Fetched the changed source/test/build files by candidate identity and checked their blob hashes against Git; retained the previously checked unchanged source. Independent local regression: 816 passed, six deselected; Ruff format/check and strict mypy passed (46 source files). Three additional independent adapted reproductions passed. Independently inspected [CI 50478234972](https://github.com/unnameddimka/noroshi/actions/runs/50478234972): exact head, 816 non-container and six container tests passed, image digest published. No new implementation finding or upstream amendment identified. The independent image execution, A36 and cross-format rehearsal and applicable outstanding security/operational evidence remain required before closing P07. Developer authorized recorded recheck and bounded Hetzner rehearsal, followed by controlled deployment only on passing the gate. Host preflight: existing schema-4 service healthy; Docker and Compose available, time synchronized, free capacity adequate. Image pull and drill pending operator tool confirmation. No production modification or live operation performed by this recheck.

@@ -6,6 +6,8 @@ This is the sole current lifecycle register for amendments. Each numbered record
 
 ## Current status
 
+Review 004 recheck of `dca4829`: REV-012 and REV-013 independently Verified; 816 non-container tests, three independent reproductions, lint/types and CI evidence passed. P07 is still open pending independent image/upgrade/rollback and remaining verification. See [Review 004](../review/004-p07-verification-ced493b.md).
+
 | Amendment | Decision | Intent | Specification | Plan | Implementation | Independent verification |
 |---|---|---|---|---|---|---|
 | [001 — Provisional respawns](001-provisional-respawns.md) | Accepted | Integrated | Integrated | Integrated | Implemented | P07 complete; P08 live/commissioning pending |
