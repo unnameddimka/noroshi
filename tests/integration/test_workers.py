@@ -220,7 +220,10 @@ async def test_concurrency_is_bounded(bench: Bench) -> None:
     bench.gateway.gate = asyncio.Event()
     bench.rig.clock.set("2026-12-17 12:55")
     await bench.scheduler.tick()
-    await asyncio.sleep(0.1)
+    async with asyncio.timeout(10):  # however busy the machine is
+        while bench.gateway.attempts < scheduler_module.MAX_CONCURRENT_SENDS:
+            await asyncio.sleep(0.01)
+    await asyncio.sleep(0.1)  # time for one send too many
     assert bench.gateway.attempts == scheduler_module.MAX_CONCURRENT_SENDS
     bench.gateway.gate.set()
     await bench.scheduler.drain(5)
