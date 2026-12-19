@@ -8,9 +8,9 @@
 
 **Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R11–R14" after the implementer's review of the plan and the answers recorded under Implementation decisions below.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; their implementation (R11–R14) is in progress, not independently verified or deployed.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; R11–R14 are implemented as one release candidate `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d`, schema 5; it is not independently verified or deployed. See Implementation outcome below.
 
-**Next transition:** After the Implementation candidate and evidence are recorded, bring [OBS-008](doc/obs/008-dashboard-replacement-pin-denial.md) to human-directed Development Triage before affected Verification (P07); reconcile affected contracts/evidence under separate authorization following the decision. Implementation remains the active stage; no downstream transition is authorized by filing the observation. Preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** The Implementation candidate and evidence are now recorded. Bring [OBS-008](doc/obs/008-dashboard-replacement-pin-denial.md) to human-directed Development Triage before affected Verification (P07); reconcile affected contracts/evidence under separate authorization following the decision. Implementation remains the active stage; no downstream transition is authorized by filing the observation. Preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -46,6 +46,47 @@ Answered by the human developer before the start of R11–R14; details the speci
 Implementer's reading, stated before the start without objection: input typed with a Japanese IME is folded to ASCII before the strict HHMM / HH:MM check, as existing input already is.
 
 **Pending observation for later triage:** [OBS-008 — dashboard replacement when pinning is refused](doc/obs/008-dashboard-replacement-pin-denial.md) ([Japanese](doc/ja/obs/008-dashboard-replacement-pin-denial.md)). Developer asked to file the discrepancy now while Implementation is in progress, then reconcile through the normal procedure. The recorded pin-denial decision remains factual implementation context; Specification §3.2 and Plan R12/P08 still need formal reconciliation, including degraded-versus-pinned commissioning evidence (A21/A22/A62). No accepted amendment, protected document edit, independent verification or live action is authorized by the observation. Preserve already authorized work and review the discrepancy at the next human-directed triage before affected verification.
+
+## Implementation outcome — R11–R14, 2026-12-19
+
+**Candidate:** `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d` (linux/amd64 and linux/arm64, revision label equal to the commit, anonymous pull checked). CI [50461675409](https://github.com/unnameddimka/noroshi/actions/runs/50461675409) succeeded. Later documentation-only commits also publish images; they are not the candidate. The following is the implementer's own evidence, not independent verification.
+
+| Package | Result |
+|---|---|
+| R11 `6892616` | Migration `0005_appearance_probability.sql` (one nullable checked column, existing bosses unknown); `domain/probability.py` decides where the value applies (reported or assumed defeat only); `/登録`, `/編集` set and clear, audit, card |
+| R12 `72b2816` | Panel, `/next` and `/list` as Components V2 layouts with an 操作 button per boss; full private schedule from the panel; `pages.py` keeps the state a private view was opened with for 15 minutes; format replacement in `dashboard.py` |
+| R13 `ca7e0d8` | `HHMM` next to `HH:MM`, with and without a date; boss-first warning, legend and details below, role mention last |
+| R14 `2333536` | User guide (both languages), `doc/operations.md`, Japanese help |
+
+**Checks**
+
+- 754 tests passed locally and in CI, and on the image's SQLite 3.46.1; formatting, lint and types clean. The fake Discord enforces 40 nested components, 4000 characters, the irreversible V2 flag and unique identifiers.
+- Six container tests passed on the published digest.
+- Isolated drill with both published images, synthetic data and no network: deployed release (schema 4) → candidate applied migration 5 and kept bosses, cycles, role, initial delays and cleanup records; integrity and foreign keys clean; the deployed release refused schema 5; its pre-migration backup restored schema 4 with the same data; the second update succeeded. Nothing was left over.
+- Panel format in both directions with the actual code of `47efe6b` and of the candidate on one database and one fake Discord: update leaves one pinned layout; after the restore the deployed release posts and pins its own panel and refuses the layout's controls; the next update takes the layout over and leaves one panel. This is not a live check.
+
+**Criteria**
+
+| Criteria | Evidence |
+|---|---|
+| A56–A57 | `tests/integration/test_probability.py`, `test_reset_migration.py`, probability cases in `tests/contract/test_reset_and_list.py`, `test_views.py` |
+| A05, A32, A51, A58–A59 | `tests/contract/test_views.py`, `test_commands.py` |
+| A16, A60 | `tests/contract/test_gateway.py`, `tests/integration/test_outbox.py`, `test_warning_reuse.py`. Lock-screen preview on an iPhone is outstanding (P08) |
+| A39, A61 | `tests/unit/test_timeinput.py`, `tests/contract/test_aliases.py`, `test_panel.py` |
+| A21–A22, A62 | `tests/contract/test_panel.py`, `test_panel_format.py` (interruption at every step, restart, refused posting and pinning, leftovers, race with feedback and relocation), both drills. Live part outstanding (P08) |
+| A01–A04, A06–A15, A17–A20, A23–A25, A27–A31, A33–A35, A37–A38, A40–A50, A52–A55 | Existing tests named after their criterion; all pass on the candidate |
+| A36 | Drill above; the independent drill is part of P07 |
+| A26 | Irina's acceptance (P09) |
+
+**For the reviewer**
+
+- Refused pinning follows the developer's decision and OBS-008: an explicit refusal (any permanent HTTP error, also the channel's pin limit) activates the new panel unpinned and degraded; an ambiguous or passing failure leaves the old panel in charge and the next refresh continues with the message already posted. The same order, pin before switch, now also applies to `/パネル`. Specification and plan are unchanged.
+- The replaced message of the other format is deleted, not edited: its removal is recorded in the same transaction as the switch, so that an interruption cannot leave it behind, and the deployed release posts its own panel again after a rollback. A panel moved with `/パネル` still points to the new one, as before.
+- 最終更新 on the panel is when its content last changed. Rows no longer contain a countdown, so an unchanged panel is not edited every minute.
+- The panel has room for ten rows. Private pages do not survive a restart.
+- Rolling back to the deployed release requires the pre-migration backup and loses what was recorded since the update.
+
+**Outstanding:** Development Triage of OBS-008; P07; all live, mobile and target-host evidence (P08); acceptance (P09). Entering probability values is a separate, separately authorized catalog task.
 
 ## Documentation language policy — 2026-12-19 (effective immediately)
 
