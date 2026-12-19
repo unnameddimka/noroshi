@@ -29,7 +29,7 @@ This is the sole current lifecycle register for amendments. Each numbered record
 
 P07 started and independently reviewed `ced493b` on 2026-12-19. [Review 004](../review/004-p07-verification-ced493b.md) found two Open implementation defects (REV-012/013) in panel replacement/retirement. Developer authorized publication and return to Implementation for the corrections; no numbered decision or governing contract changed. P07 remains incomplete for 012–018, with independent candidate recheck and A36 rehearsal still required. Preserve previous verified baseline evidence and separate P08/P09 obligations.
 
-Both findings were corrected on 2026-12-19 in candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, which replaces `ced493b` for 012–018; see root STATE.md for image identity and evidence. The P07 recheck needs the developer's authorization and has not started.
+Both findings were corrected on 2026-12-19 in candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, which replaces `ced493b` for 012–018; see root STATE.md for image identity and evidence. The developer authorized the P07 recheck of that candidate on 2026-12-19; it has not started.
 
 R11–R14 implemented 012–017 in candidate `233353694d9f2a3b71370e6b603438438881f43d` on 2026-12-19; see root STATE.md for image identity, evidence and outstanding checks. [OBS-008](../obs/008-dashboard-replacement-pin-denial.md), the panel replacement when pinning is refused, was triaged on the same day and accepted as 018.
 
