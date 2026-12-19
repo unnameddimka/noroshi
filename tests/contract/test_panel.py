@@ -522,7 +522,8 @@ async def test_a14_correction_dialog_confirms_old_and_new_time(bot: Bot) -> None
     boss = await bot.rig.add()
     card = await bot.card(boss)
     dialog = await bot.discord.click(card, "出現予定を修正")
-    await bot.discord.submit(dialog, "18:45", card)
+    assert "2130" in dialog.modal["components"][0]["components"][0]["placeholder"]  # type: ignore[index]
+    await bot.discord.submit(dialog, "1845", card)
     text = bot.discord.text(card)
     assert "変更前の出現予定：2026/12/17 13:00 JST" in text
     assert "変更後の出現予定：2026/12/17 18:45 JST" in text

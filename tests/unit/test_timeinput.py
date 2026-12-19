@@ -50,10 +50,12 @@ def test_range_limits_are_jst_calendar_boundaries() -> None:
         ("2026-12-17 12:00", " ２１：０５ ", APPEARANCE, "2026-12-17 21:05"),
     ],
 )
-def test_a39_input_resolves_to_the_specified_instant(
+def test_a39_a61_input_resolves_to_the_specified_instant(
     now: str, text: str, purpose: TimePurpose, expected: str
 ) -> None:
     assert parse_jst(text, jst(now), purpose) == jst(expected)
+    # Without the colon it is the same time, also typed with full-width digits.
+    assert parse_jst(text.replace(":", "").replace("：", ""), jst(now), purpose) == jst(expected)
 
 
 @pytest.mark.parametrize("purpose", list(TimePurpose))
@@ -65,7 +67,16 @@ def test_a39_input_resolves_to_the_specified_instant(
         "24:00",
         "12:60",
         "9:05",
-        "1205",
+        "905",
+        "12 05",
+        "01205",
+        "120500",
+        "2460",
+        "1260",
+        "2026-12-17 905",
+        "2026-12-17 2400",
+        "20261217 1205",
+        "202612171205",
         "12:05:30",
         "12:05 JST",
         "-1:00",
@@ -117,6 +128,7 @@ def test_to_minute_truncates() -> None:
         ("2026-12-23 15:00:00", "2026-12-23 15:00", "2026-12-23 15:00"),  # exactly now
         ("2026-12-23 16:00", "２０２６－１２－２３　１５：００", "2026-12-23 15:00"),
         ("2027-01-05 09:00", "2026-12-23 15:00", "2026-12-23 15:00"),  # long ago is allowed
+        ("2026-12-23 16:00", "2026-12-23 1500", "2026-12-23 15:00"),
     ],
 )
 def test_a47_maintenance_end_is_a_full_past_jst_time(now: str, text: str, expected: str) -> None:
@@ -127,6 +139,9 @@ def test_a47_maintenance_end_is_a_full_past_jst_time(now: str, text: str, expect
     ("text", "code"),
     [
         ("15:00", Invalid.MAINTENANCE_FORMAT),  # the date is required
+        ("1500", Invalid.MAINTENANCE_FORMAT),
+        ("2026-12-23 150", Invalid.MAINTENANCE_FORMAT),
+        ("2026-12-23 1601", Invalid.MAINTENANCE_IN_FUTURE),
         ("2026-12-23", Invalid.MAINTENANCE_FORMAT),
         ("2026/12/23 15:00", Invalid.MAINTENANCE_FORMAT),
         ("", Invalid.MAINTENANCE_FORMAT),

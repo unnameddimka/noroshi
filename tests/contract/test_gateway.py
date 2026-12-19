@@ -27,12 +27,11 @@ def alert(**changes: object) -> Alert:
     return Alert(**{**values, **changes})  # type: ignore[arg-type]
 
 
-async def test_a16_alert_text_and_role_mention(bot: Bot) -> None:
+async def test_a16_a60_alert_text_and_role_mention(bot: Bot) -> None:
     message_id = await bot.gateway.send_alert(alert())
     message = bot.discord.messages[message_id]
     assert message["content"] == (
-        f"<@&{ROLE}>\n🔔 ボス出現予定のお知らせ\nボス：タラキン\n"
-        f"出現予定：2026/12/17 13:00 JST\nサーバー：{SERVER}\n残り：約5分"
+        f"🔔 タラキン — あと約5分\n出現予定：2026/12/17 13:00 JST\nサーバー：{SERVER}\n<@&{ROLE}>"
     )
     assert message["allowed_mentions"] == {"parse": [], "roles": [ROLE]}
     _, _, payload = bot.discord.requests[-1]
@@ -40,11 +39,26 @@ async def test_a16_alert_text_and_role_mention(bot: Bot) -> None:
     assert payload["enforce_nonce"] is True
 
 
-async def test_a16_probable_label_and_recalculated_countdown(bot: Bot) -> None:
-    late = alert(probable=True, now=jst("2026-12-17 12:59:10"))
-    text = bot.discord.text(await bot.gateway.send_alert(late))
-    assert f"出現予定：2026/12/17 13:00 JST — {texts.PROBABLE}" in text
-    assert "残り：1分未満" in text
+@pytest.mark.parametrize(
+    ("changes", "first"),
+    [
+        ({"probability": 100}, "🔔 タラキン — あと約5分 (100%)"),
+        ({"probability": 0}, "🔔 タラキン — あと約5分 (0%)"),
+        ({"probable": True}, "🔔 タラキン — あと約5分 ※"),
+        ({"probable": True, "probability": 33}, "🔔 タラキン — あと約5分 (33%) ※"),
+        ({"now": jst("2026-12-17 12:57:40")}, "🔔 タラキン — あと約2分"),
+        ({"now": jst("2026-12-17 12:59:10"), "probable": True}, "🔔 タラキン — あと1分未満 ※"),
+    ],
+)
+async def test_a60_first_line_is_enough_for_a_preview(
+    bot: Bot, changes: dict[str, object], first: str
+) -> None:
+    content = bot.discord.messages[await bot.gateway.send_alert(alert(**changes))]["content"]
+    lines = content.splitlines()
+    assert lines[0] == first
+    # The certainty of the time is explained in the same message, whatever the probability is.
+    assert (texts.LEGEND in lines) == ("probable" in changes)
+    assert "出現予定：2026/12/17 13:00 JST" in lines
 
 
 @pytest.mark.parametrize("role_id", [None, 4999, GUILD])

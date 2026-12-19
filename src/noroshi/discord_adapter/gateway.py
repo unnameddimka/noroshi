@@ -118,13 +118,11 @@ class DiscordGateway:
         return problems
 
     async def send_alert(self, alert: Alert) -> int:
-        text = texts.alert(
-            alert.boss_name, alert.expected_at, alert.probable, alert.server_label, alert.now
-        )
+        text = texts.alert(alert)
         mentions = discord.AllowedMentions.none()
         role_id = self._usable_role(alert)
         if role_id is not None:
-            text = f"<@&{role_id}>\n{text}"
+            text = f"{text}\n<@&{role_id}>"  # last: a preview shows the beginning
             mentions = discord.AllowedMentions(
                 everyone=False, users=False, roles=[discord.Object(role_id)], replied_user=False
             )

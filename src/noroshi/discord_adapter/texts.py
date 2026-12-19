@@ -23,6 +23,7 @@ from noroshi.application.model import (
     ResetEntry,
     ResetPreview,
 )
+from noroshi.application.ports import Alert
 from noroshi.domain.errors import Invalid
 from noroshi.domain.intervals import format_hours
 from noroshi.domain.limits import CONFIRMATION_SECONDS, MAX_DELAY_SECONDS, MAX_NAME_LENGTH
@@ -38,9 +39,14 @@ STATES: Final = {
     State.UNRESOLVED: "初回出現時刻未設定",
 }
 UNKNOWN_TIME: Final = "未設定"
-MAINTENANCE_FORMAT: Final = "「2026-12-23 15:00」の形式（日本時間・24時間表記、日付も必須）"
+MAINTENANCE_FORMAT: Final = (
+    "「2026-12-23 1500」または「2026-12-23 15:00」の形式（日本時間・24時間表記、日付も必須）"
+)
 
-TIME_FORMATS: Final = "「21:30」または「2026-12-31 21:30」の形式（日本時間・24時間表記）"
+TIME_FORMATS: Final = (
+    "「2130」「21:30」「2026-12-31 2130」「2026-12-31 21:30」のいずれかの形式"
+    "（日本時間・24時間表記）"
+)
 
 INVALID: Final = {
     Invalid.TIME_FORMAT: f"時刻を読み取れませんでした。{TIME_FORMATS}で入力してください。",
@@ -629,14 +635,15 @@ def choose_from(names: list[str], more: bool) -> str:
     return f"ボスを1体に特定できませんでした。入力候補から選んでください。\n候補：{listed}{suffix}"
 
 
-def alert(name: str, expected_at: int, probable: bool, server: str, now: int) -> str:
-    return (
-        "🔔 ボス出現予定のお知らせ\n"
-        f"ボス：{safe(name)}\n"
-        f"出現予定：{estimate(expected_at, probable)}\n"
-        f"サーバー：{safe(server)}\n"
-        f"残り：{about(expected_at - now)}"
-    )
+def alert(alert: Alert) -> str:
+    """The boss comes first, so that it survives a shortened preview on a phone."""
+    first = f"🔔 {safe(alert.boss_name)} — あと{about(alert.expected_at - alert.now)}"
+    if alert.probability is not None:
+        first += f" ({alert.probability}%)"
+    lines = [f"{first} {MARK}", LEGEND] if alert.probable else [first]
+    lines.append(f"出現予定：{format_jst(alert.expected_at)}")
+    lines.append(f"サーバー：{safe(alert.server_label)}")
+    return "\n".join(lines)
 
 
 PERMISSIONS: Final = {
@@ -706,9 +713,10 @@ HELP: Final = [
     ),
     (
         "時刻の入力方法（日本時間）",
-        "`21:30` または `2026-12-31 21:30` の形式で入力します。\n"
-        "・討伐時刻の `21:30` は、直近に過ぎた21:30です。\n"
-        "・出現予定の `21:30` は、次に来る21:30です（翌日になることもあります）。\n"
+        "`2130`、`21:30`、`2026-12-31 2130`、`2026-12-31 21:30` のどれでも入力できます。\n"
+        "・コロンを省くときは、必ず4桁で入力します（8時16分は `0816`）。\n"
+        "・討伐時刻の `2130` は、直近に過ぎた21:30です。\n"
+        "・出現予定の `2130` は、次に来る21:30です（翌日になることもあります）。\n"
         "・それ以外の日や、過去の出現予定は、日付も入力してください。\n"
         "登録時に、日付を含む時刻を表示します。",
     ),
@@ -746,7 +754,7 @@ HELP: Final = [
     (
         "メンテナンス後（管理者）",
         "管理者は `/リセット` `/reset` またはパネルの「メンテナンスリセット」で、"
-        "実際のメンテナンス終了日時（例：`2026-12-23 15:00`）を入力します。"
+        "実際のメンテナンス終了日時（例：`2026-12-23 1500`）を入力します。"
         "内容を確認してから確定すると、対象のボスの出現予定を"
         "「メンテナンス終了＋初回出現時間」にまとめて設定します。\n"
         "・初回出現時間 0 は、メンテナンス終了と同時に出現します。\n"

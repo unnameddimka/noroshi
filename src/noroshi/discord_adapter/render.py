@@ -422,7 +422,7 @@ def time_dialog(control: ActionId) -> discord.ui.Modal:
         control,
         discord.ui.TextInput(
             label="討伐時刻（日本時間）" if defeat else "次の出現予定（日本時間）",
-            placeholder="21:30 または 2026-12-31 21:30",
+            placeholder="2130・21:30・2026-12-31 2130・2026-12-31 21:30",
             custom_id=INPUT_ID,
             max_length=40,
         ),
@@ -450,7 +450,7 @@ def reset_dialog() -> discord.ui.Modal:
         ResetDialogId(),
         discord.ui.TextInput(
             label="メンテナンス終了日時（日本時間・日付も必須）",
-            placeholder="2026-12-23 15:00",
+            placeholder="2026-12-23 1500 または 2026-12-23 15:00",
             custom_id=INPUT_ID,
             max_length=40,
         ),

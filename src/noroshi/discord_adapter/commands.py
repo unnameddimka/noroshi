@@ -48,8 +48,8 @@ class Option:
     english: str
 
 
-TIME = "21:30 または 2026-12-31 21:30（日本時間）"
-TIME_EN = "21:30 or 2026-12-31 21:30 (Japan time)"
+TIME = "2130・21:30・2026-12-31 2130・2026-12-31 21:30（日本時間）"
+TIME_EN = "2130, 21:30, 2026-12-31 2130 or 2026-12-31 21:30 (Japan time)"
 DELAY = "討伐報告がないとき、討伐と仮定するまでの秒数"
 DELAY_EN = "Seconds until an unreported defeat is assumed"
 HOURS = "時間単位（例：12、1.5）"
@@ -438,8 +438,8 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
         admin=True,
         maintenance_end=Option(
             "メンテ終了日時",
-            "実際に終了した日時 2026-12-23 15:00（日本時間・日付も必須）",
-            "When it actually ended: 2026-12-23 15:00 (Japan time, with date)",
+            "実際に終了した日時 2026-12-23 1500・2026-12-23 15:00（日本時間・日付も必須）",
+            "When it ended: 2026-12-23 1500 or 2026-12-23 15:00 (Japan time, with date)",
         ),
     )
     async def maintenance_reset(interaction: Interaction, maintenance_end: str) -> None:

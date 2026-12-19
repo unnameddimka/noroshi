@@ -14,8 +14,10 @@ from noroshi.domain.names import normalize_input
 
 JST = ZoneInfo("Asia/Tokyo")
 
-_FULL = re.compile(r"(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})", re.ASCII)
-_SHORT = re.compile(r"(\d{2}):(\d{2})", re.ASCII)
+# HH:MM, or the same four digits without the colon for quick typing on a phone. Nothing else:
+# a shortened or longer number could only be guessed at.
+_FULL = re.compile(r"(\d{4})-(\d{2})-(\d{2}) (\d{2}):?(\d{2})", re.ASCII)
+_SHORT = re.compile(r"(\d{2}):?(\d{2})", re.ASCII)
 
 
 class TimePurpose(Enum):
