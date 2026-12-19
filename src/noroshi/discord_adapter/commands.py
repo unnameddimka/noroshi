@@ -60,6 +60,9 @@ INITIAL_EN = "Hours from maintenance end to the first appearance, such as 0 or 1
 INCLUDED = "メンテナンスリセットで出現予定を再設定するか"
 INCLUDED_EN = "Whether a maintenance reset sets this boss's time"
 
+PROBABILITY = "ゲームの通常リスポーンでの出現確率（0〜100の整数・%）"
+PROBABILITY_EN = "The game's ordinary respawn probability, a whole percentage 0-100"
+
 
 def initial_hours(text: str | None) -> int | None:
     return None if text is None else parse_initial_delay_hours(text)
@@ -227,6 +230,11 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
         maintenance_included=Option(
             "リセット対象", f"{INCLUDED}（省略すると対象）", f"{INCLUDED_EN} (default: yes)"
         ),
+        appearance_probability_percent=Option(
+            "通常出現確率",
+            f"{PROBABILITY}。省略すると未設定",
+            f"{PROBABILITY_EN}. Unknown if omitted",
+        ),
     )
     async def add(
         interaction: Interaction,
@@ -236,6 +244,7 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
         defeat_delay_seconds: int | None = None,
         initial_delay_hours: str | None = None,
         maintenance_included: bool = True,
+        appearance_probability_percent: int | None = None,
     ) -> None:
         received_at = flows.clock.now()
 
@@ -250,6 +259,7 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
                 defeat_delay_seconds,
                 initial_delay=initial_hours(initial_delay_hours),
                 included=maintenance_included,
+                probability=appearance_probability_percent,
             )
             await flows.announce(interaction, reply, texts.registered(boss, instant, actor.user_id))
 
@@ -293,6 +303,12 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
             f"{INCLUDED}。次のリセットから適用",
             f"{INCLUDED_EN}. From the next reset",
         ),
+        appearance_probability_percent=Option("通常出現確率", PROBABILITY, PROBABILITY_EN),
+        clear_appearance_probability=Option(
+            "出現確率を未設定に",
+            "通常出現確率を未設定に戻す",
+            "Make the ordinary probability unknown again",
+        ),
     )
     async def edit(
         interaction: Interaction,
@@ -304,6 +320,8 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
         initial_delay_hours: str | None = None,
         clear_initial_delay: bool = False,
         maintenance_included: bool | None = None,
+        appearance_probability_percent: int | None = None,
+        clear_appearance_probability: bool = False,
     ) -> None:
         async def work(actor: Actor, reply: Reply) -> None:
             respawn = None if respawn_hours is None else parse_respawn_hours(respawn_hours)
@@ -321,6 +339,8 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
                 initial_delay=initial,
                 clear_initial_delay=clear_initial_delay,
                 included=maintenance_included,
+                probability=appearance_probability_percent,
+                clear_probability=clear_appearance_probability,
             )
             if before == after:
                 await reply.private(texts.UNCHANGED)

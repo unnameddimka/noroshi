@@ -76,6 +76,10 @@ INVALID: Final = {
     Invalid.INITIAL_DELAY_CONFLICT: (
         "「初回出現時間」と「初回時間を未設定に」は同時に指定できません。"
     ),
+    Invalid.PROBABILITY: "通常出現確率は0〜100の整数（%）で入力してください。",
+    Invalid.PROBABILITY_CONFLICT: (
+        "「通常出現確率」と「出現確率を未設定に」は同時に指定できません。"
+    ),
     Invalid.MAINTENANCE_FORMAT: (
         f"メンテナンス終了日時を読み取れませんでした。{MAINTENANCE_FORMAT}で入力してください。"
     ),
@@ -163,6 +167,12 @@ def initial_delay(seconds: int | None) -> str:
 def maintenance_settings(boss: BossView) -> str:
     included = "対象" if boss.maintenance_included else "対象外"
     return f"メンテナンスリセット：{included}　初回出現時間：{initial_delay(boss.initial_delay_seconds)}"
+
+
+def catalog_probability(boss: BossView) -> str:
+    """The catalog value for details, where an unknown one is said to be unknown."""
+    percent = boss.appearance_probability_percent
+    return f"通常出現確率：{UNKNOWN_TIME if percent is None else f'{percent}%'}"
 
 
 def remaining(seconds: int) -> str:
@@ -266,6 +276,7 @@ def card(boss: BossView, now: int) -> str:
     if boss.maintenance_anchor is not None:
         lines.append(f"適用済みのメンテナンス終了：{format_jst(boss.maintenance_anchor)}")
     lines.append(f"リスポーン時間：{format_hours(boss.respawn_seconds)}")
+    lines.append(catalog_probability(boss))
     lines.append(f"討伐待機：{delay(boss)}")
     lines.append(maintenance_settings(boss))
     if boss.last_defeat_at is not None:
@@ -473,7 +484,8 @@ def registered(boss: BossView, entered_at: int, user_id: int) -> str:
         f"入力された出現予定：{format_jst(entered_at)}\n"
         f"出現予定：{estimate(boss.expected_at, boss.probable)}\n"
         f"リスポーン時間：{format_hours(boss.respawn_seconds)}　討伐待機：{delay(boss)}\n"
-        f"{maintenance_settings(boss)}"
+        f"{maintenance_settings(boss)}\n"
+        f"{catalog_probability(boss)}"
     )
 
 
@@ -493,6 +505,9 @@ def edited(before: BossView, after: BossView, user_id: int) -> str:
         old = initial_delay(before.initial_delay_seconds)
         new = initial_delay(after.initial_delay_seconds)
         lines.append(f"初回出現時間：{old} → {new}（次のリセットから適用）")
+    if before.appearance_probability_percent != after.appearance_probability_percent:
+        old, new = (catalog_probability(b).removeprefix("通常出現確率：") for b in (before, after))
+        lines.append(f"通常出現確率：{old} → {new}（表示だけに使い、予定と通知は変わりません）")
     if before.unresolved and not after.unresolved and after.maintenance_anchor is not None:
         lines.append(
             f"メンテナンス終了（{format_jst(after.maintenance_anchor)}）をもとに出現予定を設定しました："

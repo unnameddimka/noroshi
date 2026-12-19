@@ -22,6 +22,8 @@ class Invalid(StrEnum):
     NO_ESTIMATE = "no_estimate"
     INITIAL_DELAY = "initial_delay"
     INITIAL_DELAY_CONFLICT = "initial_delay_conflict"
+    PROBABILITY = "probability"
+    PROBABILITY_CONFLICT = "probability_conflict"
     MAINTENANCE_FORMAT = "maintenance_format"
     MAINTENANCE_IN_FUTURE = "maintenance_in_future"
     MAINTENANCE_BEFORE_LAST = "maintenance_before_last"

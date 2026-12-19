@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from noroshi.domain.schedule import Reason, State
+from noroshi.domain.probability import applicable_probability
+from noroshi.domain.schedule import Reason, Source, State
 from noroshi.domain.timeinput import DefeatTime
 from noroshi.storage.repository import Settings as Settings
 
@@ -51,6 +52,15 @@ class BossView:
     initial_delay_seconds: int | None
     maintenance_included: bool
     maintenance_anchor: int | None
+    # How the current estimate came about.
+    source: Source
+    # The catalog's ordinary appearance probability; None if unknown.
+    appearance_probability_percent: int | None
+
+    @property
+    def occurrence_probability(self) -> int | None:
+        """The known probability if it applies to the current estimate (specification section 2)."""
+        return applicable_probability(self.appearance_probability_percent, self.source)
 
     @property
     def suspended(self) -> bool:

@@ -43,6 +43,7 @@ from noroshi.domain.errors import DomainError, Invalid
 from noroshi.domain.intervals import validate_delay, validate_initial_delay
 from noroshi.domain.names import normalize_name, rank_matches, validate_name
 from noroshi.domain.ordering import chronological
+from noroshi.domain.probability import validate_probability
 from noroshi.domain.schedule import (
     Reason,
     Source,
@@ -163,12 +164,14 @@ class Tracker:
         *,
         initial_delay: int | None = None,
         included: bool = True,
+        probability: int | None = None,
     ) -> BossView:
         self.authorize(actor, admin=True)
         display = validate_name(name)
         normalized = normalize_name(display)
         override = None if delay is None else validate_delay(delay)
         initial = None if initial_delay is None else validate_initial_delay(initial_delay)
+        percent = None if probability is None else validate_probability(probability)
         now = self._clock.now()
 
         def work(db: sqlite3.Connection) -> BossView:
@@ -189,6 +192,7 @@ class Tracker:
                     now,
                     initial_delay=initial,
                     included=included,
+                    probability=percent,
                 )
                 cycle = repo.insert_cycle(
                     boss_id, expected_at, Source.INITIAL, override or self._default_delay, now
@@ -212,6 +216,8 @@ class Tracker:
         initial_delay: int | None = None,
         clear_initial_delay: bool = False,
         included: bool | None = None,
+        probability: int | None = None,
+        clear_probability: bool = False,
     ) -> tuple[BossView, BossView]:
         """Change a definition; return before and after.
 
@@ -224,6 +230,8 @@ class Tracker:
             raise DomainError(Invalid.DELAY_CONFLICT)
         if initial_delay is not None and clear_initial_delay:
             raise DomainError(Invalid.INITIAL_DELAY_CONFLICT)
+        if probability is not None and clear_probability:
+            raise DomainError(Invalid.PROBABILITY_CONFLICT)
         wanted: dict[str, int | str | None] = {}
         if name is not None:
             wanted["name"] = validate_name(name)
@@ -238,6 +246,10 @@ class Tracker:
             )
         if included is not None:
             wanted["maintenance_included"] = included
+        if probability is not None or clear_probability:
+            wanted["appearance_probability_percent"] = (
+                None if probability is None else validate_probability(probability)
+            )
         if not wanted:
             raise DomainError(Invalid.NOTHING_TO_EDIT)
         now = self._clock.now()
@@ -582,6 +594,8 @@ class Tracker:
             initial_delay_seconds=boss.initial_delay_seconds,
             maintenance_included=boss.maintenance_included,
             maintenance_anchor=boss.maintenance_anchor,
+            source=cycle.source,
+            appearance_probability_percent=boss.appearance_probability_percent,
         )
 
     def _overview(self, db: sqlite3.Connection, now: int) -> Overview:
@@ -933,6 +947,7 @@ class Tracker:
                 "initial_delay_seconds": view.initial_delay_seconds,
                 "maintenance_included": view.maintenance_included,
                 "maintenance_anchor": view.maintenance_anchor,
+                "appearance_probability_percent": view.appearance_probability_percent,
             }
 
         subject = after or before

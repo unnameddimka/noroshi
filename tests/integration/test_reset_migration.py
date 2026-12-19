@@ -238,7 +238,7 @@ async def test_a50_upgrade_preserves_everything_and_adds_defaults(
     before = snapshot(schema_2)
     database = Database(schema_2)
     backups = tmp_path / "backups"
-    assert await database.open(NOW, backups) == [3, 4]
+    assert await database.open(NOW, backups) == [3, 4, 5]
     await database.close()
 
     after = snapshot(schema_2)
@@ -260,6 +260,7 @@ async def test_a50_upgrade_preserves_everything_and_adds_defaults(
             "initial_delay_seconds": None,
             "maintenance_included": 1,
             "maintenance_anchor": None,
+            "appearance_probability_percent": None,
         }
 
     with closing(sqlite3.connect(schema_2)) as connection:
@@ -281,6 +282,39 @@ async def test_a50_upgrade_preserves_everything_and_adds_defaults(
 
     (saved,) = backups.iterdir()
     assert backup.verify(saved) == 2
+
+
+async def test_a56_upgrade_from_schema_4_only_adds_unknown_probability(
+    schema_2: Path, tmp_path: Path
+) -> None:
+    """The deployed release has schema 4: resets, initial delays and search cleanups in use."""
+    with closing(connect(schema_2)) as connection:
+        assert migrate(connection, load_migrations()[:4], NOW) == [3, 4]
+        connection.execute(
+            "UPDATE bosses SET initial_delay_seconds = 3600, maintenance_included = 0,"
+            " maintenance_anchor = ? WHERE id = 3",
+            (NOW - 2 * H,),
+        )
+    before = snapshot(schema_2)
+    backups = tmp_path / "backups"
+    database = Database(schema_2)
+    assert await database.open(NOW, backups) == [5]
+    await database.close()
+    after = snapshot(schema_2)
+    expected = [{**row, "appearance_probability_percent": None} for row in before["bosses"]]
+    assert after.pop("bosses") == expected
+    del before["bosses"]
+    assert after == before
+    (saved,) = backups.iterdir()
+    assert backup.verify(saved) == 4
+    with pytest.raises(SchemaError, match="newer"):
+        await Database(schema_2).open(NOW, migrations=load_migrations()[:4])
+    with closing(sqlite3.connect(schema_2)) as connection:
+        for value in (-1, 101, 33.5, "x"):
+            with pytest.raises(sqlite3.IntegrityError):
+                connection.execute("UPDATE bosses SET appearance_probability_percent = ?", (value,))
+        for value in (0, 33, 100, None):
+            connection.execute("UPDATE bosses SET appearance_probability_percent = ?", (value,))
 
 
 async def test_a50_upgraded_timers_keep_running_unchanged(schema_2: Path) -> None:

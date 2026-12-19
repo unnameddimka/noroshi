@@ -7,6 +7,7 @@ import sqlite3
 
 from noroshi.application.ports import Alert, Clock
 from noroshi.domain.limits import NOTICE_SECONDS
+from noroshi.domain.probability import applicable_probability
 from noroshi.domain.schedule import alert_due
 from noroshi.storage.database import Database, transaction
 from noroshi.storage.repository import Repository
@@ -68,6 +69,9 @@ class AlertOutbox:
                     channel_id=settings.notification_channel_id,
                     role_id=settings.notification_role_id,
                     now=now,
+                    probability=applicable_probability(
+                        boss.appearance_probability_percent, cycle.source
+                    ),
                 )
 
         return await self._db.run(work)

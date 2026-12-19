@@ -64,6 +64,7 @@ class Rig:
         *,
         initial: float | None = None,
         included: bool = True,
+        probability: int | None = None,
     ) -> BossView:
         return await self.tracker.register(
             self.admin(),
@@ -73,6 +74,7 @@ class Rig:
             delay,
             initial_delay=None if initial is None else round(initial * HOUR),
             included=included,
+            probability=probability,
         )
 
     async def preview(self, end: str, actor: Actor | None = None) -> ResetPreview:

@@ -28,6 +28,7 @@ class BossRow:
     initial_delay_seconds: int | None
     maintenance_included: bool
     maintenance_anchor: int | None
+    appearance_probability_percent: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,11 +182,13 @@ class Repository:
         *,
         initial_delay: int | None = None,
         included: bool = True,
+        probability: int | None = None,
     ) -> int:
         cursor = self._db.execute(
             "INSERT INTO bosses (guild_id, name, normalized_name, respawn_seconds,"
-            " delay_override_seconds, initial_delay_seconds, maintenance_included, created_at,"
-            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " delay_override_seconds, initial_delay_seconds, maintenance_included,"
+            " appearance_probability_percent, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 self.guild_id,
                 name,
@@ -194,6 +197,7 @@ class Repository:
                 override,
                 initial_delay,
                 int(included),
+                probability,
                 now,
                 now,
             ),

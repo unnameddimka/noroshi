@@ -205,6 +205,30 @@ async def test_a50_edit_sets_and_clears_the_new_settings(bot: Bot) -> None:
     assert bot.discord.private(refused) == texts.ADMIN_ONLY
 
 
+async def test_a56_probability_through_the_commands(bot: Bot) -> None:
+    create = {"名前": "確率", "リスポーン時間": "1", "出現予定": "14:00"}
+    await bot.discord.command("登録", by=ADMIN, options={**create, "通常出現確率": 33})
+    assert "通常出現確率：33%" in bot.discord.public()[-1]
+    await bot.discord.command("登録", by=ADMIN, options={**create, "名前": "未知"})
+    assert "通常出現確率：未設定" in bot.discord.public()[-1]
+    bosses = {boss.name: boss for boss in (await bot.rig.tracker.overview()).bosses}
+    # The catalog value belongs to the details even where it does not apply to the estimate.
+    assert "通常出現確率：33%" in bot.discord.text(await bot.card(bosses["確率"]))
+    assert "通常出現確率：未設定" in bot.discord.text(await bot.card(bosses["未知"]))
+
+    async def edit(**options: object) -> str:
+        answer = await bot.discord.command("編集", by=ADMIN, options={"ボス": "確率", **options})
+        return bot.discord.text(answer.original)
+
+    assert "通常出現確率：33% → 0%" in await edit(通常出現確率=0)
+    assert "通常出現確率：0% → 未設定" in await edit(出現確率を未設定に=True)
+    assert "同時に指定できません" in await edit(通常出現確率=1, 出現確率を未設定に=True)
+    for value in (-1, 101):
+        assert "0〜100の整数" in await edit(通常出現確率=value)
+    refused = await bot.discord.command("編集", options={"ボス": "確率", "通常出現確率": 1})
+    assert bot.discord.private(refused) == texts.ADMIN_ONLY
+
+
 async def test_a48_unresolved_card_and_recovery_by_edit(bot: Bot) -> None:
     await catalog(bot)
     await bot.rig.reset("2026-12-17 11:00")

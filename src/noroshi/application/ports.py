@@ -29,6 +29,8 @@ class Alert:
     channel_id: int
     role_id: int | None
     now: int
+    # The game's known ordinary probability if it applies to this estimate.
+    probability: int | None = None
 
 
 class DeliveryError(Exception):

@@ -37,6 +37,7 @@ COMMANDS: dict[str, list[tuple[str, int, bool]]] = {
         ("討伐待機秒数", INTEGER, False),
         ("初回出現時間", STRING, False),
         ("リセット対象", BOOLEAN, False),
+        ("通常出現確率", INTEGER, False),
     ],
     "編集": [
         ("ボス", STRING, True),
@@ -47,6 +48,8 @@ COMMANDS: dict[str, list[tuple[str, int, bool]]] = {
         ("初回出現時間", STRING, False),
         ("初回時間を未設定に", BOOLEAN, False),
         ("リセット対象", BOOLEAN, False),
+        ("通常出現確率", INTEGER, False),
+        ("出現確率を未設定に", BOOLEAN, False),
     ],
     "削除": [("ボス", STRING, True)],
     "通知先": [("チャンネル", CHANNEL_OPTION, True)],

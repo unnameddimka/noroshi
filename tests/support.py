@@ -36,6 +36,7 @@ ALIASES: dict[str, tuple[str, dict[str, str]]] = {
             "討伐待機秒数": "defeat_delay_seconds",
             "初回出現時間": "initial_delay_hours",
             "リセット対象": "maintenance_included",
+            "通常出現確率": "appearance_probability_percent",
         },
     ),
     "編集": (
@@ -49,6 +50,8 @@ ALIASES: dict[str, tuple[str, dict[str, str]]] = {
             "初回出現時間": "initial_delay_hours",
             "初回時間を未設定に": "clear_initial_delay",
             "リセット対象": "maintenance_included",
+            "通常出現確率": "appearance_probability_percent",
+            "出現確率を未設定に": "clear_appearance_probability",
         },
     ),
     "削除": ("remove", {"ボス": "boss"}),
