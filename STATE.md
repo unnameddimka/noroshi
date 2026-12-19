@@ -2,38 +2,39 @@
 
 **Mode:** Development
 
-**Active transition:** Plan → Implementation
+**Active transition:** Implementation → Verification
 
-**Active stage:** Implementation — R15 and with it the combined release candidate R11–R15 are complete; awaiting authorization to proceed to Verification (P07).
+**Active stage:** Verification — P07, independent pre-deployment verification of the combined release candidate R11–R15, `ced493ba7a1f5a6abe53abc25d480d733b7ea052`.
 
-**Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R15" after the integration of 018 into specification and plan.
+**Transition authority:** Human developer, 2026-12-19: explicit instruction "Authorize P07" after the implementer's report on the corrected candidate.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–018 are integrated in the governing specification and plan; R11–R15 are implemented as one release candidate `ced493ba7a1f5a6abe53abc25d480d733b7ea052`, image `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe`, schema 5. It is not independently verified or deployed. See the implementation outcomes below.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–018 are integrated in the governing specification and plan; R11–R15 are implemented as one release candidate `ced493ba7a1f5a6abe53abc25d480d733b7ea052`, image `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe`, schema 5. It is the subject of P07, which has not started, and is not deployed. See the implementation outcomes below.
 
-**Next transition:** Implementation → Verification (P07) of candidate `ced493b` only on explicit human authorization. The earlier candidate `2333536` is superseded and must not be verified or deployed. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** On explicit human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals require it. The earlier candidate `2333536` is superseded and must not be verified or deployed. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Current governing product intent, unchanged by 018 |
-| OBS-008, English and Japanese; doc/amend/018-panel-replacement-without-pin.md | Observation and frozen accepted decision |
-| doc/spec.md | Governing specification, incorporating 012–018 |
-| doc/plan.md | Remaining work; R15 defines this stage |
-| Superseded candidate `2333536` and its evidence below | Completed R11–R14 work to retain |
+| doc/intent.md, doc/ja/intent.md | Current governing product intent |
+| doc/spec.md | Governing specification, incorporating 012–018; 62 acceptance criteria |
+| doc/plan.md | Remaining work; P07 defines this stage, R11–R15 are the contract under review |
+| OBS-005–008, English and Japanese; numbered amendment records | Observations and frozen accepted decisions |
+| Candidate `ced493b`: source, tests, migration, configuration, packaging, image, user guides in both languages and doc/operations.md | Subject of verification; identity and evidence under Implementation outcome — R15 |
+| Superseded candidate `2333536` and its evidence below | R11–R14 implementation evidence; applies to the candidate except for the panel replacement corrected in R15 |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation work
+## Outgoing artifacts — READ-WRITE within authorized Verification work
 
 | Artifact | Role |
 |---|---|
-| Source and tests | R15 |
-| doc/operations.md | Technical operator guide, English only |
-| STATE.md, doc/amend/STATE.md | Factual progress, evidence, exact candidate/image, blockers (English only) |
-| doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
+| doc/review/ | New review of this candidate (English only); earlier reviews stay as they are |
+| STATE.md, doc/amend/STATE.md | Verification evidence and mapping of A01–A62, checks left to P08/P09, blockers, propagation status (English only) |
+| doc/obs/, doc/ja/obs/ | New observations if discovered |
+| doc/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
 
-Do not edit intent, specification, plan, frozen amendment records, methodology or project rules, start P07 or change the running service. Claude does not mark its own work Verified.
+P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and the guides and does not mark its own work Verified. Corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, source, guides, methodology or project rules in this stage. Use synthetic data and isolated resources only; no second staging instance. Do not advance to Deployment without human direction.
 
 ## Implementation outcome — R15, 2026-12-19
 
