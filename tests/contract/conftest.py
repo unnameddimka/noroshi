@@ -11,6 +11,7 @@ from noroshi.discord_adapter.dashboard import Dashboard
 from noroshi.discord_adapter.flows import Flows
 from noroshi.discord_adapter.gateway import DiscordGateway
 from noroshi.discord_adapter.search import DirectSearch
+from noroshi.discord_adapter.upcoming import UpcomingRows, row_key
 from tests.contract.fake_discord import FakeDiscord
 from tests.integration.rig import Rig
 from tests.support import ADMIN, GUILD, PANEL_CHANNEL
@@ -26,6 +27,7 @@ class Bot:
         # Direct search, and whether the bot may delete members' messages for it.
         self.search_enabled = False
         self.manage_messages = False
+        self.token = "synthetic-token"
 
     async def start(self) -> None:
         """Build everything anew on the same database, as a restart does."""
@@ -43,6 +45,7 @@ class Bot:
             self.dashboard,
             self.gateway,
             self.rig.clock,
+            upcoming=UpcomingRows(row_key(self.token), GUILD),
             panel_feedback_seconds=300,
             on_change=self._changed,
         )

@@ -7,7 +7,7 @@ boss is a section with its own button. Cards, confirmations and previews are emb
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 import discord
@@ -30,10 +30,13 @@ from noroshi.discord_adapter.ids import (
     ResetDialogId,
     ResetPageId,
     SearchId,
+    UpcomingRowId,
     Verb,
+    decode,
     encode,
 )
 from noroshi.discord_adapter.pages import Snapshot, ViewKind
+from noroshi.discord_adapter.upcoming import UpcomingRows
 from noroshi.domain.limits import NEXT_WINDOW_SECONDS
 from noroshi.domain.ordering import within
 from noroshi.domain.schedule import State
@@ -249,8 +252,14 @@ def pages(count: int, size: int) -> int:
     return max(1, -(-count // size))
 
 
-def page(snapshot: Snapshot, number: int) -> discord.ui.LayoutView:
+def page(snapshot: Snapshot, number: int, upcoming: UpcomingRows) -> discord.ui.LayoutView:
     """One page of a private view, always computed from the state it was opened with."""
+
+    def control(boss: BossView) -> ControlId:
+        if snapshot.kind is ViewKind.NEXT:  # outlives the snapshot
+            return upcoming.seal(snapshot.user_id, boss)
+        return PageRowId(snapshot.token, boss.id)
+
     overview, now = snapshot.overview, snapshot.overview.now
     entries: list[tuple[str | None, BossView, str]] = []
     extra = ""
@@ -290,9 +299,7 @@ def page(snapshot: Snapshot, number: int) -> discord.ui.LayoutView:
     shown = entries[(number - 1) * PAGE_ROWS : number * PAGE_ROWS]
     items: list[discord.ui.Item[Any]] = [
         discord.ui.TextDisplay(f"{header}\n{extra}" if extra else header),
-        *_sections(
-            _Row(heading, text, PageRowId(snapshot.token, boss.id)) for heading, boss, text in shown
-        ),
+        *_sections(_Row(heading, text, control(boss)) for heading, boss, text in shown),
     ]
     footer = [texts.LEGEND] if any(boss.probable for _, boss, _ in shown) else []
     if total > 1:
@@ -340,21 +347,49 @@ def search_results(bosses: Sequence[BossView]) -> tuple[str, discord.ui.View]:
     return text, view_of(boss_select(bosses, PickerSelectId(), "ボスを選択"), again, back)
 
 
-def boss_card(boss: BossView, now: int, user_id: int) -> tuple[discord.Embed, discord.ui.View]:
-    embed = discord.Embed(
+def shows_upcoming_rows(message: discord.Message | None) -> bool:
+    """Whether the message is an upcoming-boss list with buttons that still lead somewhere."""
+    return message is not None and any(
+        isinstance(item, discord.SectionComponent)
+        and isinstance(item.accessory, discord.Button)
+        and isinstance(decode(item.accessory.custom_id or ""), UpcomingRowId)
+        for item in message.components
+    )
+
+
+def boss_state(boss: BossView, now: int) -> discord.Embed:
+    """The card without anything to press."""
+    return discord.Embed(
         title=texts.safe(boss.name), description=texts.card(boss, now), color=COLOR
     )
 
-    def control(verb: Verb) -> ActionId:
-        return ActionId(verb, user_id, boss.binding)
 
-    not_appeared = ActionId(Verb.NOT_APPEARED, user_id, boss.non_appearance_binding(now))
-    return embed, view_of(
+def boss_card(
+    boss: BossView, now: int, user_id: int, occurrence_id: int | None = None
+) -> tuple[discord.Embed, discord.ui.View]:
+    """`occurrence_id` keeps every action with that occurrence. Without it they concern the
+    current state, and a non-appearance report the occurrence that has elapsed."""
+    fixed = occurrence_id is not None
+    binding = boss.binding
+    not_appeared = boss.non_appearance_binding(now)
+    if occurrence_id is not None:
+        binding = not_appeared = replace(binding, occurrence_id=occurrence_id)
+
+    def control(verb: Verb) -> ActionId:
+        return ActionId(verb, user_id, binding, fixed)
+
+    return boss_state(boss, now), view_of(
         button("今、討伐した", control(Verb.DEFEAT_NOW), BUTTON.success, row=0),
         button("討伐時刻を入力", control(Verb.DEFEAT_AT), BUTTON.primary, row=0),
         button("出現予定を修正", control(Verb.CORRECT), row=1),
         # Without an estimate there is no occurrence that could have failed to appear.
-        button("出現しなかった", not_appeared, BUTTON.danger, row=1, disabled=boss.unresolved),
+        button(
+            "出現しなかった",
+            ActionId(Verb.NOT_APPEARED, user_id, not_appeared, fixed),
+            BUTTON.danger,
+            row=1,
+            disabled=boss.unresolved,
+        ),
     )
 
 

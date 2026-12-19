@@ -17,6 +17,7 @@ from noroshi.discord_adapter.dashboard import Dashboard
 from noroshi.discord_adapter.flows import Flows
 from noroshi.discord_adapter.gateway import NETWORK_ERRORS, DiscordGateway, classify
 from noroshi.discord_adapter.search import DirectSearch
+from noroshi.discord_adapter.upcoming import UpcomingRows, row_key
 from noroshi.runtime.config import Config
 from noroshi.runtime.lock import exclusive
 from noroshi.storage.database import Database
@@ -79,6 +80,7 @@ class Application:
             self.dashboard,
             self.gateway,
             clock,
+            upcoming=UpcomingRows(row_key(token), config.guild_id),
             panel_feedback_seconds=config.panel_feedback_seconds,
             on_change=self.panel.request,
         )

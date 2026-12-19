@@ -45,6 +45,13 @@ If the boss is not in the main selector, use **ほかのボスを探す** when a
 
 The schedule and the list open only for you and work for 15 minutes; turning a page does not change the times they were opened with. After that, open them again from the panel or with a command. The buttons of the pinned panel itself do not expire.
 
+The **操作** buttons in the rows of `/next` are an exception: Noroshi sets no time limit for them. You can open the list before a fight and report from it afterwards, even hours later. Only its page buttons stop after 15 minutes. Keep in mind:
+
+- A row is about the appearance it showed. If nobody reported it and the timer has moved on once by itself, the row still works, and the screen names the appearance it is about.
+- Once that appearance has been reported, corrected or reset, or the timer has moved on twice, the row only shows the current state. Use `/next` or the panel again.
+- Discord itself removes private messages after some time or when the app restarts. Noroshi cannot prevent that. Run `/next` again, or use the pinned panel, which always stays.
+- Confirmations still expire after 120 seconds.
+
 If your server has enabled direct search, you can also type just the boss name (or a part of at least two characters) as a message in the panel channel. Noroshi replies with an open button or a short choice that only you can use, for 120 seconds. When you open the boss, your message and the reply are removed automatically. Names you do not open stay in the channel, and typing a name never changes a timer.
 
 When a confirmation appears, check the boss, date, time and proposed change. Select **確定する** to proceed or **キャンセル** to leave the timer unchanged. Confirmations expire after 120 seconds. If the panel has moved or another player's change makes your action outdated, open the current panel and try again.

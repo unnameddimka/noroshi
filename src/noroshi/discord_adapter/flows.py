@@ -56,10 +56,12 @@ from noroshi.discord_adapter.ids import (
     ResetDialogId,
     ResetPageId,
     SearchId,
+    UpcomingRowId,
     Verb,
     decode,
 )
 from noroshi.discord_adapter.pages import PageGoneError, Snapshots, ViewKind
+from noroshi.discord_adapter.upcoming import UpcomingRows
 from noroshi.domain.errors import DomainError
 from noroshi.domain.names import normalize_name, rank_matches
 from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst, parse_maintenance_end
@@ -133,6 +135,18 @@ class Reply:
                 allowed_mentions=_MENTIONS,
             )
 
+    async def beside(self, content: str) -> None:
+        """A private message of its own: the page it came from stays as it is."""
+        self._used = True
+        if self._interaction.response.is_done():
+            await self._interaction.followup.send(
+                content, ephemeral=True, allowed_mentions=_MENTIONS
+            )
+        else:
+            await self._interaction.response.send_message(
+                content, ephemeral=True, allowed_mentions=_MENTIONS
+            )
+
     async def page(self, view: discord.ui.LayoutView) -> None:
         """Show a Components V2 page. It carries no content or embeds of its own."""
         self._used = True
@@ -168,6 +182,7 @@ class Flows:
         gateway: DiscordGateway,
         clock: Clock,
         *,
+        upcoming: UpcomingRows,
         panel_feedback_seconds: int,
         on_change: Callable[[], None],
     ) -> None:
@@ -175,6 +190,7 @@ class Flows:
         self.dashboard = dashboard
         self.gateway = gateway
         self.clock = clock
+        self._upcoming = upcoming
         self._panel_feedback_seconds = panel_feedback_seconds
         self._on_change = on_change
         # Set by the client when direct search is configured.
@@ -296,10 +312,43 @@ class Flows:
         embed, view = render.boss_card(boss, self.clock.now(), actor.user_id)
         await reply.private(note, embed, view)
 
+    async def _show_occurrence(
+        self,
+        reply: Reply,
+        actor: Actor,
+        boss: BossView,
+        occurrence_id: int,
+        note: str | None = None,
+    ) -> None:
+        """The card for one occurrence, which stays the target although the estimate may have
+        moved on."""
+        notes = [note] if note else []
+        if occurrence_id == boss.basis_cycle_id and boss.basis_expected_at is not None:
+            notes.append(texts.earlier_occurrence(boss.basis_expected_at))
+        now = self.clock.now()
+        embed, view = render.boss_card(boss, now, actor.user_id, occurrence_id)
+        await reply.private("\n".join(notes) or None, embed, view)
+
+    async def _on_upcoming_row(self, reply: Reply, actor: Actor, control: UpcomingRowId) -> None:
+        row = self._upcoming.open(control)
+        if row is None:
+            await reply.private(texts.PAGE_GONE)
+            return
+        if row.user_id != actor.user_id:
+            await reply.private(texts.NOT_YOURS)
+            return
+        try:
+            boss = await self.tracker.shown_occurrence(actor, row.binding, row.expected_at)
+        except StaleActionError as error:
+            embed = render.boss_state(error.boss, self.clock.now())
+            await reply.private(f"⚠️ {texts.ROW_GONE}", embed)
+            return
+        await self._show_occurrence(reply, actor, boss, row.binding.occurrence_id)
+
     async def show_page(self, reply: Reply, actor: Actor, kind: ViewKind, page: int = 1) -> None:
         """Open a private schedule or reference on the state of this moment."""
         snapshot = self._snapshots.open(actor, kind, await self.tracker.overview())
-        await reply.page(render.page(snapshot, page))
+        await reply.page(render.page(snapshot, page, self._upcoming))
 
     async def show_picker(self, reply: Reply, page: int) -> None:
         content, view = render.picker((await self.tracker.overview()).bosses, page)
@@ -459,7 +508,16 @@ class Flows:
                 else:
                     await reply.private(texts.OLD_PANEL)
             case PageId(token=token, page=page):
-                await reply.page(render.page(self._snapshots.get(actor, token), page))
+                try:
+                    snapshot = self._snapshots.get(actor, token)
+                except PageGoneError:
+                    if not render.shows_upcoming_rows(interaction.message):
+                        raise
+                    await reply.beside(texts.NEXT_PAGE_GONE)  # the rows can still be used
+                    return
+                await reply.page(render.page(snapshot, page, self._upcoming))
+            case UpcomingRowId():
+                await self._on_upcoming_row(reply, actor, control)
             case PageRowId(token=token, boss_id=boss_id):
                 offered = self._snapshots.get(actor, token).overview.bosses
                 if all(boss.id != boss_id for boss in offered):
@@ -578,8 +636,13 @@ class Flows:
                 action = CorrectEstimate(boss_id, instant)
         except DomainError as error:
             # Keep the buttons at hand so that the player can simply try again.
-            boss = await self.tracker.boss(actor, boss_id)
-            await self.show_boss(reply, actor, boss, f"⚠️ {texts.INVALID[error.code]}")
+            note = f"⚠️ {texts.INVALID[error.code]}"
+            if control.fixed:
+                boss = await self.tracker.still_bound(actor, control.binding)
+                occurrence_id = control.binding.occurrence_id
+                await self._show_occurrence(reply, actor, boss, occurrence_id, note)
+            else:
+                await self.show_boss(reply, actor, await self.tracker.boss(actor, boss_id), note)
             return
         await self.act(interaction, reply, actor, action, control.binding)
 

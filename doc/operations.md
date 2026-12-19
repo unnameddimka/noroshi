@@ -96,7 +96,7 @@ Every command has a Japanese and an English name. Both are always available, wha
 
 Times are Japan time, as `21:30`, `2130`, `2026-12-31 21:30` or `2026-12-31 2130`; without the colon exactly four digits are needed. The maintenance end always needs the date.
 
-`/next` shows the bosses expected within two hours from the moment it was opened. `/list` is ordered by name. Both, and the panel's 全予定 and 一覧 buttons, open a private view that works for 15 minutes and is forgotten on restart; members simply open it again. `/missed` means that the boss did not appear, not that the group missed it: it pauses the timer and the alerts of that boss until a defeat or a new time is entered.
+`/next` shows the bosses expected within two hours from the moment it was opened. `/list` is ordered by name. Both, and the panel's 全予定 and 一覧 buttons, open a private view that works for 15 minutes and is forgotten on restart; members simply open it again. The row buttons of `/next` are the exception: they have no time limit and survive restarts, updates and token-preserving moves, because each one carries its requester, boss and occurrence, protected against changes by a key derived from the bot token. Nothing is stored for them. A row works while its occurrence is the current one or the latest one that was advanced automatically; after a report, a correction, a non-appearance report, a reset or a second advancement it only shows the current state. Its page buttons still expire. Discord removes private messages by itself after some time or when its app restarts; that is not a fault of the bot, and the pinned panel remains. `/missed` means that the boss did not appear, not that the group missed it: it pauses the timer and the alerts of that boss until a defeat or a new time is entered.
 
 `/reset` (also the panel button メンテナンスリセット) takes the actual end of a game maintenance with its full date, never in the future. After a preview and a confirmation, every included boss gets the first estimate "maintenance end + initial delay" in one step. An initial delay of 0 is valid. A boss without a known initial delay shows 初回出現時刻未設定 and gets no alerts until a defeat, a correction or its initial delay is entered. Excluded bosses, and bosses with a defeat reported after the maintenance end, stay unchanged. Repeating the same end changes nothing, and an end before the last applied one is refused.
 
@@ -133,7 +133,7 @@ Compose reads these from `.env`. An empty optional value means the default.
 
 The application accepts a few more settings for unusual installations; they are validated in `src/noroshi/runtime/config.py`. Apply a change with `docker compose up --detach`.
 
-**Changing the token.** Replace the content of the token file, keeping its owner and mode, then run `docker compose up --detach --force-recreate`. Data is not affected. If a token may have leaked, reset it in the Developer Portal first.
+**Changing the token.** Replace the content of the token file, keeping its owner and mode, then run `docker compose up --detach --force-recreate`. Data is not affected. Row buttons of `/next` lists that were opened before ask the member to open the list again; panel buttons keep working. If a token may have leaked, reset it in the Developer Portal first.
 
 ## 5. Health and logs
 
@@ -405,7 +405,7 @@ The audit does not replace the restart policy.
 
 - Discord and the database cannot be updated in one step. If the process is killed between sending an alert and recording it, that alert can arrive twice. Normal restarts do not cause this.
 - After an outage that covers the whole five-minute window, the missed alert is not sent late.
-- A restart expires open confirmations (valid for 120 seconds). The player simply starts again; panel buttons and time dialogs keep working. Private schedule and list pages (valid for 15 minutes) also expire on restart; buttons of cards that were opened from them do not.
+- A restart expires open confirmations (valid for 120 seconds). The player simply starts again; panel buttons and time dialogs keep working. Private schedule and list pages (valid for 15 minutes) also expire on restart; buttons of cards that were opened from them and the rows of `/next` do not.
 - Results of defeats, time corrections and non-appearance reports in the panel channel disappear after five minutes (`NOROSHI_PANEL_FEEDBACK_SECONDS`) so that the panel stays visible. Everything else remains: alerts, administrator notices and results, the panel itself, messages of other people, and all messages in other channels. The history in the database is not affected.
 - A deletion that is due while the bot or Discord is down happens afterwards, also after the panel has moved. Failed deletions are repeated after 30 seconds at first and then ever more rarely, at least once an hour, until the message is gone. If the process is killed between posting a result and recording it, that message stays; delete it by hand.
 - The panel shows about ten bosses, because Discord allows 40 components in one message and every row with a button takes three. The remaining bosses are counted on the panel and listed completely under 全予定.

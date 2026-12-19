@@ -98,6 +98,30 @@ class Tracker:
 
         return await self._db.run(work)
 
+    async def shown_occurrence(self, actor: Actor, shown: Binding, expected_at: int) -> BossView:
+        """The boss, if the occurrence that a list showed a while ago is still open for a report.
+
+        It has to be the current one, or the latest one that was advanced automatically, at the
+        same instant. Changes of the definition do not matter here: reports, corrections and
+        resets are told from them because they replace the occurrence or suspend the boss. Raises
+        StaleActionError otherwise, and never chooses another occurrence.
+        """
+        boss = await self.boss(actor, shown.boss_id)
+        instants = {boss.cycle_id: boss.expected_at}
+        if boss.basis_cycle_id is not None:
+            instants[boss.basis_cycle_id] = boss.basis_expected_at
+        # Revisions only ever grow, except if an older database was restored.
+        restored = boss.revision < shown.revision or boss.human_revision < shown.human_revision
+        if boss.suspended or restored or instants.get(shown.occurrence_id) != expected_at:
+            raise StaleActionError(boss)
+        return boss
+
+    async def still_bound(self, actor: Actor, binding: Binding) -> BossView:
+        """The boss, if an action with this binding would still be accepted."""
+        boss = await self.boss(actor, binding.boss_id)
+        self._check_binding(boss, binding, strict=False)
+        return boss
+
     async def search(self, actor: Actor, query: str) -> list[BossView]:
         """Matching bosses, best first."""
         self.authorize(actor)
@@ -788,6 +812,13 @@ class Tracker:
                     boss.expected_at, boss.basis_expected_at, boss.suspended, now
                 )
                 if target_id is None:
+                    if (
+                        not current
+                        and binding is not None
+                        and binding.occurrence_id == boss.cycle_id
+                    ):
+                        # Bound to the estimate ahead: its predecessor is not what was meant.
+                        raise DomainError(Invalid.NOT_YET_EXPECTED)
                     # What the player saw stays the target, even if the next one has elapsed too.
                     bound_to_basis = (
                         binding is not None and binding.occurrence_id == boss.basis_cycle_id

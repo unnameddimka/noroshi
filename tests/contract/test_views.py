@@ -9,6 +9,7 @@ import pytest
 from noroshi.application.model import BossView, Overview
 from noroshi.discord_adapter import pages, render, texts
 from noroshi.discord_adapter.pages import Snapshot, ViewKind
+from noroshi.discord_adapter.upcoming import UpcomingRows
 from tests.contract.conftest import Bot
 from tests.contract.fake_discord import COMPONENTS_V2, EPHEMERAL, Answer
 from tests.support import ADMIN, CHANNEL, OTHER_GUILD, OTHER_PLAYER, PANEL_CHANNEL, PLAYER
@@ -403,7 +404,7 @@ async def test_a59_layouts_use_the_components_they_claim(bot: Bot) -> None:
     assert render.panel(overview).total_children_count == render.MAX_COMPONENTS
     for kind in ViewKind:
         snapshot = Snapshot("t" * 16, PLAYER, 1, kind, overview, 0)
-        view = render.page(snapshot, 1)
+        view = render.page(snapshot, 1, UpcomingRows(b"key", 1))
         assert len(view.children) == 3 + render.PAGE_ROWS
         assert view.total_children_count <= render.MAX_COMPONENTS
 

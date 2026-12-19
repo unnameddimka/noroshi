@@ -66,6 +66,13 @@ class PageRowId:
 
 
 @dataclass(frozen=True, slots=True)
+class UpcomingRowId:
+    """The button of one boss on the upcoming-boss list; `upcoming.py` seals and opens it."""
+
+    sealed: str
+
+
+@dataclass(frozen=True, slots=True)
 class PickerPageId:
     page: int
 
@@ -82,11 +89,16 @@ class PickerSearchId:
 
 @dataclass(frozen=True, slots=True)
 class ActionId:
-    """A button or time dialog for one boss, bound to its user and to what was shown."""
+    """A button or time dialog for one boss, bound to its user and to what was shown.
+
+    `fixed` means that the card was opened for one occurrence from the upcoming-boss list: every
+    action, and the card that is shown again after a typing error, stays with that occurrence.
+    """
 
     verb: Verb
     user_id: int
     binding: Binding
+    fixed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +145,7 @@ type ControlId = (
     | PanelRowId
     | PageId
     | PageRowId
+    | UpcomingRowId
     | PickerPageId
     | PickerSelectId
     | PickerSearchId
@@ -145,17 +158,20 @@ type ControlId = (
 )
 
 _NUMBER = r"\d{1,19}"
+_ACTION = re.compile(
+    rf"(now|at|fix|none):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER})", re.ASCII
+)
 _PATTERNS = {
     "panel": re.compile(rf"({_NUMBER}):(select|find|all|list|help|reset)", re.ASCII),
     "row": re.compile(rf"({_NUMBER}):({_NUMBER})", re.ASCII),
     "view": re.compile(r"(\d{1,6}):([\w-]{8,40})", re.ASCII),
     "open": re.compile(rf"({_NUMBER}):([\w-]{{8,40}})", re.ASCII),
+    "next": re.compile(r"([\w-]{86})", re.ASCII),
     "page": re.compile(r"(\d{1,6})", re.ASCII),
     "pick": re.compile(r"(boss)"),
     "search": re.compile(r"(boss)"),
-    "act": re.compile(
-        rf"(now|at|fix|none):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER})", re.ASCII
-    ),
+    "act": _ACTION,
+    "one": _ACTION,
     "confirm": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
     "maint": re.compile(r"(end)"),
     "reset": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
@@ -174,15 +190,17 @@ def encode(control: ControlId) -> str:
             body = f"view:{page}:{token}"
         case PageRowId(token, boss_id):
             body = f"open:{boss_id}:{token}"
+        case UpcomingRowId(sealed):
+            body = f"next:{sealed}"
         case PickerPageId(page):
             body = f"page:{page}"
         case PickerSelectId():
             body = "pick:boss"
         case PickerSearchId():
             body = "search:boss"
-        case ActionId(verb, user_id, b):
+        case ActionId(verb, user_id, b, fixed):
             body = (
-                f"act:{verb}:{user_id}:{b.boss_id}:{b.occurrence_id}"
+                f"{'one' if fixed else 'act'}:{verb}:{user_id}:{b.boss_id}:{b.occurrence_id}"
                 f":{b.revision}:{b.human_revision}"
             )
         case ConfirmId(token, accept):
@@ -216,15 +234,17 @@ def decode(custom_id: str) -> ControlId | None:
             return PageId(fields[1], int(fields[0]))
         case "open":
             return PageRowId(fields[1], int(fields[0]))
+        case "next":
+            return UpcomingRowId(fields[0])
         case "page":
             return PickerPageId(int(fields[0]))
         case "pick":
             return PickerSelectId()
         case "search":
             return PickerSearchId()
-        case "act":
+        case "act" | "one":
             user_id, *binding = map(int, fields[1:])
-            return ActionId(Verb(fields[0]), user_id, Binding(*binding))
+            return ActionId(Verb(fields[0]), user_id, Binding(*binding), kind == "one")
         case "maint":
             return ResetDialogId()
         case "reset":
