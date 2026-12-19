@@ -4,17 +4,17 @@
 
 **Active transition:** Plan → Implementation
 
-**Active stage:** Implementation — R16, lasting row actions in the upcoming-boss list ([Amendment 019](doc/amend/019-upcoming-action-lifetime.md)), yielding one new release candidate. Intent unchanged.
+**Active stage:** Implementation — R16, lasting row actions in the upcoming-boss list ([Amendment 019](doc/amend/019-upcoming-action-lifetime.md)), complete; awaiting a decision on Implementation → Verification (P07). Intent unchanged.
 
 **Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R16" after the integration of 019 into specification and plan.
 
-**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 specification and plan integrated, implementation in progress; no new deployment performed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
+**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 is implemented (R16) in candidate `1e3aaa897d27c7f7b7998d6ad238ba8ec2097051`, image `ghcr.io/unnameddimka/noroshi@sha256:ae19611c9bb0732db17017d04ced295f307ad375f1dda5f9628941b463094591`, published but neither independently verified nor deployed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
 
 **Plan change (completed):** AMEND-019 / D25, §§3.2, 3.4 and A63 are reconciled in the plan as package R16, see the outcome below. Delivery by Discord and actual iPhone behavior remain unverified.
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Implementation → Verification (P07) only on explicit human authorization, after the candidate and its evidence are recorded. Preserve outstanding P08 commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** Implementation → Verification (P07) of the R16 candidate only on explicit human authorization; the candidate and its evidence are recorded below. Preserve outstanding P08 commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized. No live guild access, credential handling, catalog write, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -38,6 +38,29 @@
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations/proposals if discovered; accepted numbered decisions remain frozen |
 
 Do not edit intent, specification, plan, frozen amendment records, methodology or project rules, start P07 or change the running service. Claude does not mark its own work Verified. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Implementation outcome — R16, 2026-12-19
+
+**Candidate:** `1e3aaa897d27c7f7b7998d6ad238ba8ec2097051`, image `ghcr.io/unnameddimka/noroshi@sha256:ae19611c9bb0732db17017d04ced295f307ad375f1dda5f9628941b463094591` (linux/amd64 and linux/arm64, public), [CI run 50531622899](https://github.com/unnameddimka/noroshi/actions/runs/50531622899) passed. Schema 5, dependencies, configuration and Discord permissions are unchanged. Author evidence only; not independently verified.
+
+**What changed**
+
+- Every row of the private `/次のボス` / `/next` list, the separately shown later boss included, has a button of its own format (`n1:next:`, 94 characters at the largest values). It carries requester, boss, occurrence, its appearance instant and both revisions, with a 128-bit MAC that also covers purpose, format version and guild. The key is derived one-way from the bot token in memory; nothing is stored, configured or logged for it.
+- A press first checks integrity, requester and access, then the current state: the shown occurrence, at the same instant, must be the current one or the basis of the current provisional one, and the boss not suspended. Catalog edits do not end a row. Reports, corrections, non-appearance, applied resets and a second advancement do; the row then shows the current state without buttons and says how to continue. A boss that a reset excludes or preserves keeps its row.
+- The card opens as a new private message. All its actions, also after a typing error in a dialog, stay with the occurrence of the row (button format `n1:one:`); if the estimate has advanced, the card names the date and time it is about. Transaction checks, 120-second confirmations and idempotency are unchanged.
+- A non-appearance report from a row whose estimate is still ahead is refused as too early. It is not redirected to the preceding occurrence, as it is on the panel, because the row was never about that one.
+- Page buttons keep their 15 minutes. When one has expired, a separate private message says so and the list with its usable rows stays. Other lists, panel, picker and direct search are unchanged.
+- A boss record with lower revisions than the row, possible only after restoring an older database, ends the row as well.
+- User guides (both languages), built-in help and the operations guide describe the lifetime, removal of private messages by Discord, and the effect of a changed token.
+
+**Evidence**
+
+- 910 non-container tests pass locally and in CI, 94 of them new for A63; lint, format and strict types clean. The same 910 pass on the production base image's SQLite 3.46.1. Ten deliberate faults, one per rule above (instant, suspension, restored record, basis, early non-appearance, binding of card and dialog, requester, MAC, guild), were each caught by the new tests.
+- Six container tests pass on the published digest; labels name the exact commit on both platforms; anonymous pull works.
+- Real code of both releases on one database: the deployed release `dca4829` answers the new row and card buttons with its "panel not in use" message and changes nothing; after the next update the same buttons work again, also five hours later. Rows opened by the deployed release ask to reopen after the update, as after any restart.
+- Isolated container rehearsal, deployed digest → candidate → deployed digest → candidate on the same database without a restore: healthy each time, no migration, identical database content, integrity and foreign keys clean. Synthetic data, no network, nothing left over.
+
+**Not verified:** how long Discord keeps a private message on a real iPhone, and delivery of the buttons there. This needs the live check of P08/P09.
 
 ## Plan integration outcome — 019, 2026-12-19
 
