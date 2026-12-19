@@ -6,7 +6,7 @@ This is the sole current lifecycle register for amendments. Each numbered record
 
 ## Current status
 
-2026-12-19: OBS-009 triaged. 009.2 accepted as 019, returning to Specification with unchanged Intent; integration and all downstream work pending. 009.1 is a separate catalog reconciliation, not an amendment. Current concrete zero-delay delta has not been verified or approved; host preflight was denied sudo access and no data changed. P08 commissioning and P09 acceptance remain outstanding. See root STATE.md.
+2026-12-19: OBS-009 triaged. 009.2 accepted as 019, returning to Specification with unchanged Intent; integration and all downstream work pending. 009.1 is a separate catalog reconciliation, not an amendment. Concrete zero-delay delta separately approved and applied on 2026-12-19 via validated operator edits: 25 unknown initial delays became known zero; 18 unresolved timers recovered, seven valid timers preserved by the edit, all unrelated definitions and historical data preserved. Verified backup, audit, integrity and restarted service health; see root STATE.md. P08 commissioning and P09 acceptance remain outstanding. See root STATE.md.
 
 2026-12-19: the controlled P08 upgrade to verified `dca4829` (schema 5) completed. Actual host health, schema migration/backup integrity, preservation of catalog and timers, exactly one pinned V2 panel and command registration confirmed. Coordinated commissioning/P09 remain pending; no catalog changes. OBS-009 pending separate triage. See root STATE.md for deployment evidence.
 
