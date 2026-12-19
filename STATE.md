@@ -2,15 +2,15 @@
 
 **Mode:** Development
 
-**Active transition:** Implementation → Verification
+**Active transition:** Verification → Implementation (corrective return)
 
-**Active stage:** Verification — P07, independent pre-deployment verification of the combined release candidate R11–R15, `ced493ba7a1f5a6abe53abc25d480d733b7ea052`.
+**Active stage:** Implementation — correct the open findings REV-012 and REV-013 of [Review 004](doc/review/004-p07-verification-ced493b.md) for the combined R11–R15 release candidate. No upstream contract change; do not redo unaffected packages.
 
-**Transition authority:** Human developer, 2026-12-19: explicit instruction "Authorize P07" after the implementer's report on the corrected candidate.
+**Transition authority:** Human developer, 2026-12-19: after the independent review report, explicitly instructed publication of the review and movement of the marker ("Пушай ревью, передвигай маркер.").
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–018 are integrated in the governing specification and plan; R11–R15 are implemented as one release candidate `ced493ba7a1f5a6abe53abc25d480d733b7ea052`, image `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe`, schema 5. It is the subject of P07, which has not started, and is not deployed. See the implementation outcomes below.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; approved 011 catalog reconciliation applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–018 are integrated in the governing contracts and implemented in candidate `ced493ba7a1f5a6abe53abc25d480d733b7ea052`, image `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe`, schema 5. Independent P07 review found two open implementation defects; this candidate is not verified and must not be deployed. See [Review 004](doc/review/004-p07-verification-ced493b.md) and the [amendment register](doc/amend/STATE.md).
 
-**Next transition:** On explicit human authorization: Verification → Deployment (P08) after the P07 gate, or Verification → Implementation if corrections are needed. Triage first if amendment proposals require it. The earlier candidate `2333536` is superseded and must not be verified or deployed. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** After both findings are addressed and the implementer reports evidence and identifies the corrected candidate, the developer must explicitly authorize Implementation → Verification (P07 recheck). Do not advance directly to P08. Triage first if a new amendment proposal requires it. Preserve remaining P07 candidate-specific checks including independent A36 drill, plus P08/P09 obligations and separate authorizations for protected operations. No live guild access, credentials, catalog write, deployment or production host change authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -18,23 +18,37 @@
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Current governing product intent |
 | doc/spec.md | Governing specification, incorporating 012–018; 62 acceptance criteria |
-| doc/plan.md | Remaining work; P07 defines this stage, R11–R15 are the contract under review |
+| doc/plan.md | R11–R15, P07–P09 work and acceptance mapping; correction within existing scope |
 | OBS-005–008, English and Japanese; numbered amendment records | Observations and frozen accepted decisions |
-| Candidate `ced493b`: source, tests, migration, configuration, packaging, image, user guides in both languages and doc/operations.md | Subject of verification; identity and evidence under Implementation outcome — R15 |
-| Superseded candidate `2333536` and its evidence below | R11–R14 implementation evidence; applies to the candidate except for the panel replacement corrected in R15 |
-| Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
+| Review 004 (independent findings and initial evidence) | Required scoped corrections; reviewer findings/status under reviewer authority |
+| Candidate `ced493b` and its implementation/CI evidence | Starting point for correction; earlier `2333536` superseded |
+| Deployed baseline `47efe6b`, Reviews 001–003 and prior P08 evidence | Preserve completed work and outstanding commissioning obligations |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Verification work
+## Outgoing artifacts — READ-WRITE within authorized corrective Implementation
 
 | Artifact | Role |
 |---|---|
-| doc/review/ | New review of this candidate (English only); earlier reviews stay as they are |
-| STATE.md, doc/amend/STATE.md | Verification evidence and mapping of A01–A62, checks left to P08/P09, blockers, propagation status (English only) |
-| doc/obs/, doc/ja/obs/ | New observations if discovered |
-| doc/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
+| App source, tests, affected build/configuration assets if needed | Scoped implementation of REV-012/013 and regressions; preserve current contracts |
+| doc/operations.md; user guides EN/JA only if actually affected | Reconcile guidance with the corrected behavior |
+| doc/review/004-p07-verification-ced493b.md | Append implementer response and evidence per finding (Fixed/Disputed; do not mark Verified or rewrite independent findings) |
+| STATE.md, doc/amend/STATE.md | Record factual correction progress, candidate/CI/digest, blockers and pending P07 (English only) |
+| doc/obs/, doc/ja/obs/; doc/amend/ | New observations/proposals only if discovered; finalized numbered decisions remain frozen |
 
-P07 follows the plan. The independent reviewer is ChatGPT; Claude wrote the implementation and the guides and does not mark its own work Verified. Corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, source, guides, methodology or project rules in this stage. Use synthetic data and isolated resources only; no second staging instance. Do not advance to Deployment without human direction.
+Claude is the implementer, ChatGPT the independent reviewer. Work with synthetic data and isolated resources; do not modify the upstream intent, specification, plan, accepted decisions, methodology or project rules. No second staging instance or protected production change. On completing corrections, report per-finding evidence and publish one identifiable corrected candidate, then await the developer's authorization to return to P07.
+
+## Verification outcome — Review 004, 2026-12-19
+
+P07 was authorized for `ced493b` by the human developer. ChatGPT independently reviewed the exact candidate against the governing contracts and reported [Review 004](doc/review/004-p07-verification-ced493b.md). The developer explicitly approved publication and return to Implementation. Both defects are correctable under the current contracts, with no new amendment required.
+
+| Finding | Severity | Required correction |
+|---|---|---|
+| REV-012 | High | Do not reactivate or allow cleanup to delete the canonical panel; coordinate reuse/retirement with pending and in-flight cleanup, retries and restart (A21/A22/A42/A62). |
+| REV-013 | Medium | In explicit /panel relocation, reject a definitely missing replacement instead of retiring the working old panel; retain activation with warning for existing unpinned replacements under 018 point 3 (A21/A22/A62). |
+
+Both are Open and independently reproduced on actual candidate code with simulated Discord and temporary SQLite. REV-012 includes execution of the real cleanup worker; REV-013 is the inherited behavior already noted by the implementer under R15, now independently confirmed. Neither finding changes the accepted pin-refusal policy or the existing permission model.
+
+Candidate blob identities checked, 774 non-container tests passed locally, four previous additional regression scenarios passed, Ruff format/check and mypy clean. CI [50467652261](https://github.com/unnameddimka/noroshi/actions/runs/50467652261) logs independently confirmed 774 non-container and six container tests plus publication of the selected digest. Both new independent reproductions failed. Docker/Compose unavailable locally: exact-image execution and independent A36 upgrade/refusal/restore/re-upgrade and bidirectional format-switch rehearsal, full candidate-specific image/security/operational checks and remaining acceptance mapping are outstanding at P07. No live changes made. P07 is not passed; P08/P09 remain gated.
 
 ## Implementation outcome — R15, 2026-12-19
 

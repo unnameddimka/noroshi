@@ -1,0 +1,97 @@
+# Review 004 — P07 verification of candidate ced493b
+
+**Date:** 2026-12-19. **Reviewer:** ChatGPT (independent of implementer Claude).
+
+**Selected source:** `ced493ba7a1f5a6abe53abc25d480d733b7ea052` (combined R11–R15; supersedes `2333536`).
+**Selected image:** `ghcr.io/unnameddimka/noroshi@sha256:e30c5eeb26e91150d10b68be298100860a9da32333cbcc5cb9b1223ab40da5fe`.
+**Disposition:** P07 NOT PASSED. Both findings are Open. Return to Implementation for corrections under the existing accepted contracts, as explicitly authorized by the developer. No new product amendment, deployment, or live operation is authorized.
+
+## Independent evidence and boundaries
+
+- Compared the 99 retrieved candidate files used for inspection/testing against their Git blob identities in the exact candidate tree. Reviewed the R11–R15 delta against the current intent, specification, plan and Amendment 018 (including its narrower pin-refusal classification). Prior Reviews 001–003 and verification of the deployed schema-4 baseline remain historical evidence.
+- Executed `pytest -q -m 'not container'` locally on the exact candidate with the existing Python 3.12 test environment, discord.py 2.7.1 and temporary SQLite: **774 passed, 6 deselected**, one dependency deprecation warning. Ruff format/check and strict mypy passed (46 source files type-checked). Four independent regression tests retained from the preceding review workspace also passed; they are not included in the candidate's 774 tests.
+- Independently inspected [CI 50467652261](https://github.com/unnameddimka/noroshi/actions/runs/50467652261), head equal to the selected source: 774 non-container tests, six container tests, lint/types, and publication of the exact digest above all succeeded. These are CI results, not independent local container execution.
+- Source inspection and passing applicable regression cases support the nullable probability migration and informational-only semantics, source applicability, fixed chronological/name-ordered snapshots, actual Components V2 layout and row binding, strict HHMM/HH:MM extension, compact alerts, and ordinary automatic pin-refusal handling. No other correction requiring a product decision was identified. The entire acceptance map is not declared verified: in particular, A21/A22/A62 are blocked.
+- Two additional deterministic independent contract scenarios below failed against `ced493b`. They use the candidate's real application, SQLite, discord.py and simulated Discord fixtures; the first also executes the real cleanup worker. Temporary reviewer tests were not committed. No real guild, credentials, catalog, infrastructure or deployed instance touched.
+- Docker/Compose unavailable in the independent reviewer environment. The selected image was not independently pulled/executed here; the independent A36 exact-image sequential upgrade/refusal/restore/re-upgrade and bidirectional panel format-switch rehearsal remain pending. The implementer's own rehearsal and six CI container tests are not a substitute. Complete candidate-specific image/security/operational checks and all applicable P07 evidence mapping on recheck; preserve all P08 live/mobile/host/catalog approval and P09 user acceptance obligations.
+
+## Findings
+
+### REV-012 — Pending cleanup can delete a newly canonical panel
+
+**Severity:** High (blocks P07; A62, related A21–A22/A42). **Status:** Open.
+
+**Location:** [dashboard.py:155–192](https://github.com/unnameddimka/noroshi/blob/ced493ba7a1f5a6abe53abc25d480d733b7ea052/src/noroshi/discord_adapter/dashboard.py#L155-L192), [dashboard.py:194–217](https://github.com/unnameddimka/noroshi/blob/ced493ba7a1f5a6abe53abc25d480d733b7ea052/src/noroshi/discord_adapter/dashboard.py#L194-L217), [tracker.py:454–490](https://github.com/unnameddimka/noroshi/blob/ced493ba7a1f5a6abe53abc25d480d733b7ea052/src/noroshi/application/tracker.py#L454-L490), [scheduler.py:165–195](https://github.com/unnameddimka/noroshi/blob/ced493ba7a1f5a6abe53abc25d480d733b7ea052/src/noroshi/workers/scheduler.py#L165-L195).
+
+**Mechanism:** When multiple interrupted replacements match the target generation, `_post` schedules the non-selected ones for ordinary feedback cleanup before the selected replacement is successfully pinned and activated. If the newest candidate subsequently disappears while the older leftover survives (cleanup delayed/retrying), the next refresh can select the older message via `_unfinished`. Its outstanding cleanup record survives activation. The worker deletes bot-owned feedback unconditionally, without a canonical identity check or coordination with activation. Both the old panel and the now-canonical replacement can therefore disappear even after a successful pin and database switch; the DB still points to a deleted panel until recovery. Timers/history are not erased; the dashboard is unavailable until a later refresh.
+
+**Independent reproduction:** Temporary test in `tests/contract/`, on the actual candidate, using its fixtures; simulated lost send, duplicate attempt, temporary pin failure and disappearance of the selected message before retry. The first panel was successfully pinned and canonical; executing `sweep` then deleted it. Final assertion failed (both panel messages absent).
+
+```python
+from tests.contract.conftest import Bot
+from tests.contract.test_panel_format import old, layouts, SEND, PIN
+from tests.contract.test_direct_search import sweep
+from tests.support import PANEL_CHANNEL
+
+async def test_pending_cleanup_can_delete_new_canonical(bot: Bot, old: int):
+    bot.discord.lost.append((*SEND, TimeoutError()))
+    await bot.dashboard.publish()
+    (first,) = layouts(bot)
+    second = int(bot.discord._store(PANEL_CHANNEL, bot.discord.messages[first])["id"])
+    bot.discord.fail(*PIN, TimeoutError())
+    await bot.dashboard.publish()
+    assert (await bot.rig.tracker.settings()).dashboard_message_id == old
+    assert first in {c.message_id for c in await bot.rig.tracker.due_cleanups()}
+    del bot.discord.messages[second]
+    await bot.dashboard.publish()
+    assert (await bot.rig.tracker.settings()).dashboard_message_id == first
+    assert bot.discord.messages[first]["pinned"]
+    await sweep(bot)
+    assert first in bot.discord.messages
+```
+
+**Required correction:** A replacement eligible for activation must never remain eligible for deletion by pending or already in-flight obsolete-panel cleanup. Ensure the invariant under retries, restart, multiple interrupted candidates, relocation and concurrent cleanup; one possible approach is to exclude retired/queued-for-deletion candidates from reuse with durable coordination, and ensure deletion/activation cannot race. Merely cancelling a DB cleanup record after a worker has already read it is insufficient. Keep cleanup bounded and scoped to exact bot-owned obsolete messages; do not delete unrelated messages or pins, bypass pin-refusal classification or alter timers. Add deterministic regression cases, including delayed/in-flight cleanup and restart. The test may use a different replacement ID after the fix; assert the final canonical message exists, is pinned after successful pinning, remains usable after worker execution, and only obsolete copies are retired.
+
+### REV-013 — Explicit panel command can activate a deleted replacement
+
+**Severity:** Medium (correction required before the recheck; A21/A22/A62). **Status:** Open.
+
+**Location:** [dashboard.py:219–251](https://github.com/unnameddimka/noroshi/blob/ced493ba7a1f5a6abe53abc25d480d733b7ea052/src/noroshi/discord_adapter/dashboard.py#L219-L251), especially lines 234–238. Compare automatic replacement's `failure.message_gone` check at lines 167–169.
+
+**Mechanism:** The explicit administrator relocation path posts a replacement, attempts pinning, and unconditionally activates the replacement ID even if Discord returns Unknown Message (10008) because the replacement was deleted between creation and pin. It then retires the working old panel. This was already an inherited limitation explicitly noted by the implementer in R15's historical STATE entry; it is independently reproduced here, not claimed to be a new R15 regression.
+
+**Contract distinction:** Amendment 018 point 3 and specification §3.2 preserve the administrator's ability to activate a *created, existing* unpinned panel even when the pin fails temporarily; a missing message is neither an unpinned existing panel nor a temporary pin failure. Do not apply the automatic path's restriction to permission/full-list/temporary pin failures on the explicit command, and do not change any approved product decision. Rejecting a definitely nonexistent replacement preserves the usable old panel.
+
+**Independent reproduction:** Temporary contract test with deterministic asyncio barrier at the Discord pin request. Delete the replacement before releasing the pin; the settings ID became the deleted replacement ID instead of the old one. Final assertion failed. 
+
+```python
+import asyncio
+from tests.contract.conftest import Bot
+from tests.contract.test_panel_format import old, layouts, PIN
+from tests.support import PANEL_CHANNEL
+
+async def test_admin_relocation_deleted_before_pin(bot: Bot, old: int):
+    pin = asyncio.Event()
+    bot.discord.held.append((*PIN, pin))
+    channel = bot.gateway.guild.get_channel(PANEL_CHANNEL)
+    moving = asyncio.create_task(bot.dashboard.relocate(bot.rig.admin(), channel))
+    async with asyncio.timeout(3):
+        while not bot.discord.waiting:
+            await asyncio.sleep(0.01)
+    (replacement,) = layouts(bot)
+    del bot.discord.messages[replacement]
+    pin.set()
+    await moving
+    assert (await bot.rig.tracker.settings()).dashboard_message_id == old
+```
+
+**Required correction:** Do not switch or retire the working canonical panel when the new message is known to have disappeared. Explain the failed action to the administrator, with a safe retry or replacement; retain explicit-command activation and administrator warning for a genuinely existing unpinned replacement under the previously accepted rules. Add regression coverage through the command path (including both aliases), preserving old canonical identity/generation and controls on definite message disappearance, and proving the accepted temporary-failure/refusal behavior remains unchanged. If the fix reports a failure by exception, adapt the reproduction to assert that response, rather than requiring the internal method to return normally.
+
+## Correction and recheck
+
+| Finding | Severity | Status |
+|---|---|---|
+| REV-012 | High | Open |
+| REV-013 | Medium | Open |
+
+Claude may implement the scoped corrections, add tests and reconcile affected operational guidance within Implementation. Record per-finding response, evidence, exact corrected source and immutable published image/digest, and regression/CI results. Return to independent P07 verification only on the developer's subsequent explicit authorization. The reviewer alone marks findings Verified. Neither a green CI nor completion of the corrections authorizes deployment.
