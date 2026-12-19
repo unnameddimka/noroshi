@@ -2,38 +2,45 @@
 
 **Mode:** Development
 
-**Active transition:** Plan → Implementation
+**Active transition:** Intent → Specification (return from Development Triage after Implementation)
 
-**Active stage:** Implementation — R11–R14 as internal packages of one release candidate.
+**Active stage:** Specification — integration of [Amendment 018](doc/amend/018-panel-replacement-without-pin.md) pending.
 
-**Transition authority:** Human developer, 2026-12-19: explicit instruction "Start R11–R14" after the implementer's review of the plan and the answers recorded under Implementation decisions below.
+**Transition authority:** Human developer, 2026-12-19: accepted the proposed disposition of OBS-008 as Amendment 018 and instructed recording it with Specification as the next stage. Integrate it on separate explicit instruction; plan, code and later outputs remain protected.
 
-**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; R11–R14 are implemented as one release candidate `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d`, schema 5; it is not independently verified or deployed. See Implementation outcome below.
+**Work status:** Existing release `47efe6bb0c44e93de39e62f495a589a3ff87fd47`, image `ghcr.io/unnameddimka/noroshi@sha256:cec8d0f532f2378c7bbf0d1cee73c6e1da641d09ce6a55d2d6b858943dc89f67`, remains deployed and healthy as last verified; schema 4. R06–R10 and their corrections, applicable non-live P07 verification and independent A36 drill passed for that baseline; the approved 011 catalog reconciliation was applied and verified. P08 full commissioning and P09 acceptance remain incomplete. Accepted 012–017 are integrated in the governing specification and plan; R11–R14 are implemented as one release candidate `233353694d9f2a3b71370e6b603438438881f43d`, image `ghcr.io/unnameddimka/noroshi@sha256:d7523897ecd4d3ac32a3ee86c70606641dd4286caab439d97e9fe1b12f7a199d`, schema 5; it is not independently verified or deployed and needs the 018 correction before P07. See Implementation outcome below.
 
-**Next transition:** The Implementation candidate and evidence are now recorded. Bring [OBS-008](doc/obs/008-dashboard-replacement-pin-denial.md) to human-directed Development Triage before affected Verification (P07); reconcile affected contracts/evidence under separate authorization following the decision. Implementation remains the active stage; no downstream transition is authorized by filing the observation. Preserve P08/P09 obligations, separate approvals for protected operational actions and fresh applicable verification on the future candidate. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** Specification → Plan after integration of 018 and explicit human authorization; then, each separately authorized, Plan → Implementation for the small code delta and a new candidate image, and Implementation → Verification (P07) on that candidate. P07 must not start on `2333536`. Preserve P08/P09 obligations and separate approvals for protected operational actions. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+
+**Pending contract change (blocks P07):** if Discord explicitly refuses to pin a replacement panel, because the permission is missing or the channel's pin list is full, the new panel becomes canonical nevertheless, degraded, with a notice to administrators and continued pin attempts. After any other pin failure a still working old panel stays canonical. `/パネル` is unchanged. P08 passes only with the canonical panel actually pinned. Specification §3.2 and Plan R12/P08 do not say this yet.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Current governing product intent |
-| doc/spec.md | Current governing English-only specification, incorporating 012–017 |
-| doc/plan.md | Remaining work; R11–R14 define this stage |
-| OBS-005–008, English and Japanese; doc/amend/012-* through 017-* (English) | Observations and frozen accepted decisions |
+| doc/intent.md, doc/ja/intent.md | Current governing product intent, unchanged by 018 |
+| OBS-008, English and Japanese; doc/amend/018-panel-replacement-without-pin.md | Observation and frozen accepted decision |
+| doc/plan.md, guides, code and tests | Downstream baseline, not current write scope |
+| Candidate `2333536` and its evidence below | Completed R11–R14 work to retain |
 | Candidate `47efe6b`, digest above, Reviews 001–003 and recorded P08 evidence | Deployed baseline and completed work to retain |
 | METHODOLOGY.md, AGENTS.md | Lifecycle and collaboration rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation work
+## Outgoing artifacts — Specification integration pending
 
 | Artifact | Role |
 |---|---|
-| Source, tests, migrations, configuration and packaging | R11–R14 |
-| doc/user-guide.md, doc/ja/user-guide.md | User guide, both languages in the same commit |
-| doc/operations.md | Technical operator guide, English only |
-| STATE.md, doc/amend/STATE.md | Factual progress, evidence, exact candidate/image, blockers (English only) |
+| doc/spec.md | Integrate 018 when instructed (English only) |
+| STATE.md, doc/amend/STATE.md | Factual stage and propagation status (English only) |
 | doc/obs/, doc/ja/obs/ | New observations if discovered; publish only with authorization |
 
-Do not edit intent, specification, plan, frozen amendment records, methodology or project rules. Claude does not mark its own work Verified, pass the P07 gate, change the stage or deploy.
+This triage authorizes publishing the decision and the markers, not changing specification, plan, code or tests, starting P07 or changing the running service. Claude does not mark its own work Verified.
+
+## Development Triage of OBS-008 after Implementation — 2026-12-19
+
+- [018 — Panel replacement when Discord refuses the pin](doc/amend/018-panel-replacement-without-pin.md), accepted (OBS-008): see the pending contract change above. Earliest affected stage Specification; intent unchanged.
+- Discrepancy found in candidate `2333536` during triage: every permanent pin error counts as a refusal. If the new panel is deleted between posting and pinning, the bot switches to the missing message and removes the old panel; the next refresh, about a minute later, posts a panel again. Timers are unaffected. To be corrected with tests in the Implementation delta.
+
+No Research authorized. R11–R14 and their evidence are retained; only the checks affected by the delta and the candidate-specific image evidence must be repeated.
 
 ## Implementation decisions — 2026-12-19
 
@@ -45,7 +52,7 @@ Answered by the human developer before the start of R11–R14; details the speci
 
 Implementer's reading, stated before the start without objection: input typed with a Japanese IME is folded to ASCII before the strict HHMM / HH:MM check, as existing input already is.
 
-**Pending observation for later triage:** [OBS-008 — dashboard replacement when pinning is refused](doc/obs/008-dashboard-replacement-pin-denial.md) ([Japanese](doc/ja/obs/008-dashboard-replacement-pin-denial.md)). Developer asked to file the discrepancy now while Implementation is in progress, then reconcile through the normal procedure. The recorded pin-denial decision remains factual implementation context; Specification §3.2 and Plan R12/P08 still need formal reconciliation, including degraded-versus-pinned commissioning evidence (A21/A22/A62). No accepted amendment, protected document edit, independent verification or live action is authorized by the observation. Preserve already authorized work and review the discrepancy at the next human-directed triage before affected verification.
+OBS-008 recorded the pin decision as a discrepancy with the contracts; it was triaged on 2026-12-19, see above.
 
 ## Implementation outcome — R11–R14, 2026-12-19
 
@@ -80,13 +87,13 @@ Implementer's reading, stated before the start without objection: input typed wi
 
 **For the reviewer**
 
-- Refused pinning follows the developer's decision and OBS-008: an explicit refusal (any permanent HTTP error, also the channel's pin limit) activates the new panel unpinned and degraded; an ambiguous or passing failure leaves the old panel in charge and the next refresh continues with the message already posted. The same order, pin before switch, now also applies to `/パネル`. Specification and plan are unchanged.
+- Refused pinning follows the developer's decision of 2026-12-19, except that the candidate counts any permanent HTTP error as a refusal, which is wider than Amendment 018 allows and has to be corrected. Such an answer activates the new panel unpinned and degraded; an ambiguous or passing failure leaves the old panel in charge and the next refresh continues with the message already posted. The same order, pin before switch, now also applies to `/パネル`. Specification and plan are unchanged.
 - The replaced message of the other format is deleted, not edited: its removal is recorded in the same transaction as the switch, so that an interruption cannot leave it behind, and the deployed release posts its own panel again after a rollback. A panel moved with `/パネル` still points to the new one, as before.
 - 最終更新 on the panel is when its content last changed. Rows no longer contain a countdown, so an unchanged panel is not edited every minute.
 - The panel has room for ten rows. Private pages do not survive a restart.
 - Rolling back to the deployed release requires the pre-migration backup and loses what was recorded since the update.
 
-**Outstanding:** Development Triage of OBS-008; P07; all live, mobile and target-host evidence (P08); acceptance (P09). Entering probability values is a separate, separately authorized catalog task.
+**Outstanding:** 018 in specification, plan and code, with a new candidate; P07; all live, mobile and target-host evidence (P08); acceptance (P09). Entering probability values is a separate, separately authorized catalog task.
 
 ## Documentation language policy — 2026-12-19 (effective immediately)
 
