@@ -13,13 +13,19 @@ import discord
 
 from noroshi.application.errors import DuplicateRequestError
 from noroshi.application.model import Actor, Overview
+from noroshi.application.ports import DeliveryError
 from noroshi.application.tracker import Tracker
 from noroshi.discord_adapter import render, texts
 from noroshi.discord_adapter.gateway import NETWORK_ERRORS, DiscordGateway, classify
+from noroshi.discord_adapter.ids import PanelId, decode
 
 log = logging.getLogger(__name__)
 
 _MENTIONS = discord.AllowedMentions.none()
+UNKNOWN_MESSAGE = 10008
+# How far an interrupted replacement is searched for.
+SEARCHED_PINS = 50
+SEARCHED_MESSAGES = 100
 
 
 class _Place:
@@ -60,6 +66,7 @@ class Dashboard:
         self._gateway = gateway
         self._lock = asyncio.Lock()
         self._place = _Place()
+        # What the message is known to show; None if that is not certain.
         self._published: tuple[int, Any] | None = None
         self._notified = False
         # Why the panel cannot be kept up to date; None while it is healthy.
@@ -77,8 +84,9 @@ class Dashboard:
     async def publish(self) -> None:
         """Bring the panel up to date. Failures degrade the panel and never stop the caller.
 
-        Every time the stored message is checked: it is pinned again if necessary, and a new one
-        is posted only if it is gone. It is edited only if its content has to change.
+        Every time the stored message is checked: it is pinned again if necessary. It is edited
+        only if its content has to change, and replaced only if it is gone or was posted by a
+        release with another message format.
         """
         async with self._lock:
             overview = await self._tracker.overview()
@@ -88,46 +96,111 @@ class Dashboard:
                 self.problem = None
                 return
             try:
-                await self._update(overview, channel_id, message_id)
+                failure = await self._update(overview, channel_id, message_id)
+            except DeliveryError as error:
+                await self._degrade(overview, channel_id, error.category)
             except (discord.DiscordException, *NETWORK_ERRORS) as error:
                 await self._degrade(overview, channel_id, classify(error).category)
-
-    async def _update(self, overview: Overview, channel_id: int, message_id: int) -> None:
-        embed, view = render.panel(overview)
-        content = self._content(embed, view)
-        message = self._gateway.channel(channel_id).get_partial_message(message_id)
-        try:
-            if self._published == (message_id, content):
-                current = await message.fetch()
             else:
-                self._published = None  # after a failed edit the message may show either content
-                current = await message.edit(embed=embed, view=view, allowed_mentions=_MENTIONS)
-            pinned = current.pinned or await self._pin(message)
-        except discord.NotFound as error:
-            if error.code != 10008:  # only "Unknown Message" means that the panel was deleted
-                raise
-            message_id, pinned = await self._recreate(channel_id, message_id, embed, view)
-        self._published = (message_id, content)
-        if pinned:
-            self.problem = None
-            self._notified = False
-        else:
-            await self._degrade(overview, channel_id, "pin")
+                if failure is None:
+                    self.problem = None
+                    self._notified = False
+                else:
+                    await self._degrade(overview, channel_id, "pin")
 
-    async def _recreate(
-        self, channel_id: int, old_id: int, embed: discord.Embed, view: discord.ui.View
-    ) -> tuple[int, bool]:
-        message = await self._gateway.channel(channel_id).send(
-            embed=embed, view=view, allowed_mentions=_MENTIONS
-        )
-        if not await self._tracker.replace_dashboard_message(old_id, message.id):
-            await message.delete()  # relocated meanwhile; this copy was never active
-            return old_id, True
-        log.info("deleted panel was created again")
-        return message.id, await self._pin(message)
+    async def _update(
+        self, overview: Overview, channel_id: int, message_id: int
+    ) -> DeliveryError | None:
+        """Returns why the panel could not be pinned, if so."""
+        wanted = (message_id, _content(overview))
+        message = self._gateway.channel(channel_id).get_partial_message(message_id)
+        known = self._published
+        generation = overview.settings.dashboard_generation
+        try:
+            # After a restart or a failed edit the message may show anything, in either format.
+            unsure = known is None or known[0] != message_id
+            current = await message.fetch() if unsure or known == wanted else None
+            if current is None or current.flags.components_v2:
+                if current is None or known != wanted:
+                    self._published = None
+                    view = render.panel(overview)
+                    current = await message.edit(view=view, allowed_mentions=_MENTIONS)
+                    self._published = wanted
+                return None if current.pinned else await self._pin(message)
+            # An embed could be turned into a layout, but never back: both directions use a new
+            # message, and the old one stays in charge until that is ready.
+            generation += 1
+        except discord.NotFound as error:
+            if error.code != UNKNOWN_MESSAGE:  # nothing else means that the panel was deleted
+                raise
+        return await self._replace(overview, channel_id, message_id, generation)
+
+    async def _replace(
+        self, overview: Overview, channel_id: int, old_id: int, generation: int
+    ) -> DeliveryError | None:
+        """Post, pin, switch, in this order. A repeated attempt continues an interrupted one.
+
+        A new generation means that the old message still works; then a passing failure leaves it
+        in charge and the next refresh tries again. If Discord refuses the pin, the panel is
+        replaced nevertheless and marked as degraded.
+        """
+        target = _with_generation(overview, generation)
+        old_works = generation != overview.settings.dashboard_generation
+        message = await self._post(self._gateway.channel(channel_id), target, old_id)
+        failure = await self._pin(message)
+        if failure is not None and failure.transient and old_works:
+            raise failure
+        async with self._place.moved():
+            switched = await self._tracker.replace_dashboard_message(
+                channel_id, old_id, message.id, generation
+            )
+        if not switched:
+            await self._quietly(message.delete())  # this copy was never active
+            return None
+        self._published = (message.id, _content(target))
+        log.info("panel was posted again", extra={"new_format": old_works})
+        return failure
+
+    async def _post(
+        self, channel: discord.abc.Messageable, overview: Overview, active_id: int | None
+    ) -> discord.Message:
+        """Post a panel, or take over the one that an interrupted attempt left behind."""
+        view = render.panel(overview)
+        found = await self._unfinished(channel, overview, active_id)
+        for extra in found[1:]:
+            await self._tracker.schedule_cleanup(extra.channel.id, extra.id, 0)
+        if found:
+            log.info("interrupted panel replacement is continued")
+            return await found[0].edit(view=view, allowed_mentions=_MENTIONS)
+        return await channel.send(view=view, allowed_mentions=_MENTIONS)
+
+    async def _unfinished(
+        self, channel: discord.abc.Messageable, overview: Overview, active_id: int | None
+    ) -> list[discord.Message]:
+        """Panels this bot posted for this very switch that never became active, newest first.
+
+        Only its own messages with panel controls of exactly this generation qualify. Discord may
+        also have accepted a message although sending it seemed to fail.
+        """
+        found: dict[int, discord.Message] = {}
+        try:
+            async for pinned in channel.pins(limit=SEARCHED_PINS):
+                found[pinned.id] = pinned
+            async for message in channel.history(limit=SEARCHED_MESSAGES):
+                found[message.id] = message
+        except discord.Forbidden as error:
+            log.info("panel channel not searched", extra={"error": classify(error).category})
+        generation = overview.settings.dashboard_generation
+        return [
+            message
+            for _, message in sorted(found.items(), reverse=True)
+            if message.id != active_id
+            and self._gateway.is_own(message)
+            and _panel_generation(message) == generation
+        ]
 
     async def relocate(self, actor: Actor, channel: discord.TextChannel) -> bool:
-        """Post a new panel, make it the active one, then retire the old one.
+        """Post and pin a new panel, make it the active one, then retire the old one.
 
         Returns whether the new panel could be pinned. Until the new message is recorded the old
         panel stays active; afterwards its controls are rejected by their generation.
@@ -138,39 +211,46 @@ class Dashboard:
                 raise DuplicateRequestError
             overview = await self._tracker.overview()
             old = overview.settings
-            generation = old.dashboard_generation + 1
-            embed, view = render.panel(_with_generation(overview, generation))
-            message = await channel.send(embed=embed, view=view, allowed_mentions=_MENTIONS)
+            target = _with_generation(overview, old.dashboard_generation + 1)
+            message = await self._post(channel, target, old.dashboard_message_id)
             try:
+                failure = await self._pin(message)
                 async with self._place.moved():
                     activated = await self._tracker.set_dashboard(
-                        actor, channel.id, message.id, generation
+                        actor, channel.id, message.id, target.settings.dashboard_generation
                     )
                 if not activated:
                     raise DuplicateRequestError
             except BaseException:
                 await self._quietly(message.delete())
                 raise
-            self._published = (message.id, self._content(embed, view))
-            pinned = await self._pin(message)
-            self.problem = None if pinned else "pin"
+            self._published = (message.id, _content(target))
+            self.problem = None if failure is None else "pin"
             self._notified = False
             if old.dashboard_channel_id and old.dashboard_message_id:
-                await self._retire(old.dashboard_channel_id, old.dashboard_message_id)
-            return pinned
+                await self._quietly(
+                    self._retire(old.dashboard_channel_id, old.dashboard_message_id)
+                )
+            return failure is None
 
     async def _retire(self, channel_id: int, message_id: int) -> None:
+        """Point to the new panel in the format the old message has, and unpin it."""
         message = self._gateway.channel(channel_id).get_partial_message(message_id)
-        await self._quietly(message.edit(content=texts.PANEL_MOVED, embed=None, view=None))
+        if (await message.fetch()).flags.components_v2:
+            await self._quietly(message.edit(view=render.notice(texts.PANEL_MOVED)))
+        else:
+            embed = discord.Embed(description=texts.PANEL_MOVED)
+            await self._quietly(message.edit(content=None, embed=embed, view=None))
         await self._quietly(message.unpin())
 
-    async def _pin(self, message: discord.Message | discord.PartialMessage) -> bool:
+    async def _pin(self, message: discord.Message | discord.PartialMessage) -> DeliveryError | None:
         try:
             await message.pin()
-        except discord.HTTPException as error:
-            log.info("pinning failed", extra={"error": classify(error).category})
-            return False
-        return True
+        except (discord.DiscordException, *NETWORK_ERRORS) as error:
+            failure = classify(error)
+            log.info("pinning failed", extra={"error": failure.category})
+            return failure
+        return None
 
     async def _quietly(self, operation: Any) -> None:
         try:
@@ -189,10 +269,22 @@ class Dashboard:
             self._notified = True
             await self._gateway.notify_panel_problem(target, channel_id)
 
-    @staticmethod
-    def _content(embed: discord.Embed, view: discord.ui.View) -> Any:
-        """What decides whether an edit is needed: everything except the update time."""
-        return embed.title, embed.description, view.to_components()
+
+def _content(overview: Overview) -> Any:
+    """What decides whether an edit is needed: everything except the update time."""
+    return render.panel(overview, updated=False).to_components()  # type: ignore[no-untyped-call]
+
+
+def _panel_generation(message: discord.Message) -> int | None:
+    """The generation of the panel controls on a layout message, if it has any."""
+    if not message.flags.components_v2:
+        return None
+    for row in message.components:
+        for item in row.children if isinstance(row, discord.ActionRow) else ():
+            control = decode(item.custom_id or "")
+            if isinstance(control, PanelId):
+                return control.generation
+    return None
 
 
 def _with_generation(overview: Overview, generation: int) -> Overview:

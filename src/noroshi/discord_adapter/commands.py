@@ -30,6 +30,7 @@ from noroshi.discord_adapter.gateway import (
     PANEL_PERMISSIONS,
     classify,
 )
+from noroshi.discord_adapter.pages import ViewKind
 from noroshi.domain.intervals import parse_initial_delay_hours, parse_respawn_hours
 from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst
 
@@ -139,21 +140,26 @@ def add_commands(tree: CommandTree, flows: Flows, guild: discord.abc.Snowflake) 
     @command(
         "次のボス",
         "next",
-        "次に出現予定のボスと残り時間を表示します",
-        "Show the next expected boss and the time left",
+        "2時間以内に出現予定のボスを時刻順に表示します",
+        "Show the bosses expected within the next two hours",
     )
     async def next_boss(interaction: Interaction) -> None:
-        await flows.guard(interaction, lambda _, reply: flows.show_next(reply))
+        await flows.guard(
+            interaction, lambda actor, reply: flows.show_page(reply, actor, ViewKind.NEXT)
+        )
 
     @command(
         "一覧",
         "list",
-        "すべてのボスの出現予定と状態を表示します",
-        "Show all bosses with their expected times and states",
+        "すべてのボスを名前順に、リスポーン時間と状態つきで表示します",
+        "Show all bosses by name with their respawn intervals and states",
         page=Option("ページ", "表示するページ番号", "Page number"),
     )
     async def list_bosses(interaction: Interaction, page: int = 1) -> None:
-        await flows.guard(interaction, lambda _, reply: flows.show_list(reply, page))
+        await flows.guard(
+            interaction,
+            lambda actor, reply: flows.show_page(reply, actor, ViewKind.REFERENCE, page),
+        )
 
     @command(
         "討伐",

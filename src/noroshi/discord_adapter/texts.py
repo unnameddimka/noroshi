@@ -112,7 +112,10 @@ ADMIN_ONLY: Final = "この操作は「サーバー管理」権限を持つ管�
 NOT_YOURS: Final = (
     "この操作画面は別の人のものです。自分でパネルまたはコマンドから操作してください。"
 )
-BOSS_GONE: Final = "このボスは見つかりませんでした。削除された可能性があります。"
+BOSS_GONE: Final = (
+    "このボスは見つかりませんでした。削除された可能性があります。"
+    "「/一覧」で最新のボスを確認してください。"
+)
 STALE: Final = (
     "操作中にほかの変更が登録されたか、次の出現回に進んだため、実行しませんでした。"
     "最新の状態を確認して、もう一度操作してください。"
@@ -196,63 +199,148 @@ def delay(boss: BossView) -> str:
     return f"{boss.effective_delay_seconds}秒（{origin}）"
 
 
-# The chronological overview (specification section 3.2)
+# Compact schedule and reference rows (specification section 3.2). Dates are headings, the zone is
+# stated once per page, and the marker is always explained by the legend on the same page.
 
-SECTIONS: Final = (
-    "出現予定",
-    "確認待ち（予定時刻を過ぎ、討伐の報告待ち）",
-    "停止中・初回出現時刻未設定",
+MARK: Final = "※"
+LEGEND: Final = f"{MARK} {PROBABLE}"
+ROW_BUTTON: Final = "操作"
+ZONE: Final = "時刻はすべて日本時間（JST）"
+AWAITING: Final = "確認待ち（予定時刻を過ぎ、討伐の報告待ち）"
+SUSPENDED: Final = STATES[State.NOT_APPEARED]
+UNRESOLVED: Final = STATES[State.UNRESOLVED]
+UPCOMING: Final = "出現予定"
+LATER: Final = "2時間より先の予定"
+SHORT: Final = {
+    UPCOMING: UPCOMING,
+    AWAITING: "確認待ち",
+    SUSPENDED: "未出現",
+    UNRESOLVED: UNRESOLVED,
+}
+
+
+def day(instant: int) -> str:
+    """The calendar date in JST, the heading of schedule rows."""
+    return format_jst(instant).split(" ")[0]
+
+
+def clock(instant: int) -> str:
+    return format_jst(instant).split(" ")[1]
+
+
+def moment(instant: int) -> str:
+    """Date and time without the zone, for pages that state it once."""
+    return f"{day(instant)} {clock(instant)}"
+
+
+def labelled(boss: BossView) -> str:
+    """The name with the known probability, if it applies, and the marker of an estimate."""
+    percent = boss.occurrence_probability
+    name = f"**{safe(boss.name)}**"
+    if percent is not None:
+        name += f" ({percent}%)"
+    return f"{name} {MARK}" if boss.probable else name
+
+
+def schedule_row(boss: BossView, *, nearest: bool = False) -> str:
+    """One boss under its date or status heading."""
+    if boss.state is State.EXPECTED and boss.expected_at is not None:
+        return f"{'⏰ ' if nearest else ''}{clock(boss.expected_at)} {labelled(boss)}"
+    if boss.expected_at is None:
+        return f"**{safe(boss.name)}**：{STATES[boss.state]}"
+    status = "確認待ち" if boss.state is State.POSSIBLY_APPEARED else "未出現"
+    return f"{labelled(boss)}：{status}（過ぎた予定時刻：{moment(boss.expected_at)}）"
+
+
+def dated_row(boss: BossView) -> str:
+    """A future boss whose heading is not its date."""
+    return f"{day(boss.expected_at or 0)} {schedule_row(boss)}"
+
+
+def reference_row(boss: BossView) -> str:
+    """One boss in the name-ordered reference."""
+    details = f"リスポーン：{format_hours(boss.respawn_seconds)}"
+    if boss.appearance_probability_percent is not None:
+        details += f"　{catalog_probability(boss)}"
+    mark = f" {MARK}" if boss.probable else ""
+    if boss.expected_at is None:
+        status = STATES[boss.state]
+    elif boss.state is State.EXPECTED:
+        status = f"出現予定：{moment(boss.expected_at)}{mark}"
+    else:
+        label = "確認待ち" if boss.state is State.POSSIBLY_APPEARED else "未出現"
+        status = f"{label}（過ぎた予定時刻：{moment(boss.expected_at)}{mark}）"
+    return f"**{safe(boss.name)}**　{details}\n{status}"
+
+
+PANEL_TITLE: Final = "ノロシ｜ボス出現予定"
+PANEL_HINT: Final = "予定時刻は目安です。"
+NONE_UPCOMING: Final = "これから出現予定のボスはありません。"
+
+
+def panel_header(server: str, updated_at: int | None) -> str:
+    lines = [f"## {PANEL_TITLE}", f"サーバー：{safe(server)}　{ZONE}"]
+    if updated_at is not None:
+        lines.append(f"最終更新：{moment(updated_at)}")
+    return "\n".join(lines)
+
+
+def omitted(counts: list[tuple[str, int]]) -> str:
+    """How many bosses of each group have no row."""
+    return f"ほかのボス：{group_counts(counts)}（「{ALL_BUTTON}」で確認できます）"
+
+
+ALL_BUTTON: Final = "全予定"
+LIST_BUTTON: Final = "一覧"
+HELP_BUTTON: Final = "ヘルプ"
+FIND_BUTTON: Final = "ほかのボスを探す"
+NEXT_TITLE: Final = "2時間以内の出現予定"
+SCHEDULE_TITLE: Final = "すべての予定"
+REFERENCE_TITLE: Final = "ボス一覧（名前順）"
+PAGE_GONE: Final = (
+    "この画面の有効期限が切れたか、この画面では操作できません。"
+    "パネルか「/次のボス」「/一覧」でもう一度開いてください。"
 )
 
 
-def row(boss: BossView, now: int, *, nearest: bool = False) -> str:
-    """One boss in the compact list: full JST time when known, countdown only when ahead."""
+def next_header(now: int, until: int) -> str:
+    end = clock(until) if day(now) == day(until) else moment(until)
+    return f"## {NEXT_TITLE}\n{moment(now)}〜{end}　{ZONE}"
+
+
+def page_header(title: str, now: int) -> str:
+    return f"## {title}\n{moment(now)}現在　{ZONE}"
+
+
+def none_in_window(bosses: int, others: int) -> str:
+    """Why the two-hour view is empty, and where the other bosses are."""
+    if not bosses:
+        return NO_BOSSES
+    text = "これから2時間以内に出現予定のボスはありません。"
+    if others:
+        text += (
+            f"\n確認待ち・未出現・初回出現時刻未設定のボスが{others}体あります。"
+            "「/一覧」で確認できます。"
+        )
+    return text
+
+
+def group_counts(counts: list[tuple[str, int]]) -> str:
+    return "／".join(f"{SHORT[title]} {count}体" for title, count in counts)
+
+
+def page_footer(page: int, total: int, count: int) -> str:
+    return f"{page}/{total}ページ　全{count}体"
+
+
+def summary_line(boss: BossView, now: int) -> str:
+    """One boss outside a schedule: full estimate, or state and the estimate it refers to."""
     name = f"**{safe(boss.name)}**"
     if boss.state is State.EXPECTED:
-        line = f"{name}：{estimate(boss.expected_at, boss.probable)}　残り{countdown(boss, now)}"
-        return f"⏰ {line}　← 次のボス" if nearest else f"・{line}"
+        return f"{name}：{estimate(boss.expected_at, boss.probable)}　残り{countdown(boss, now)}"
     if boss.unresolved:
-        return f"・{name}：{STATES[boss.state]}"
-    return (
-        f"・{name}：{STATES[boss.state]}（予定時刻：{estimate(boss.expected_at, boss.probable)}）"
-    )
-
-
-def omitted(count: int) -> str:
-    return f"・ほか{count}体（「一覧」で確認できます）"
-
-
-def summary_line(boss: BossView) -> str:
-    """One boss in a list: estimate, or state and the estimate it refers to."""
-    when = estimate(boss.expected_at, boss.probable)
-    if boss.state is State.EXPECTED:
-        return f"**{safe(boss.name)}**：{when}"
-    if boss.unresolved:
-        return f"**{safe(boss.name)}**：{STATES[boss.state]}"
-    return f"**{safe(boss.name)}**：{STATES[boss.state]}（予定時刻：{when}）"
-
-
-def list_line(row: str, boss: BossView) -> str:
-    """A row of the compact list with the interval and maintenance details below it."""
-    details = f"リスポーン：{format_hours(boss.respawn_seconds)}　{maintenance_settings(boss)}"
-    return f"{row}\n　{details}"
-
-
-def next_boss(boss: BossView, now: int) -> str:
-    return (
-        f"⏰ 次のボス：**{safe(boss.name)}**\n"
-        f"出現予定：{estimate(boss.expected_at, boss.probable)}\n"
-        f"残り：{countdown(boss, now)}"
-    )
-
-
-def no_next_boss(unresolved: int) -> str:
-    if unresolved:
-        return (
-            "これから出現予定のボスはありません。"
-            f"確認待ち・停止中・初回出現時刻未設定のボスが{unresolved}体あります。「/一覧」で確認してください。"
-        )
-    return f"これから出現予定のボスはありません。{NO_BOSSES}"
+        return f"{name}：{STATES[boss.state]}"
+    return f"{name}：{STATES[boss.state]}（予定時刻：{estimate(boss.expected_at, boss.probable)}）"
 
 
 def card(boss: BossView, now: int) -> str:
@@ -300,6 +388,15 @@ RESET_SHORT: Final = {
 }
 RESET_TITLE: Final = "メンテナンスリセットの確認"
 RESET_BUTTON: Final = "メンテナンスリセット"
+PICKER_HINT: Final = (
+    "一度に表示できるのは25体までです。ページを切り替えるか、名前で検索してください。"
+)
+
+
+def reset_omitted(count: int) -> str:
+    return f"・ほか{count}体（「一覧」で確認できます）"
+
+
 RESET_ALREADY: Final = (
     "このメンテナンス終了日時のリセットはすでに適用されています。変更は行っていません。"
 )
@@ -396,7 +493,7 @@ SEARCH_GONE: Final = (
 
 def search_found(boss: BossView, requester_id: int, now: int, seconds: int) -> str:
     return (
-        f"🔎 {row(boss, now)[1:]}\n"
+        f"🔎 {summary_line(boss, now)}\n"
         f"<@{requester_id}> さんだけが「{SEARCH_OPEN}」で操作できます。"
         f"開くと、この返信と入力した名前のメッセージは削除されます（{seconds}秒で期限切れ）。"
     )
@@ -420,6 +517,7 @@ def search_too_many(count: int, requester_id: int) -> str:
 UNRESOLVED_NOTE: Final = (
     "メンテナンス後の初回出現時間が未設定のため、出現予定はなく、自動更新と通知も行いません。"
     "討伐の報告、時刻修正、または管理者による初回出現時間の設定で追跡を再開します。"
+    "対象の出現回がないため、未出現は報告できません。"
 )
 
 

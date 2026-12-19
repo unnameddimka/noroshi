@@ -9,6 +9,8 @@ MAX_DELAY_SECONDS: Final = 86_400
 MAX_RESPAWN_SECONDS: Final = 8_760 * 3_600  # one year
 MAX_INITIAL_DELAY_SECONDS: Final = MAX_RESPAWN_SECONDS
 
+# How far the private "next bosses" view looks ahead.
+NEXT_WINDOW_SECONDS: Final = 2 * 3600
 NOTICE_SECONDS: Final = 300
 CONFIRMATION_SECONDS: Final = 120
 

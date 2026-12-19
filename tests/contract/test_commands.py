@@ -231,14 +231,14 @@ async def test_a05_a32_next_boss_skips_unresolved_and_labels_probable(bot: Bot) 
     bot.rig.clock.set("2026-12-17 13:00:10")
     await bot.rig.confirm(await bot.rig.not_appeared(suspended))
     waiting = bot.discord.private(await bot.discord.command("次のボス"))
-    assert "これから出現予定のボスはありません" in waiting
+    assert "これから2時間以内に出現予定のボスはありません" in waiting
     bot.rig.clock.set("2026-12-17 14:00:30")
     text = bot.discord.private(await bot.discord.command("次のボス"))
-    assert f"2026/12/17 15:00 JST — {texts.PROBABLE}" in text
-    assert "残り：1時間" in text
+    assert f"### 2026/12/17\n⏰ 15:00 **推定** {texts.MARK}" in text
+    assert texts.LEGEND in text
     listed = bot.discord.private(await bot.discord.command("一覧"))
-    assert "停止中**：未出現（報告済み）（予定時刻：2026/12/17 13:00 JST）" in listed
-    assert "-" not in text
+    assert "未出現（過ぎた予定時刻：2026/12/17 13:00）" in listed
+    assert "停止中" not in text
 
 
 async def test_invalid_input_is_explained_without_change(bot: Bot) -> None:

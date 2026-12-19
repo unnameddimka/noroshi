@@ -42,27 +42,14 @@ async def test_a21_panel_is_created_pinned_and_recorded(bot: Bot) -> None:
     message = bot.discord.messages[panel]
     assert message["channel_id"] == str(PANEL_CHANNEL)
     assert message["pinned"]
-    assert bot.discord.labels(panel) == ["一覧", "ヘルプ", texts.RESET_BUTTON]
+    assert bot.discord.labels(panel) == ["全予定", "一覧", "ヘルプ", texts.RESET_BUTTON]
     text = bot.discord.text(panel)
     assert "タラキン" in text
-    assert "最終更新：2026/12/17 12:00 JST" in text
+    assert "最終更新：2026/12/17 12:00" in text
 
 
 async def test_empty_panel_explains_what_to_do(bot: Bot) -> None:
     assert texts.NO_BOSSES in bot.discord.text(await bot.panel())
-
-
-async def test_panel_lists_everyone_in_the_right_section(bot: Bot) -> None:
-    waiting = await bot.rig.add("待機", "2026-12-17 13:00", delay=3600)
-    await bot.rig.add("推定", "2026-12-17 12:30")
-    await bot.rig.add("未来", "2026-12-17 20:00")
-    bot.rig.clock.set("2026-12-17 13:00:30")
-    text = bot.discord.text(await bot.panel())
-    assert f"**推定**：2026/12/17 13:30 JST — {texts.PROBABLE}" in text
-    upcoming, unresolved = text.split(f"**{texts.SECTIONS[1]}**")
-    assert "待機" in unresolved
-    assert texts.STATES[State.POSSIBLY_APPEARED] in unresolved
-    assert waiting.name not in upcoming
 
 
 async def test_panel_is_edited_only_when_something_changed(bot: Bot) -> None:
@@ -71,12 +58,14 @@ async def test_panel_is_edited_only_when_something_changed(bot: Bot) -> None:
     panel = await bot.panel()
     before = await edits(bot)
     await bot.dashboard.publish()
-    bot.rig.clock.advance(5)
+    # Passing time alone changes nothing until a boss is due.
+    bot.rig.clock.set("2026-12-17 12:59:59")
     await bot.dashboard.publish()
     assert await edits(bot) == before
-    bot.rig.clock.advance(60)
+    bot.rig.clock.set("2026-12-17 13:00")
     await bot.dashboard.publish()
     assert await edits(bot) == before + 1
+    assert "最終更新：2026/12/17 13:00" in bot.discord.text(panel)
     await bot.rig.tracker.edit(bot.rig.admin(), boss.id, name="改名")
     await bot.dashboard.publish()
     assert "改名" in bot.discord.text(panel)
@@ -169,7 +158,7 @@ async def test_rev002_failed_edit_is_repeated_even_if_the_content_returns(bot: B
     bot.discord.fail("PATCH", ".*", http_error(503))
     await bot.dashboard.publish()
     # Discord had applied the edit although it answered with an error.
-    bot.discord.messages[panel]["embeds"][0]["description"] = "別の名前"
+    bot.discord.messages[panel]["components"][0]["content"] = "別の名前"
     await bot.rig.tracker.edit(bot.rig.admin(), boss.id, name="元の名前")
     await bot.dashboard.publish()
     assert "元の名前" in bot.discord.text(panel)
@@ -278,6 +267,7 @@ async def test_a19_panel_trouble_is_announced_once_and_recovers(bot: Bot) -> Non
     await bot.rig.add()
     await bot.panel()
     bot.discord.fail("PATCH", ".*", http_error(403, 50001), times=3)
+    bot.rig.clock.set("2026-12-17 12:59")
     for _ in range(3):
         bot.rig.clock.advance(60)
         await bot.dashboard.publish()

@@ -43,9 +43,11 @@ from noroshi.discord_adapter.ids import (
     ActionId,
     ConfirmId,
     ControlId,
-    ListPageId,
+    PageId,
+    PageRowId,
     PanelControl,
     PanelId,
+    PanelRowId,
     PickerPageId,
     PickerSearchId,
     PickerSelectId,
@@ -56,6 +58,7 @@ from noroshi.discord_adapter.ids import (
     Verb,
     decode,
 )
+from noroshi.discord_adapter.pages import PageGoneError, Snapshots, ViewKind
 from noroshi.domain.errors import DomainError
 from noroshi.domain.names import normalize_name, rank_matches
 from noroshi.domain.timeinput import DefeatTime, TimePurpose, parse_jst, parse_maintenance_end
@@ -79,13 +82,18 @@ class Reply:
     """Answers one interaction exactly once, however long the work behind it takes.
 
     A private answer replaces the private message an interaction came from; otherwise it is a new
-    message that only its user can see.
+    message that only its user can see. Discord cannot turn a Components V2 page back into an
+    ordinary message, so only another page replaces a page (`turns_page`), and a boss opened from
+    a page appears below it.
     """
 
-    def __init__(self, interaction: Interaction) -> None:
+    def __init__(self, interaction: Interaction, *, turns_page: bool = False) -> None:
         self._interaction = interaction
         message = interaction.message
-        self._replaces = message is not None and message.flags.ephemeral
+        private = message is not None and message.flags.ephemeral
+        is_page = message is not None and message.flags.components_v2
+        self._turns_page = private and is_page and turns_page
+        self._replaces = private and (self._turns_page or not is_page)
         self._used = False
 
     async def defer(self) -> None:
@@ -101,6 +109,9 @@ class Reply:
         embed: discord.Embed | None = None,
         view: discord.ui.View | None = None,
     ) -> None:
+        if self._turns_page:
+            await self.page(render.notice(content or ""))
+            return
         self._used = True
         response = self._interaction.response
         embeds = [embed] if embed else []
@@ -120,6 +131,17 @@ class Reply:
                 ephemeral=True,
                 allowed_mentions=_MENTIONS,
             )
+
+    async def page(self, view: discord.ui.LayoutView) -> None:
+        """Show a Components V2 page. It carries no content or embeds of its own."""
+        self._used = True
+        response = self._interaction.response
+        if response.is_done():
+            await self._interaction.edit_original_response(view=view, allowed_mentions=_MENTIONS)
+        elif self._turns_page:
+            await response.edit_message(view=view, allowed_mentions=_MENTIONS)
+        else:
+            await response.send_message(view=view, ephemeral=True, allowed_mentions=_MENTIONS)
 
     async def public(self, content: str) -> int | None:
         """Tell the channel about a committed change and return the message ID."""
@@ -156,6 +178,7 @@ class Flows:
         self._on_change = on_change
         # Set by the client when direct search is configured.
         self.search: DirectSearch | None = None
+        self._snapshots = Snapshots(clock)
 
     @staticmethod
     def actor(interaction: Interaction) -> Actor:
@@ -174,9 +197,10 @@ class Flows:
         work: Callable[[Actor, Reply], Awaitable[None]],
         *,
         admin: bool = False,
+        turns_page: bool = False,
     ) -> None:
         """Authorize, run the work, defer if it is slow, and explain every refusal."""
-        actor, reply = self.actor(interaction), Reply(interaction)
+        actor, reply = self.actor(interaction), Reply(interaction, turns_page=turns_page)
 
         async def run() -> None:
             self.tracker.authorize(actor)
@@ -218,6 +242,8 @@ class Flows:
                     await reply.private(texts.BOSS_GONE)
                 case StaleActionError():
                     await self.show_boss(reply, actor, error.boss, f"⚠️ {texts.STALE}")
+                case PageGoneError():
+                    await reply.private(texts.PAGE_GONE)
                 case ConfirmationGoneError():
                     await reply.private(texts.CONFIRMATION_GONE)
                 case DuplicateRequestError():
@@ -267,16 +293,10 @@ class Flows:
         embed, view = render.boss_card(boss, self.clock.now(), actor.user_id)
         await reply.private(note, embed, view)
 
-    async def show_list(self, reply: Reply, page: int) -> None:
-        embed, view = render.boss_list(await self.tracker.overview(), page)
-        await reply.private(None, embed, view)
-
-    async def show_next(self, reply: Reply) -> None:
-        overview = await self.tracker.overview()
-        if overview.upcoming:
-            await reply.private(texts.next_boss(overview.upcoming[0], overview.now))
-        else:
-            await reply.private(texts.no_next_boss(len(overview.unresolved)))
+    async def show_page(self, reply: Reply, actor: Actor, kind: ViewKind, page: int = 1) -> None:
+        """Open a private schedule or reference on the state of this moment."""
+        snapshot = self._snapshots.open(actor, kind, await self.tracker.overview())
+        await reply.page(render.page(snapshot, page))
 
     async def show_picker(self, reply: Reply, page: int) -> None:
         content, view = render.picker((await self.tracker.overview()).bosses, page)
@@ -398,7 +418,7 @@ class Flows:
                 values = [str(value) for value in data.get("values", [])]
                 await self._on_control(interaction, reply, actor, control, values, received_at)
 
-        await self.guard(interaction, work)
+        await self.guard(interaction, work, turns_page=isinstance(control, PageId))
 
     async def _on_control(
         self,
@@ -411,17 +431,16 @@ class Flows:
     ) -> None:
         match control:
             case PanelId():
-                settings = await self.tracker.settings()
-                message_id = interaction.message.id if interaction.message else None
-                active = (settings.dashboard_generation, settings.dashboard_message_id)
-                if (control.generation, message_id) != active:
+                if not await self._on_active_panel(interaction, control.generation):
                     await reply.private(texts.OLD_PANEL)
                 elif control.control is PanelControl.SELECT:
                     await self._show_selected(reply, actor, values)
                 elif control.control is PanelControl.FIND:
                     await self.show_picker(reply, 1)
                 elif control.control is PanelControl.LIST:
-                    await self.show_list(reply, 1)
+                    await self.show_page(reply, actor, ViewKind.REFERENCE)
+                elif control.control is PanelControl.SCHEDULE:
+                    await self.show_page(reply, actor, ViewKind.SCHEDULE)
                 elif control.control is PanelControl.RESET:
                     if actor.is_admin:
                         await interaction.response.send_modal(render.reset_dialog())
@@ -429,8 +448,20 @@ class Flows:
                         await reply.private(texts.ADMIN_ONLY)
                 else:
                     await reply.private(None, render.help_embed())
-            case ListPageId(page=page):
-                await self.show_list(reply, page)
+            case PanelRowId():
+                # The row only names a boss: what can be done is decided by its current state.
+                if await self._on_active_panel(interaction, control.generation):
+                    boss = await self.tracker.boss(actor, control.boss_id)
+                    await self.show_boss(reply, actor, boss)
+                else:
+                    await reply.private(texts.OLD_PANEL)
+            case PageId(token=token, page=page):
+                await reply.page(render.page(self._snapshots.get(actor, token), page))
+            case PageRowId(token=token, boss_id=boss_id):
+                offered = self._snapshots.get(actor, token).overview.bosses
+                if all(boss.id != boss_id for boss in offered):
+                    raise BossGoneError
+                await self.show_boss(reply, actor, await self.tracker.boss(actor, boss_id))
             case PickerPageId(page=page):
                 await self.show_picker(reply, page)
             case PickerSelectId():
@@ -471,6 +502,13 @@ class Flows:
                         await reply.private(texts.CANCELLED)
                 except NotAllowedError:
                     await reply.private(texts.NOT_YOURS)
+
+    async def _on_active_panel(self, interaction: Interaction, generation: int) -> bool:
+        """Whether a shared control belongs to the one panel that is in use."""
+        settings = await self.tracker.settings()
+        message_id = interaction.message.id if interaction.message else None
+        active = (settings.dashboard_generation, settings.dashboard_message_id)
+        return (generation, message_id) == active
 
     async def _show_selected(self, reply: Reply, actor: Actor, values: list[str]) -> None:
         value = values[0] if values else ""

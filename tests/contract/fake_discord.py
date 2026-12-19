@@ -23,6 +23,7 @@ from tests.support import ADMIN, ALIASES, CHANNEL, GUILD, PANEL_CHANNEL, PLAYER,
 BOT = 9999
 BOT_ROLE = 4002
 EPHEMERAL = 64
+COMPONENTS_V2 = 1 << 15
 ALL = discord.Permissions.all().value
 PLAYER_PERMISSIONS = discord.Permissions(view_channel=True, send_messages=True).value
 
@@ -64,6 +65,8 @@ class FakeDiscord:
         self.messages: dict[int, Json] = {}
         self.requests: list[tuple[str, str, Json]] = []
         self.failures: list[tuple[str, str, Exception]] = []
+        # Like `failures`, but Discord carries out the request before the answer is lost.
+        self.lost: list[tuple[str, str, Exception]] = []
         self.commands: list[Json] = []
         self.ids = itertools.count(700_001)
         self._answers: dict[str, Answer] = {}
@@ -152,7 +155,7 @@ class FakeDiscord:
         self.failures += [(method, path, error)] * times
 
     async def _bot_request(self, route: Any, *, form: Any = None, **kwargs: Any) -> Any:
-        return await self._request(route, kwargs.get("json") or {})
+        return await self._request(route, kwargs.get("json") or kwargs.get("params") or {})
 
     async def _request(self, route: Any, payload: Any) -> Any:
         path = route.url.removeprefix(route.BASE)
@@ -174,7 +177,13 @@ class FakeDiscord:
             if method == route.method and re.fullmatch(pattern, path):
                 self.waiting += 1
                 await event.wait()
-        return self._handle(route.method, path, payload)
+        result = self._handle(route.method, path, payload)
+        for lost in self.lost:
+            method, pattern, error = lost
+            if method == route.method and re.fullmatch(pattern, path):
+                self.lost.remove(lost)
+                raise error
+        return result
 
     def _handle(self, method: str, path: str, payload: Any) -> Any:
         if match := re.fullmatch(r"/interactions/(\d+)/(.+)/callback", path):
@@ -198,13 +207,28 @@ class FakeDiscord:
                 return dict(self.messages[message_id])
             assert method == "PATCH"
             return self._edit(message_id, payload)
-        if match := re.fullmatch(r"/channels/(\d+)/messages", path):
+        if match := re.fullmatch(r"/channels/(\d+)/messages(/pins)?", path):
+            if method == "GET":
+                return self._read(match[1], payload, pins=bool(match[2]))
             return self._store(int(match[1]), payload)
         if path.endswith(f"/guilds/{GUILD}/commands") and method == "PUT":
             self.commands = payload
             common = {"application_id": str(BOT), "guild_id": str(GUILD), "version": "1"}
             return [{"id": str(next(self.ids)), **common, **command} for command in payload]
         raise AssertionError(f"unexpected request {method} {path}")
+
+    def _read(self, channel_id: str, params: Json, *, pins: bool) -> Any:
+        """Newest first, as Discord returns them."""
+        found = [
+            dict(message)
+            for _, message in sorted(self.messages.items(), reverse=True)
+            if message["channel_id"] == channel_id and not message["flags"] & EPHEMERAL
+        ]
+        if pins:
+            pinned = [message for message in found if message["pinned"]]
+            items = [{"pinned_at": "2026-12-17T03:00:00+00:00", "message": m} for m in pinned]
+            return {"items": items, "has_more": False}
+        return found[: int(params.get("limit", 50))]
 
     _channels: dict[str, int]
 
@@ -240,6 +264,8 @@ class FakeDiscord:
 
     def _edit(self, message_id: int, payload: Json) -> Json:
         message = self.messages[message_id]
+        # A message can become a layout, but the flag can never be taken back.
+        message["flags"] |= (payload.get("flags") or 0) & COMPONENTS_V2
         for key in ("content", "embeds", "components"):
             if key in payload:
                 message[key] = payload[key] or ("" if key == "content" else [])
@@ -421,7 +447,21 @@ class FakeDiscord:
     # Looking at messages
 
     def components(self, message_id: int) -> list[Json]:
-        return [c for row in self.messages[message_id]["components"] for c in row["components"]]
+        """Menus and buttons that are not part of a boss's row."""
+        rows = self.messages[message_id]["components"]
+        return [c for row in rows if row["type"] == 1 for c in row["components"]]
+
+    def rows(self, message_id: int) -> list[tuple[str, Json]]:
+        """Text and button of every boss row of a layout."""
+        rows = self.messages[message_id]["components"]
+        return [
+            (row["components"][0]["content"], row["accessory"]) for row in rows if row["type"] == 9
+        ]
+
+    async def operate(self, message_id: int, boss: str, *, by: int = PLAYER, **kw: Any) -> Answer:
+        """Press the button in the row of one boss."""
+        (button,) = [button for text, button in self.rows(message_id) if f"**{boss}**" in text]
+        return await self.press(message_id, button["custom_id"], by=by, **kw)
 
     def labels(self, message_id: int) -> list[str]:
         return [c["label"] for c in self.components(message_id) if c["type"] == 2]
@@ -441,6 +481,11 @@ class FakeDiscord:
             parts += [embed.get("title") or "", embed.get("description") or ""]
             parts += [f"{f['name']}\n{f['value']}" for f in embed.get("fields", [])]
             parts.append((embed.get("footer") or {}).get("text", ""))
+        for component in message["components"]:
+            if component["type"] == 10:
+                parts.append(component["content"])
+            elif component["type"] == 9:
+                parts.append(component["components"][0]["content"])
         return "\n".join(part for part in parts if part)
 
     def private(self, answer: Answer) -> str:
@@ -535,6 +580,10 @@ def guild(*, role_mentionable: bool = True, manage_messages: bool = False) -> Js
 def check_limits(message: Json) -> None:
     """Reject what Discord would reject."""
     json.dumps(message)
+    if message["flags"] & COMPONENTS_V2:
+        check_layout(message)
+        return
+    assert all(row["type"] == 1 for row in message["components"]), "layout without its flag"
     assert len(message["content"]) <= 2000
     total = 0
     for embed in message["embeds"]:
@@ -550,8 +599,39 @@ def check_limits(message: Json) -> None:
             total += len(field["name"]) + len(field["value"])
     assert total <= 6000
     assert len(message["components"]) <= 5
+    check_rows(message["components"], [])
+
+
+def check_layout(message: Json) -> None:
+    """Components V2: no content or embeds, 40 components in all and 4000 characters of text."""
+    assert not message["content"]
+    assert not message["embeds"]
+    count = characters = 0
     ids: list[str] = []
-    for row in message["components"]:
+    for item in message["components"]:
+        count += 1
+        texts = [item] if item["type"] == 10 else []
+        if item["type"] == 9:
+            texts = item["components"]
+            assert 1 <= len(texts) <= 3
+            button = item["accessory"]
+            assert 1 <= len(button["label"]) <= 80
+            assert len(button["custom_id"]) <= 100
+            ids.append(button["custom_id"])
+            count += len(texts) + 1
+        elif item["type"] == 1:
+            count += len(item["components"])
+        for text in texts:
+            assert text["type"] == 10
+            assert text["content"]
+            characters += len(text["content"])
+    assert 1 <= count <= 40
+    assert characters <= 4000
+    check_rows([item for item in message["components"] if item["type"] == 1], ids)
+
+
+def check_rows(rows: list[Json], ids: list[str]) -> None:
+    for row in rows:
         assert 1 <= len(row["components"]) <= 5
         for component in row["components"]:
             ids.append(component["custom_id"])

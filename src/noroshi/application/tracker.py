@@ -451,17 +451,40 @@ class Tracker:
 
         return await self._db.run(work)
 
-    async def replace_dashboard_message(self, old_message_id: int, message_id: int) -> bool:
-        """Record a recreated panel message; False if the panel was relocated meanwhile."""
+    async def replace_dashboard_message(
+        self, channel_id: int, old_message_id: int, message_id: int, generation: int
+    ) -> bool:
+        """Make a replacement in the same channel the active panel; False if another was activated
+        meanwhile.
+
+        The generation stays when a deleted message is posted again. A new generation means that
+        the old message still exists in a format that cannot be edited any more: its removal is
+        recorded together with the switch, so that an interruption cannot leave it behind.
+        """
         now = self._clock.now()
 
         def work(db: sqlite3.Connection) -> bool:
             repo = self._repo(db)
             with transaction(db):
-                if repo.settings().dashboard_message_id != old_message_id:
+                current = repo.settings()
+                previous = current.dashboard_generation
+                if (current.dashboard_channel_id, current.dashboard_message_id) != (
+                    channel_id,
+                    old_message_id,
+                ) or generation not in (previous, previous + 1):
                     return False
-                repo.update_settings(now, dashboard_message_id=message_id)
-                repo.audit("dashboard_recreated", now, after={"dashboard_message_id": message_id})
+                values = {"dashboard_message_id": message_id, "dashboard_generation": generation}
+                repo.update_settings(now, **values)
+                operation = "dashboard_recreated"
+                if generation != previous:
+                    operation = "dashboard_replaced"
+                    repo.schedule_cleanup(channel_id, old_message_id, now, CleanupKind.FEEDBACK)
+                repo.audit(
+                    operation,
+                    now,
+                    before={name: getattr(current, name) for name in values},
+                    after=values,
+                )
                 return True
 
         return await self._db.run(work)

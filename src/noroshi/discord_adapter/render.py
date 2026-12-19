@@ -1,9 +1,13 @@
-"""Embeds, controls and dialogs, kept within Discord's size limits."""
+"""Layouts, embeds, controls and dialogs, kept within Discord's size limits.
+
+The shared panel and the private schedule and reference pages are Components V2 layouts: every
+boss is a section with its own button. Cards, confirmations and previews are embeds.
+"""
 
 from __future__ import annotations
 
-import itertools
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 
 import discord
@@ -14,9 +18,11 @@ from noroshi.discord_adapter.ids import (
     ActionId,
     ConfirmId,
     ControlId,
-    ListPageId,
+    PageId,
+    PageRowId,
     PanelControl,
     PanelId,
+    PanelRowId,
     PickerPageId,
     PickerSearchId,
     PickerSelectId,
@@ -27,16 +33,21 @@ from noroshi.discord_adapter.ids import (
     Verb,
     encode,
 )
+from noroshi.discord_adapter.pages import Snapshot, ViewKind
+from noroshi.domain.limits import NEXT_WINDOW_SECONDS
+from noroshi.domain.ordering import within
 from noroshi.domain.schedule import State
-from noroshi.domain.timeinput import format_jst
 
 COLOR: Final = 0xD9480F
 OPTION_LIMIT: Final = 25
-LIST_PAGE: Final = 10
-# Discord allows 4096 characters in a description and 6000 in a whole embed.
-PANEL_BUDGET: Final = 3500
-# Most rows shown per section of the pinned list: upcoming, awaiting a report, inactive.
-PANEL_ROWS: Final = (15, 5, 5)
+# Discord's limits for one layout: components, counting nested ones, and characters of text.
+MAX_COMPONENTS: Final = 40
+MAX_TEXT: Final = 4000
+# A row is a section, its text and its button.
+ROW_COMPONENTS: Final = 3
+PAGE_ROWS: Final = 10
+# Rows of the pinned panel kept for bosses that await a report, when there are such bosses.
+AWAITING_ROWS: Final = 2
 RESET_PAGE: Final = 15
 BUTTON = discord.ButtonStyle
 
@@ -65,7 +76,7 @@ def button(
 
 
 def boss_select(
-    bosses: Sequence[BossView], control: ControlId, placeholder: str
+    bosses: Sequence[BossView], control: ControlId, placeholder: str, *, row: int | None = 0
 ) -> discord.ui.Select[Any]:
     options = [
         discord.SelectOption(
@@ -80,65 +91,137 @@ def boss_select(
         for boss in bosses[:OPTION_LIMIT]
     ]
     return discord.ui.Select(
-        custom_id=encode(control), placeholder=placeholder, options=options, row=0
+        custom_id=encode(control), placeholder=placeholder, options=options, row=row
     )
 
 
-def _fit(lines: Iterable[str], limit: int, budget: int) -> list[str]:
-    """As many whole lines as the count and character budgets allow."""
-    chosen: list[str] = []
-    for line in itertools.islice(lines, limit):
-        budget -= len(line) + 1
-        if budget < 0:
-            break
-        chosen.append(line)
-    return chosen
+@dataclass(frozen=True, slots=True)
+class _Row:
+    """A boss on a page: the heading it belongs under, its text and its button."""
+
+    heading: str | None
+    text: str
+    control: ControlId
 
 
-def sections(overview: Overview) -> list[list[BossView]]:
-    return [overview.upcoming, overview.awaiting, overview.inactive]
+def layout_of(*items: discord.ui.Item[Any]) -> discord.ui.LayoutView:
+    """Like `view_of`, for a Components V2 message."""
+    view = discord.ui.LayoutView(timeout=None)
+    for item in items:
+        view.add_item(item)
+    view.stop()
+    return view
 
 
-def _rows(overview: Overview, bosses: Iterable[BossView]) -> Iterator[str]:
-    nearest = overview.upcoming[0].id if overview.upcoming else None
-    for boss in bosses:
-        yield texts.row(boss, overview.now, nearest=boss.id == nearest)
+def notice(text: str) -> discord.ui.LayoutView:
+    return layout_of(discord.ui.TextDisplay(text))
 
 
-def panel(overview: Overview) -> tuple[discord.Embed, discord.ui.View]:
-    """The shared pinned message: the compact chronological list, bounded, with omitted counts.
-
-    Only its footer changes when nothing else does. Every section with bosses shows at least how
-    many it holds, so that nobody is hidden without a trace.
-    """
-    parts = [f"サーバー：{texts.safe(overview.settings.server_label)}"]
-    if not overview.bosses:
-        parts.append(texts.NO_BOSSES)
-    elif not overview.upcoming:
-        parts.append("これから出現予定のボスはありません。")
-    groups = [
-        (title, group) for title, group in zip(texts.SECTIONS, sections(overview), strict=True)
-    ]
-    # Room for every header and omitted count first, then rows in chronological order.
-    reserved = sum(len(title) + len(texts.omitted(999)) + 8 for title, group in groups if group)
-    budget = PANEL_BUDGET - sum(map(len, parts)) - reserved
-    for (title, group), limit in zip(groups, PANEL_ROWS, strict=True):
-        if not group:
-            continue
-        shown = _fit(_rows(overview, group), limit, budget)
-        budget -= sum(len(line) + 1 for line in shown)
-        if hidden := len(group) - len(shown):
-            shown.append(texts.omitted(hidden))
-        parts.append(f"**{title}**\n" + "\n".join(shown))
-
-    embed = discord.Embed(title="ノロシ｜ボス出現予定", description="\n\n".join(parts), color=COLOR)
-    embed.set_footer(text=f"最終更新：{format_jst(overview.now)}　※予定時刻は目安です")
-    return embed, _panel_controls(overview)
-
-
-def _panel_controls(overview: Overview) -> discord.ui.View:
-    generation = overview.settings.dashboard_generation
+def _sections(rows: Iterable[_Row]) -> list[discord.ui.Item[Any]]:
+    """One section per row. A heading is part of the first row below it, which saves components
+    for rows and keeps the two together."""
     items: list[discord.ui.Item[Any]] = []
+    previous = None
+    for row in rows:
+        text = row.text
+        if row.heading is not None and row.heading != previous:
+            text = f"### {row.heading}\n{text}"
+        previous = row.heading
+        items.append(
+            discord.ui.Section(
+                discord.ui.TextDisplay[Any](text), accessory=button(texts.ROW_BUTTON, row.control)
+            )
+        )
+    return items
+
+
+def groups(overview: Overview) -> list[tuple[str, list[BossView]]]:
+    """Every boss once, in the order of the schedule."""
+    return [
+        (texts.UPCOMING, overview.upcoming),
+        (texts.AWAITING, overview.awaiting),
+        (texts.SUSPENDED, [boss for boss in overview.inactive if not boss.unresolved]),
+        (texts.UNRESOLVED, [boss for boss in overview.inactive if boss.unresolved]),
+    ]
+
+
+def _heading(group: str, boss: BossView) -> str:
+    """Future bosses are grouped by date, the others by what is wrong with their estimate."""
+    if group == texts.UPCOMING and boss.expected_at is not None:
+        return texts.day(boss.expected_at)
+    return group
+
+
+def _quotas(counts: Sequence[int], slots: int) -> list[int]:
+    """Rows per group on the panel: first a few that await a report, then the next bosses, then
+    whatever still fits."""
+    upcoming, awaiting, suspended, unresolved = counts
+    reserved = min(awaiting, AWAITING_ROWS, slots)
+    shown = min(upcoming, slots - reserved)
+    result = [shown]
+    slots -= shown
+    for count in (awaiting, suspended, unresolved):
+        result.append(min(count, slots))
+        slots -= result[-1]
+    return result
+
+
+def panel(overview: Overview, *, updated: bool = True) -> discord.ui.LayoutView:
+    """The shared pinned message: a compact chronological schedule with a button per boss.
+
+    What does not fit is counted per group and remains reachable through the private schedule.
+    Without `updated` the update time is left out, to compare what is shown.
+    """
+    generation = overview.settings.dashboard_generation
+    controls = _panel_controls(overview)
+    used = 2 + sum(1 + len(row.children) for row in controls)  # with the header and the footer
+    slots = (MAX_COMPONENTS - used) // ROW_COMPONENTS
+    found = groups(overview)
+    nearest = overview.upcoming[0].id if overview.upcoming else None
+    while True:
+        rows: list[_Row] = []
+        hidden: list[tuple[str, int]] = []
+        probable = False
+        quotas = _quotas([len(group) for _, group in found], slots)
+        for (title, group), quota in zip(found, quotas, strict=True):
+            for boss in group[:quota]:
+                probable = probable or boss.probable
+                rows.append(
+                    _Row(
+                        _heading(title, boss),
+                        texts.schedule_row(boss, nearest=boss.id == nearest),
+                        PanelRowId(generation, boss.id),
+                    )
+                )
+            if len(group) > quota:
+                hidden.append((title, len(group) - quota))
+        header = texts.panel_header(
+            overview.settings.server_label, overview.now if updated else None
+        )
+        if overview.bosses and not overview.upcoming:
+            header += f"\n{texts.NONE_UPCOMING}"
+        footer = [texts.omitted(hidden)] if hidden else []
+        if probable:
+            footer.append(texts.LEGEND)
+        footer.append(texts.PANEL_HINT if overview.bosses else texts.NO_BOSSES)
+        view = layout_of(
+            discord.ui.TextDisplay(header),
+            *_sections(rows),
+            discord.ui.TextDisplay("\n".join(footer)),
+            *controls,
+        )
+        if view.content_length() <= MAX_TEXT or not slots:
+            return view
+        slots -= 1
+
+
+def _panel_controls(overview: Overview) -> list[discord.ui.ActionRow[Any]]:
+    generation = overview.settings.dashboard_generation
+
+    def control(label: str, name: PanelControl) -> discord.ui.Button[Any]:
+        return button(label, PanelId(generation, name))
+
+    rows: list[discord.ui.ActionRow[Any]] = []
     bosses = overview.bosses
     if bosses:
         # Alphabetical while everything fits, so that options keep their place; else the nearest.
@@ -147,56 +230,84 @@ def _panel_controls(overview: Overview) -> discord.ui.View:
         hint = "ボスを選んで登録・修正"
         if len(bosses) > OPTION_LIMIT:
             hint += f"（直近{OPTION_LIMIT}体）"
-        items.append(boss_select(shown, PanelId(generation, PanelControl.SELECT), hint))
+        menu = boss_select(shown, PanelId(generation, PanelControl.SELECT), hint, row=None)
+        rows.append(discord.ui.ActionRow(menu))
+    items = [
+        control(texts.ALL_BUTTON, PanelControl.SCHEDULE),
+        control(texts.LIST_BUTTON, PanelControl.LIST),
+        control(texts.HELP_BUTTON, PanelControl.HELP),
+        # Visible to everyone, as Discord cannot hide a button per member; checked on use.
+        control(texts.RESET_BUTTON, PanelControl.RESET),
+    ]
     if len(bosses) > OPTION_LIMIT:
-        items.append(
-            button(
-                "ほかのボスを探す", PanelId(generation, PanelControl.FIND), BUTTON.primary, row=1
-            )
-        )
-    items.append(button("一覧", PanelId(generation, PanelControl.LIST), row=1))
-    items.append(button("ヘルプ", PanelId(generation, PanelControl.HELP), row=1))
-    # Visible to everyone, as Discord cannot hide a button per member; checked on use.
-    items.append(button(texts.RESET_BUTTON, PanelId(generation, PanelControl.RESET), row=1))
-    return view_of(*items)
+        items.insert(0, control(texts.FIND_BUTTON, PanelControl.FIND))
+    rows.append(discord.ui.ActionRow(*items))
+    return rows
 
 
 def pages(count: int, size: int) -> int:
     return max(1, -(-count // size))
 
 
-def boss_list(overview: Overview, page: int) -> tuple[discord.Embed, discord.ui.View]:
-    """One page of all bosses, in the sections and order of the panel, with interval details."""
-    entries = [
-        (title, boss)
-        for title, group in zip(texts.SECTIONS, sections(overview), strict=True)
-        for boss in group
+def page(snapshot: Snapshot, number: int) -> discord.ui.LayoutView:
+    """One page of a private view, always computed from the state it was opened with."""
+    overview, now = snapshot.overview, snapshot.overview.now
+    entries: list[tuple[str | None, BossView, str]] = []
+    extra = ""
+    match snapshot.kind:
+        case ViewKind.NEXT:
+            header = texts.next_header(now, now + NEXT_WINDOW_SECONDS)
+            inside, later = within(overview.upcoming, now, NEXT_WINDOW_SECONDS)
+            entries = [
+                (
+                    _heading(texts.UPCOMING, boss),
+                    boss,
+                    texts.schedule_row(boss, nearest=boss is inside[0]),
+                )
+                for boss in inside
+            ]
+            if not inside:
+                extra = texts.none_in_window(len(overview.bosses), len(overview.unresolved))
+                entries = [(texts.LATER, boss, texts.dated_row(boss)) for boss in later[:1]]
+        case ViewKind.SCHEDULE:
+            header = texts.page_header(texts.SCHEDULE_TITLE, now)
+            found = groups(overview)
+            extra = texts.group_counts([(title, len(group)) for title, group in found])
+            nearest = overview.upcoming[0] if overview.upcoming else None
+            entries = [
+                (_heading(title, boss), boss, texts.schedule_row(boss, nearest=boss is nearest))
+                for title, group in found
+                for boss in group
+            ]
+        case ViewKind.REFERENCE:
+            header = texts.page_header(texts.REFERENCE_TITLE, now)
+            ordered = sorted(overview.bosses, key=lambda boss: (boss.normalized_name, boss.id))
+            entries = [(None, boss, texts.reference_row(boss)) for boss in ordered]
+    if not overview.bosses:
+        extra = texts.NO_BOSSES
+    total = pages(len(entries), PAGE_ROWS)
+    number = min(max(number, 1), total)
+    shown = entries[(number - 1) * PAGE_ROWS : number * PAGE_ROWS]
+    items: list[discord.ui.Item[Any]] = [
+        discord.ui.TextDisplay(f"{header}\n{extra}" if extra else header),
+        *_sections(
+            _Row(heading, text, PageRowId(snapshot.token, boss.id)) for heading, boss, text in shown
+        ),
     ]
-    bosses = overview.bosses
-    total = pages(len(entries), LIST_PAGE)
-    page = min(max(page, 1), total)
-    start = (page - 1) * LIST_PAGE
-    blocks: list[str] = []
-    rows = dict(zip((boss.id for boss in bosses), _rows(overview, bosses), strict=True))
-    previous = None
-    for title, boss in entries[start : start + LIST_PAGE]:
-        if title != previous:
-            blocks.append(f"**{title}**")
-            previous = title
-        blocks.append(texts.list_line(rows[boss.id], boss))
-    embed = discord.Embed(
-        title="ボス一覧", description="\n".join(blocks) or texts.NO_BOSSES, color=COLOR
-    )
-    embed.set_footer(
-        text=f"{page}/{total}ページ　全{len(bosses)}体　{format_jst(overview.now)}現在"
-    )
-    if total == 1:
-        return embed, view_of()
-    return embed, view_of(
-        button("◀ 前へ", ListPageId(max(page - 1, 1)), disabled=page == 1),
-        # Distinct IDs even when both buttons would lead to the same page.
-        button("次へ ▶", ListPageId(page + 1), disabled=page == total),
-    )
+    footer = [texts.LEGEND] if any(boss.probable for _, boss, _ in shown) else []
+    if total > 1:
+        footer.append(texts.page_footer(number, total, len(entries)))
+    if footer:
+        items.append(discord.ui.TextDisplay("　".join(footer)))
+    if total > 1:
+        items.append(
+            discord.ui.ActionRow(
+                button("◀ 前へ", PageId(snapshot.token, max(number - 1, 1)), disabled=number == 1),
+                # Distinct IDs even when both buttons would lead to the same page.
+                button("次へ ▶", PageId(snapshot.token, number + 1), disabled=number == total),
+            )
+        )
+    return layout_of(*items)
 
 
 def picker(bosses: Sequence[BossView], page: int) -> tuple[str, discord.ui.View]:
@@ -212,7 +323,10 @@ def picker(bosses: Sequence[BossView], page: int) -> tuple[str, discord.ui.View]
     ]
     if shown:
         items.insert(0, boss_select(shown, PickerSelectId(), "ボスを選択"))
-    return f"ボスを選んでください（名前順 {page}/{total}ページ）。", view_of(*items)
+    return (
+        f"ボスを選んでください（名前順 {page}/{total}ページ）。{texts.PICKER_HINT}",
+        view_of(*items),
+    )
 
 
 def search_results(bosses: Sequence[BossView]) -> tuple[str, discord.ui.View]:
@@ -252,7 +366,7 @@ def reset_preview(preview: ResetPreview, page: int = 1) -> tuple[discord.Embed, 
     shown = entries[(page - 1) * RESET_PAGE : page * RESET_PAGE]
     description = texts.reset_preview(preview, shown, page, total)
     if hidden := len(entries) - len(shown) if total == 1 else 0:
-        description += f"\n{texts.omitted(hidden)}"
+        description += f"\n{texts.reset_omitted(hidden)}"
     if preview.refreshed:
         description = f"{texts.RESET_REFRESHED}\n\n{description}"
     embed = discord.Embed(title=texts.RESET_TITLE, description=description, color=COLOR)

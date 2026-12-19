@@ -20,6 +20,7 @@ MAX_CUSTOM_ID = 100
 class PanelControl(StrEnum):
     SELECT = "select"
     FIND = "find"
+    SCHEDULE = "all"
     LIST = "list"
     HELP = "help"
     RESET = "reset"
@@ -41,8 +42,27 @@ class PanelId:
 
 
 @dataclass(frozen=True, slots=True)
-class ListPageId:
+class PanelRowId:
+    """The button of one boss on the shared panel of one generation."""
+
+    generation: int
+    boss_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class PageId:
+    """Another page of a private schedule or reference; the token names its snapshot."""
+
+    token: str
     page: int
+
+
+@dataclass(frozen=True, slots=True)
+class PageRowId:
+    """The button of one boss on a private schedule or reference page."""
+
+    token: str
+    boss_id: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,7 +130,9 @@ class SearchId:
 
 type ControlId = (
     PanelId
-    | ListPageId
+    | PanelRowId
+    | PageId
+    | PageRowId
     | PickerPageId
     | PickerSelectId
     | PickerSearchId
@@ -124,8 +146,10 @@ type ControlId = (
 
 _NUMBER = r"\d{1,19}"
 _PATTERNS = {
-    "panel": re.compile(rf"({_NUMBER}):(select|find|list|help|reset)", re.ASCII),
-    "list": re.compile(r"(\d{1,6})", re.ASCII),
+    "panel": re.compile(rf"({_NUMBER}):(select|find|all|list|help|reset)", re.ASCII),
+    "row": re.compile(rf"({_NUMBER}):({_NUMBER})", re.ASCII),
+    "view": re.compile(r"(\d{1,6}):([\w-]{8,40})", re.ASCII),
+    "open": re.compile(rf"({_NUMBER}):([\w-]{{8,40}})", re.ASCII),
     "page": re.compile(r"(\d{1,6})", re.ASCII),
     "pick": re.compile(r"(boss)"),
     "search": re.compile(r"(boss)"),
@@ -144,8 +168,12 @@ def encode(control: ControlId) -> str:
     match control:
         case PanelId(generation, name):
             body = f"panel:{generation}:{name}"
-        case ListPageId(page):
-            body = f"list:{page}"
+        case PanelRowId(generation, boss_id):
+            body = f"row:{generation}:{boss_id}"
+        case PageId(token, page):
+            body = f"view:{page}:{token}"
+        case PageRowId(token, boss_id):
+            body = f"open:{boss_id}:{token}"
         case PickerPageId(page):
             body = f"page:{page}"
         case PickerSelectId():
@@ -182,8 +210,12 @@ def decode(custom_id: str) -> ControlId | None:
     match kind:
         case "panel":
             return PanelId(int(fields[0]), PanelControl(fields[1]))
-        case "list":
-            return ListPageId(int(fields[0]))
+        case "row":
+            return PanelRowId(int(fields[0]), int(fields[1]))
+        case "view":
+            return PageId(fields[1], int(fields[0]))
+        case "open":
+            return PageRowId(fields[1], int(fields[0]))
         case "page":
             return PickerPageId(int(fields[0]))
         case "pick":

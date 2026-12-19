@@ -57,6 +57,9 @@ class DiscordGateway:
     def channel(self, channel_id: int) -> discord.PartialMessageable:
         return self._client.get_partial_messageable(channel_id, guild_id=self._guild_id)
 
+    def is_own(self, message: discord.Message) -> bool:
+        return self._client.user is not None and message.author.id == self._client.user.id
+
     def missing_permissions(
         self, channel: discord.TextChannel, required: tuple[str, ...]
     ) -> list[str]:

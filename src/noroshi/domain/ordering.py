@@ -19,6 +19,17 @@ class Tracked(Protocol):
     def normalized_name(self) -> str: ...
 
 
+def within[T: Tracked](upcoming: Iterable[T], now: int, seconds: int) -> tuple[list[T], list[T]]:
+    """Split future bosses into those that appear after `now` and by `now + seconds`, inclusive,
+    and the later ones. The order is kept."""
+    inside: list[T] = []
+    later: list[T] = []
+    for boss in upcoming:
+        if boss.expected_at is not None and now < boss.expected_at:
+            (inside if boss.expected_at <= now + seconds else later).append(boss)
+    return inside, later
+
+
 def chronological[T: Tracked](bosses: Iterable[T]) -> tuple[list[T], list[T], list[T]]:
     """Upcoming bosses by appearance time; elapsed ones awaiting a report, also by time; and
     suspended or unresolved ones, which have no usable time, by name. Ties by name, then ID."""
