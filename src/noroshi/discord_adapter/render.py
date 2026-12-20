@@ -369,14 +369,14 @@ def boss_card(
 ) -> tuple[discord.Embed, discord.ui.View]:
     """`occurrence_id` keeps every action with that occurrence. Without it they concern the
     current state, and a non-appearance report the occurrence that has elapsed."""
-    fixed = occurrence_id is not None
     binding = boss.binding
     not_appeared = boss.non_appearance_binding(now)
     if occurrence_id is not None:
-        binding = not_appeared = replace(binding, occurrence_id=occurrence_id)
+        instant = boss.instant_of(occurrence_id)
+        binding = not_appeared = replace(binding, occurrence_id=occurrence_id, expected_at=instant)
 
     def control(verb: Verb) -> ActionId:
-        return ActionId(verb, user_id, binding, fixed)
+        return ActionId(verb, user_id, binding)
 
     return boss_state(boss, now), view_of(
         button("今、討伐した", control(Verb.DEFEAT_NOW), BUTTON.success, row=0),
@@ -385,7 +385,7 @@ def boss_card(
         # Without an estimate there is no occurrence that could have failed to appear.
         button(
             "出現しなかった",
-            ActionId(Verb.NOT_APPEARED, user_id, not_appeared, fixed),
+            ActionId(Verb.NOT_APPEARED, user_id, not_appeared),
             BUTTON.danger,
             row=1,
             disabled=boss.unresolved,

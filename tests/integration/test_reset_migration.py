@@ -334,10 +334,10 @@ async def test_a50_upgraded_timers_keep_running_unchanged(schema_2: Path) -> Non
         assert boss.maintenance_anchor is None
     # The pending warning of the current cycle is still the one to retry.
     assert await rig.outbox.due() == [3]
-    # A new cycle continues after the highest ID ever used, not after the highest one left.
+    # A new cycle never gets an ID that was used before; counted ones went up to 9.
     rig.clock.advance(120)
     await rig.tracker.reconcile_all()
-    assert (await rig.view(chain)).cycle_id == 10
+    assert (await rig.view(chain)).cycle_id > 2**40
     await rig.stop()
 
 

@@ -7,6 +7,7 @@ import base64
 import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -486,28 +487,145 @@ async def test_a63_confirmation_still_expires(bot: Bot) -> None:
     await card(bot, shown)  # but the row can start again
 
 
-async def test_a63_restored_database_reuses_the_number(bot: Bot) -> None:
-    """The numbers of occurrences start again from the backup, for other appearances."""
-    boss = await bot.rig.add()
+# After an older database was restored
+
+
+async def back_up(bot: Bot) -> Path:
     await bot.rig.stop()
     backup = bot.rig.path.with_name("backup.sqlite3")
     shutil.copy(bot.rig.path, backup)
     await bot.rig.start()
     await bot.start()
-    bot.rig.clock.set("2026-12-17 12:30")
-    await correct(bot, boss)
-    shown = await next_list(bot)
-    old = await bot.rig.view(boss)
+    return backup
+
+
+async def restore(bot: Bot, backup: Path) -> None:
+    """Back to the backup; what Discord shows and the key stay as they are."""
     await bot.rig.stop()
     for leftover in bot.rig.path.parent.glob(bot.rig.path.name + "-*"):
         leftover.unlink()
     shutil.copy(backup, bot.rig.path)
     await bot.rig.start()
     await bot.start()
+
+
+def count_occurrences(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Number occurrences so that the same steps after a restore give the same numbers."""
+    monkeypatch.setattr("noroshi.storage.repository.new_occurrence_id", lambda now, last: last + 1)
+
+
+async def use(bot: Bot, opened: int, label: str) -> str:
+    """Use one action of an open card to the end and return the final text."""
+    if label in (AT, FIX):
+        dialog = await bot.discord.click(opened, label)
+        await bot.discord.submit(dialog, "1340" if label == AT else "1500", opened)
+    else:
+        await bot.discord.click(opened, label)
+    if texts.CONFIRM_BUTTON in bot.discord.labels(opened):
+        await confirm(bot, opened)
+    return bot.discord.text(opened)
+
+
+async def test_rev014_row_never_reaches_another_boss(bot: Bot) -> None:
+    """The other boss has the same number, revisions and instant as the one that was shown."""
+    backup = await back_up(bot)
+    old = await bot.rig.add()
+    shown = await next_list(bot)
+    await restore(bot, backup)
+    new = await bot.rig.add("別のボス")
+    assert (new.id, new.revision, new.human_revision, new.expected_at) == (
+        (old.id, old.revision, old.human_revision, old.expected_at)
+    )
+    for at in ("2026-12-17 12:30", "2026-12-17 13:00:10", "2026-12-17 13:00:40"):
+        bot.rig.clock.set(at)
+        await refused(bot, shown)
+    assert (await bot.rig.view(new)).last_defeat_at is None
+
+
+@pytest.mark.parametrize("label", [NOW, AT, FIX, NONE])
+@pytest.mark.parametrize("source", ["list", "panel"])
+async def test_rev014_open_card_never_reaches_another_boss(
+    bot: Bot, source: str, label: str
+) -> None:
+    await bot.panel()
+    backup = await back_up(bot)
+    await bot.rig.add()
+    if source == "list":
+        opened = await card(bot, await next_list(bot))
+    else:
+        await bot.dashboard.publish()
+        settings = await bot.rig.tracker.settings()
+        answer = await bot.discord.operate(settings.dashboard_message_id or 0, "タラキン")
+        opened = answer.original or 0
+    await restore(bot, backup)
+    await bot.rig.add("別のボス")
+    bot.rig.clock.set("2026-12-17 13:45:10")
+    await bot.rig.tracker.reconcile_all()
+    before = await bot.rig.dump()
+    assert texts.STALE in await use(bot, opened, label)
+    assert await bot.rig.dump() == before
+
+
+@pytest.mark.parametrize("label", [NOW, AT, FIX, NONE])
+@pytest.mark.parametrize("same_number", [False, True])
+async def test_rev015_open_card_keeps_its_occurrence(
+    bot: Bot, label: str, same_number: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refused by the number, and even with an equal number by the instant, at the very commit."""
+    if same_number:
+        count_occurrences(monkeypatch)
+    boss = await bot.rig.add()
+    backup = await back_up(bot)
+    bot.rig.clock.set("2026-12-17 12:30")
+    await correct(bot, boss)
+    old = await bot.rig.view(boss)
+    shown = await next_list(bot)
+    opened = await card(bot, shown)
+    await restore(bot, backup)
     await bot.rig.confirm(await bot.rig.correct(boss, "2026-12-17 13:45"))
     new = await bot.rig.view(boss)
-    assert (new.cycle_id, new.revision) == (old.cycle_id, old.revision)
+    assert (new.cycle_id == old.cycle_id) is same_number
+    assert (new.revision, new.human_revision) == (old.revision, old.human_revision)
     await refused(bot, shown)
+    bot.rig.clock.set("2026-12-17 13:45:10")
+    before = await bot.rig.dump()
+    assert texts.STALE in await use(bot, opened, label)
+    assert await bot.rig.dump() == before
+
+
+@pytest.mark.parametrize("label", [AT, FIX])
+async def test_rev015_open_dialog_keeps_its_occurrence(
+    bot: Bot, label: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    count_occurrences(monkeypatch)
+    boss = await bot.rig.add()
+    backup = await back_up(bot)
+    bot.rig.clock.set("2026-12-17 12:30")
+    await correct(bot, boss)
+    opened = await card(bot, await next_list(bot))
+    dialog = await bot.discord.click(opened, label)
+    await restore(bot, backup)
+    await bot.rig.confirm(await bot.rig.correct(boss, "2026-12-17 13:45"))
+    bot.rig.clock.set("2026-12-17 13:45:10")
+    before = await bot.rig.dump()
+    for text in ("1340", "1時"):  # usable and mistyped
+        await bot.discord.submit(dialog, text, opened)
+        assert texts.STALE in bot.discord.text(opened)
+    assert await bot.rig.dump() == before
+
+
+async def test_a63_occurrence_that_the_backup_knows_stays_usable(bot: Bot) -> None:
+    """It is the very same occurrence, and its report was lost with the restore."""
+    boss = await bot.rig.add()
+    shown = await next_list(bot)
+    opened = await card(bot, shown)
+    backup = await back_up(bot)
+    bot.rig.clock.set("2026-12-17 13:00:10")
+    await defeat(bot, boss)
+    await restore(bot, backup)
+    await card(bot, shown)
+    await bot.discord.click(opened, NOW)
+    assert bot.discord.text(opened) == texts.DONE
 
 
 async def test_a63_restored_database_with_an_older_record(bot: Bot) -> None:
@@ -585,8 +703,8 @@ def test_a63_largest_values_fit() -> None:
     custom_id = encode(control)
     assert len(custom_id) == 94 <= MAX_CUSTOM_ID
     assert decode(custom_id) == control
-    binding = Binding(largest, largest, largest, largest)
-    assert rows.open(control) == UpcomingRow(largest, binding, largest)
+    binding = Binding(largest, largest, largest, largest, largest)
+    assert rows.open(control) == UpcomingRow(largest, binding)
 
 
 def test_a63_key_and_server_decide() -> None:

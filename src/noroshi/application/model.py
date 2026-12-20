@@ -23,12 +23,17 @@ class Actor:
 
 @dataclass(frozen=True, slots=True)
 class Binding:
-    """What a pending action was based on: the occurrence, and the record when it was shown."""
+    """What a pending action was based on: the occurrence, and the record when it was shown.
+
+    `expected_at` is set when the action must stay with that one occurrence for good, as from the
+    upcoming-boss list: the occurrence then also has to be the one at that instant.
+    """
 
     boss_id: int
     occurrence_id: int
     revision: int
     human_revision: int
+    expected_at: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +79,12 @@ class BossView:
     @property
     def binding(self) -> Binding:
         return Binding(self.id, self.cycle_id, self.revision, self.human_revision)
+
+    def instant_of(self, occurrence_id: int) -> int | None:
+        """When an occurrence that is still open for a report was expected."""
+        if occurrence_id == self.cycle_id:
+            return self.expected_at
+        return self.basis_expected_at if occurrence_id == self.basis_cycle_id else None
 
     def non_appearance_binding(self, now: int) -> Binding:
         """Ties a non-appearance report to the occurrence it would concern at this moment: the

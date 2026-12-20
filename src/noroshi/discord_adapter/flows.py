@@ -338,7 +338,7 @@ class Flows:
             await reply.private(texts.NOT_YOURS)
             return
         try:
-            boss = await self.tracker.shown_occurrence(actor, row.binding, row.expected_at)
+            boss = await self.tracker.shown_occurrence(actor, row.binding)
         except StaleActionError as error:
             embed = render.boss_state(error.boss, self.clock.now())
             await reply.private(f"⚠️ {texts.ROW_GONE}", embed)
@@ -637,7 +637,7 @@ class Flows:
         except DomainError as error:
             # Keep the buttons at hand so that the player can simply try again.
             note = f"⚠️ {texts.INVALID[error.code]}"
-            if control.fixed:
+            if control.binding.expected_at is not None:
                 boss = await self.tracker.still_bound(actor, control.binding)
                 occurrence_id = control.binding.occurrence_id
                 await self._show_occurrence(reply, actor, boss, occurrence_id, note)

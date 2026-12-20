@@ -9,6 +9,7 @@ import pytest
 from noroshi.storage import backup
 from noroshi.storage.backup import BackupError
 from noroshi.storage.database import Database, connect, transaction
+from noroshi.storage.repository import new_occurrence_id
 from noroshi.storage.schema import Migration, SchemaError, load_migrations
 from tests.integration.rig import Rig
 from tests.support import CHANNEL, GUILD, PANEL_CHANNEL, FakeClock, jst
@@ -173,3 +174,14 @@ async def test_retention_removes_only_old_daily_backups(rig: Rig, tmp_path: Path
     assert unrelated.exists()
     assert len(list(directory.iterdir())) == 4
     assert backup.latest_backup(directory) == NOW
+
+
+def test_occurrence_ids_grow_and_are_never_issued_again() -> None:
+    now = jst("2026-12-17 12:00")
+    issued = [500]  # counted by an earlier release
+    for step in range(1000):
+        issued.append(new_occurrence_id(now + step // 100, issued[-1]))
+    assert issued == sorted(set(issued))
+    # The clock was set back, or the same second comes again after a restore.
+    assert new_occurrence_id(now - 86_400, issued[-1]) > issued[-1]
+    assert len({new_occurrence_id(now, 500) for _ in range(100)}) == 100

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -10,6 +11,17 @@ from enum import StrEnum
 from typing import Any
 
 from noroshi.domain.schedule import Source
+
+
+def new_occurrence_id(now: int, last: int) -> int:
+    """An ID that no other occurrence gets, not even after an older database was restored.
+
+    Counting on from the highest ID would start again from the backup, and a button from before
+    the restore would then mean another occurrence. The time and the highest ID so far (`last`)
+    only keep IDs growing, also past the counted ones of earlier releases, which go on counting
+    from here after a rollback. What makes an ID unique is the random part.
+    """
+    return max(now << 30, last + 1) + secrets.randbits(30)
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,11 +259,13 @@ class Repository:
         basis: CycleRow | None = None,
         reset_id: int | None = None,
     ) -> CycleRow:
+        (last,) = self._db.execute("SELECT ifnull(max(id), 0) FROM cycles").fetchone()
         cursor = self._db.execute(
-            "INSERT INTO cycles (boss_id, expected_at, source, probable, delay_seconds,"
+            "INSERT INTO cycles (id, boss_id, expected_at, source, probable, delay_seconds,"
             " reported_defeat_at, assumed_defeat_at, basis_cycle_id, basis_expected_at, created_at,"
-            " reset_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " reset_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
+                new_occurrence_id(now, last),
                 boss_id,
                 expected_at,
                 source.value,
@@ -355,7 +369,7 @@ class Repository:
             " WHERE b.guild_id = ? AND b.deleted_at IS NULL AND b.suspended = 0"
             " AND c.expected_at > ? AND c.expected_at - ? <= ?"
             " AND (d.cycle_id IS NULL OR (d.status = 'pending' AND d.next_retry_at <= ?))"
-            " ORDER BY c.expected_at, c.id",
+            " ORDER BY c.expected_at, b.id",
             (self.guild_id, now, notice, now, now),
         )
         return [row["id"] for row in rows]

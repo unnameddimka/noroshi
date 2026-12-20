@@ -72,6 +72,10 @@ class Recorder:
 
     @asynccontextmanager
     async def bot(self, language: str) -> AsyncIterator[Bot]:
+        # Both runs have to number their occurrences alike to be comparable.
+        self._monkeypatch.setattr(
+            "noroshi.storage.repository.new_occurrence_id", lambda now, last: last + 1
+        )
         rig = Rig(self._folder / f"{language}.sqlite3")
         await rig.start()
         bot = Bot(rig, self._monkeypatch)

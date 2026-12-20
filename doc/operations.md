@@ -198,7 +198,7 @@ Backups contain Discord user, channel and role IDs and the history of actions. P
 
 ### Restore
 
-A restore returns the timers to the time of the backup; everything reported later is lost. Nothing is overwritten: the current files are moved aside first.
+A restore returns the timers to the time of the backup; everything reported later is lost. Buttons in private messages that were opened before the restore do not act on an appearance or a boss that the backup does not know; members open the list or the panel again. Nothing is overwritten: the current files are moved aside first.
 
 ```bash
 docker compose down             # never add --volumes

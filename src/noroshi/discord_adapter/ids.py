@@ -91,14 +91,13 @@ class PickerSearchId:
 class ActionId:
     """A button or time dialog for one boss, bound to its user and to what was shown.
 
-    `fixed` means that the card was opened for one occurrence from the upcoming-boss list: every
+    A binding with an instant belongs to a card that was opened from the upcoming-boss list: every
     action, and the card that is shown again after a typing error, stays with that occurrence.
     """
 
     verb: Verb
     user_id: int
     binding: Binding
-    fixed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,9 +157,7 @@ type ControlId = (
 )
 
 _NUMBER = r"\d{1,19}"
-_ACTION = re.compile(
-    rf"(now|at|fix|none):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER})", re.ASCII
-)
+_ACTION = rf"(now|at|fix|none):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER}):({_NUMBER})"
 _PATTERNS = {
     "panel": re.compile(rf"({_NUMBER}):(select|find|all|list|help|reset)", re.ASCII),
     "row": re.compile(rf"({_NUMBER}):({_NUMBER})", re.ASCII),
@@ -170,8 +167,8 @@ _PATTERNS = {
     "page": re.compile(r"(\d{1,6})", re.ASCII),
     "pick": re.compile(r"(boss)"),
     "search": re.compile(r"(boss)"),
-    "act": _ACTION,
-    "one": _ACTION,
+    "act": re.compile(_ACTION, re.ASCII),
+    "one": re.compile(rf"{_ACTION}:({_NUMBER})", re.ASCII),
     "confirm": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
     "maint": re.compile(r"(end)"),
     "reset": re.compile(r"(yes|no):([\w-]{8,40})", re.ASCII),
@@ -198,11 +195,13 @@ def encode(control: ControlId) -> str:
             body = "pick:boss"
         case PickerSearchId():
             body = "search:boss"
-        case ActionId(verb, user_id, b, fixed):
-            body = (
-                f"{'one' if fixed else 'act'}:{verb}:{user_id}:{b.boss_id}:{b.occurrence_id}"
-                f":{b.revision}:{b.human_revision}"
-            )
+        case ActionId(verb, user_id, b):
+            fields = [verb, user_id, b.boss_id, b.occurrence_id, b.revision, b.human_revision]
+            kind = "act"
+            if b.expected_at is not None:
+                kind = "one"
+                fields.append(b.expected_at)
+            body = ":".join([kind, *map(str, fields)])
         case ConfirmId(token, accept):
             body = f"confirm:{'yes' if accept else 'no'}:{token}"
         case ResetDialogId():
@@ -244,7 +243,7 @@ def decode(custom_id: str) -> ControlId | None:
             return PickerSearchId()
         case "act" | "one":
             user_id, *binding = map(int, fields[1:])
-            return ActionId(Verb(fields[0]), user_id, Binding(*binding), kind == "one")
+            return ActionId(Verb(fields[0]), user_id, Binding(*binding))
         case "maint":
             return ResetDialogId()
         case "reset":

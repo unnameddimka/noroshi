@@ -8,6 +8,8 @@ from noroshi.application.ports import Alert, DeliveryError
 from noroshi.discord_adapter import texts
 from noroshi.discord_adapter.gateway import classify
 from noroshi.discord_adapter.ids import ActionId, Verb, decode, encode
+from noroshi.domain.limits import MAX_INSTANT
+from noroshi.storage.repository import new_occurrence_id
 from tests.contract.conftest import Bot
 from tests.contract.fake_discord import http_error
 from tests.support import CHANNEL, GUILD, ROLE, SERVER, jst
@@ -127,6 +129,10 @@ async def test_a42_deletion_reports_failures_and_accepts_missing_messages(
 
 def test_largest_identifiers_fit_and_round_trip() -> None:
     largest = 2**63 - 1
-    control = ActionId(Verb.NOT_APPEARED, largest, Binding(99_999, largest // 10**6, 10**9, 10**9))
-    assert len(encode(control)) <= 100
-    assert decode(encode(control)) == control
+    occurrence = new_occurrence_id(2**33 - 2, 0)  # the year 2242
+    assert 2**62 < occurrence <= largest
+    for expected_at in (None, MAX_INSTANT):
+        binding = Binding(99_999, occurrence, 10**9, 10**9, expected_at)
+        control = ActionId(Verb.NOT_APPEARED, largest, binding)
+        assert len(encode(control)) <= 100
+        assert decode(encode(control)) == control

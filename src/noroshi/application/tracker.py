@@ -98,7 +98,7 @@ class Tracker:
 
         return await self._db.run(work)
 
-    async def shown_occurrence(self, actor: Actor, shown: Binding, expected_at: int) -> BossView:
+    async def shown_occurrence(self, actor: Actor, shown: Binding) -> BossView:
         """The boss, if the occurrence that a list showed a while ago is still open for a report.
 
         It has to be the current one, or the latest one that was advanced automatically, at the
@@ -107,12 +107,10 @@ class Tracker:
         StaleActionError otherwise, and never chooses another occurrence.
         """
         boss = await self.boss(actor, shown.boss_id)
-        instants = {boss.cycle_id: boss.expected_at}
-        if boss.basis_cycle_id is not None:
-            instants[boss.basis_cycle_id] = boss.basis_expected_at
         # Revisions only ever grow, except if an older database was restored.
         restored = boss.revision < shown.revision or boss.human_revision < shown.human_revision
-        if boss.suspended or restored or instants.get(shown.occurrence_id) != expected_at:
+        instant = boss.instant_of(shown.occurrence_id)
+        if boss.suspended or restored or instant is None or instant != shown.expected_at:
             raise StaleActionError(boss)
         return boss
 
@@ -785,6 +783,8 @@ class Tracker:
         unchanged = boss.revision == binding.revision
         only_automatic = boss.human_revision == binding.human_revision
         eligible = binding.occurrence_id in (boss.cycle_id, boss.basis_cycle_id)
+        if binding.expected_at is not None:
+            eligible = boss.instant_of(binding.occurrence_id) == binding.expected_at
         if not (only_automatic and eligible and (unchanged or not strict)):
             raise StaleActionError(boss)
 
@@ -794,7 +794,9 @@ class Tracker:
         """Conditions that apply to the action in the current state, and what to show for them."""
         bound = boss.binding
         if binding is not None:
-            bound = replace(bound, occurrence_id=binding.occurrence_id)
+            bound = replace(
+                bound, occurrence_id=binding.occurrence_id, expected_at=binding.expected_at
+            )
         match action:
             case ReportDefeat(at=at):
                 if boss.maintenance_anchor is not None and at.instant < boss.maintenance_anchor:
