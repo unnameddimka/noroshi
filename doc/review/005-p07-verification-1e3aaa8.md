@@ -5,7 +5,8 @@
 **Selected source:** `1e3aaa897d27c7f7b7998d6ad238ba8ec2097051` (R16; Amendment 019).
 **Selected image:** `ghcr.io/unnameddimka/noroshi@sha256:ae19611c9bb0732db17017d04ced295f307ad375f1dda5f9628941b463094591`.
 **Deployed baseline:** `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`.
-**Disposition:** P07 NOT PASSED. Two Open implementation defects block A63; return to Implementation explicitly authorized by the developer on 2026-12-20. No change to the governing product contracts or deployment authorization.
+**Original disposition (superseded candidate):** P07 NOT PASSED. Two Open implementation defects block A63; return to Implementation explicitly authorized by the developer on 2026-12-20. No change to the governing product contracts or deployment authorization.
+**Current disposition:** P07 PASSED for corrected candidate `512a2f3`; REV-014/015 Verified. See independent recheck below. P08 awaits explicit deployment authorization.
 
 ## Independent evidence and boundaries
 
@@ -20,7 +21,7 @@
 
 ### REV-014 (R16-001) — A retained row can target a different boss after database restore
 
-**Severity:** High (blocks P07; A63, related A14/A15/A24). **Status:** Open.
+**Severity:** High (blocked the original candidate; A63, related A14/A15/A24). **Status:** Verified on `512a2f3`; see independent recheck below.
 
 **Location:** [tracker.py:101–117](https://github.com/unnameddimka/noroshi/blob/1e3aaa897d27c7f7b7998d6ad238ba8ec2097051/src/noroshi/application/tracker.py#L101-L117), [flows.py:332–346](https://github.com/unnameddimka/noroshi/blob/1e3aaa897d27c7f7b7998d6ad238ba8ec2097051/src/noroshi/discord_adapter/flows.py#L332-L346), [initial schema](../../src/noroshi/storage/migrations/0001_initial.sql).
 
@@ -36,7 +37,7 @@
 
 ### REV-015 (R16-002) — Fixed card loses occurrence identity at the mutation boundary
 
-**Severity:** High (blocks P07; A63, related A14/A15/A24). **Status:** Open.
+**Severity:** High (blocked the original candidate; A63, related A14/A15/A24). **Status:** Verified on `512a2f3`; see independent recheck below.
 
 **Location:** [flows.py:315–346](https://github.com/unnameddimka/noroshi/blob/1e3aaa897d27c7f7b7998d6ad238ba8ec2097051/src/noroshi/discord_adapter/flows.py#L315-L346), [ids.py:90–101](https://github.com/unnameddimka/noroshi/blob/1e3aaa897d27c7f7b7998d6ad238ba8ec2097051/src/noroshi/discord_adapter/ids.py#L90-L101), [flows.py:580–647](https://github.com/unnameddimka/noroshi/blob/1e3aaa897d27c7f7b7998d6ad238ba8ec2097051/src/noroshi/discord_adapter/flows.py#L580-L647), [tracker.py:750–789](https://github.com/unnameddimka/noroshi/blob/1e3aaa897d27c7f7b7998d6ad238ba8ec2097051/src/noroshi/application/tracker.py#L750-L789).
 
@@ -55,3 +56,15 @@
 Use a restoration-safe identity throughout the durable row, fixed card, modal and transactional mutation path; preserve requester/guild checks, original occurrence, normal restart/update/rollback behavior, ordinary catalog edits, and existing confirmation semantics. A database generation changed on restore is a suggested common mechanism, not a mandated implementation; ensure it cannot silently rewind with a backup or lose validity at a downstream boundary. Account for official restore and compatible image movements, Discord custom_id size and existing controls. If a necessary correction conflicts with the governing contract or plan, raise the discrepancy before changing upstream artifacts.
 
 Add regression tests for both reproductions, including actual attempted mutation and unchanged database on rejection. Cover the fixed card/dialog and transaction boundaries and retain existing A63 positive and negative cases. Produce a new exact candidate/image, then obtain explicit authorization for independent P07 recheck. Re-run applicable source/CI checks and complete the independent same-schema image rehearsal. P08 deployment is not authorized; previous deployed baseline and pending live/mobile commissioning and P09 acceptance remain unchanged.
+
+## Independent recheck and P07 gate — 2026-12-20
+
+**Corrected source:** `512a2f3aa1d58c89a58914a4c9375449212a750b`.
+**Exact image:** `ghcr.io/unnameddimka/noroshi@sha256:970650073f26511a33e6cb97a731dd79ff02d3680b3f941dadee2df65463b509`.
+**Current disposition:** P07 PASSED for the corrected candidate, applicable non-live gate only. REV-014 and REV-015 independently Verified. The human developer approved closing P07 after discussion of residual risk. Explicit P08 deployment authorization is still required. The failure recorded above remains historical for superseded `1e3aaa8`.
+
+- Checked out the exact corrected source and installed the locked dependencies. Independent `pytest -q -m 'not container'`: 930 passed, 6 deselected, one dependency deprecation warning. Ruff lint/format (83 files) and mypy (47 source files) passed. Independently inspected [CI 50609206502](https://github.com/unnameddimka/noroshi/actions/runs/50609206502): 930 non-container and 6 container tests passed, lint/types passed, exact digest published.
+- Re-ran two independent adapted reproductions against the corrected source (2 passed). REV-014: restore before registering another boss with equal boss ID and appearance instant; new occurrence ID differs; original row refuses; no defeat. REV-015: force counted IDs to reuse an occurrence number at a different instant after restore; old row and already-open card refuse; database unchanged. Reviewed the new identity allocation, retained instant in card/dialog, transaction recheck and passing author regressions for all four actions, dialogs and ordinary retention semantics.
+- Independent exact-image sequential rehearsal on Hetzner using the documented guarded Compose configuration, unique temporary project/volume, no networking, synthetic guild/token and no production mounts. Both image revision labels and actual container image identities matched the selected commits; preflight found sufficient capacity. First baseline-only attempt stopped before upgrade due to the reviewer shell execution wrapper; it cleaned its own resources, and was not counted as a complete drill. A second fresh project completed the full sequence with exit 0: deployed `dca4829` → `512a2f3` → `dca4829` → `512a2f3`, every stage healthy. Each stage passed SQLite integrity and foreign-key checks, schema 5 unchanged, and logical data hashes matched across transitions except for intentional synthetic writes. The synthetic role 4242 persisted. A counted occurrence (1), a new randomized high occurrence and the old release's next counted occurrence (high ID + 1) were retained, proving compatible allocation on rollback and re-upgrade. No restore was needed for the same-schema sequence. Both temporary containers/volumes were removed, temporary directories cleaned; published images retained. Independent subsequent production check confirmed the same running deployed image, healthy, restart count zero, no production change.
+- Residual limit: the new time-plus-30-bit-random identifier is probabilistic, not a mathematical uniqueness guarantee. A rollback **combined with restoring an earlier backup and running the old counted-ID code** can also reissue an identity in unusual circumstances, with equal instant/revisions/boss identity required for a stale row to be accepted. Neither is a blocker for the normal same-schema update and compatible rollback on the newest database. Do not routinely restore an older database on rollback. Any exceptional restore requires separate human authorization, accounting for lost mutations and deliberate handling of retained controls before resuming use; do not silently rewind. This limitation was disclosed before the developer approved P07 closure; no new amendment or broader authorization.
+- Retain prior verification for unchanged areas (A01–A62) and the corrected A63 non-live evidence. Live Discord behavior, coordinated commissioning, actual iPhone retention/readability, catalog and direct-search approvals as applicable, and actual user acceptance remain outstanding under P08/P09. No live operation or deployment performed in this recheck.
