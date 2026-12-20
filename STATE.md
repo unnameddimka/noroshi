@@ -2,13 +2,13 @@
 
 **Mode:** Development
 
-**Active transition:** Implementation → Verification (P07 recheck)
+**Active transition:** Verification → Deployment (P08)
 
-**Active stage:** Verification — P07 complete; corrected R16 candidate `512a2f3` passed the applicable non-live gate. Awaiting explicit P08 deployment authorization.
+**Active stage:** Deployment — controlled upgrade of the existing Noroshi instance to verified R16 candidate `512a2f3` and applicable commissioning (P08).
 
-**Transition authority:** Human developer, 2026-12-20: explicit instruction "Authorize P07 recheck" after the implementer's report on the corrected candidate.
+**Transition authority:** Human developer, 2026-12-20: explicit instruction to deploy and create Japanese release notes, following completion of P07.
 
-**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 is implemented (R16) in candidate `1e3aaa897d27c7f7b7998d6ad238ba8ec2097051`, image `ghcr.io/unnameddimka/noroshi@sha256:ae19611c9bb0732db17017d04ced295f307ad375f1dda5f9628941b463094591`, published, not deployed; independent verification failed with REV-014/015 Open. Corrected candidate `512a2f3aa1d58c89a58914a4c9375449212a750b`, image `ghcr.io/unnameddimka/noroshi@sha256:970650073f26511a33e6cb97a731dd79ff02d3680b3f941dadee2df65463b509`, replaces it: published, not deployed; its applicable non-live P07 gate passed; deployment requires separate authorization; `1e3aaa8` must not be deployed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
+**Work status:** OBS-009 triaged. The existing single instance remains on the previously verified and deployed candidate `dca4829b5709891e0a83cff1c60086ef4014a558`, image `ghcr.io/unnameddimka/noroshi@sha256:5e586f1f9955b54d71dbd3a3a5a905b9402551229a62e6d1de25adcc5883993d`. P07 passed for that candidate; controlled P08 upgrade completed; coordinated commissioning and P09 actual acceptance are still outstanding. AMEND-019 is implemented (R16) in candidate `1e3aaa897d27c7f7b7998d6ad238ba8ec2097051`, image `ghcr.io/unnameddimka/noroshi@sha256:ae19611c9bb0732db17017d04ced295f307ad375f1dda5f9628941b463094591`, published, not deployed; independent verification failed with REV-014/015 Open. Corrected candidate `512a2f3aa1d58c89a58914a4c9375449212a750b`, image `ghcr.io/unnameddimka/noroshi@sha256:970650073f26511a33e6cb97a731dd79ff02d3680b3f941dadee2df65463b509`, replaces it: published, not deployed; its applicable non-live P07 gate passed; controlled deployment authorized, not yet performed; `1e3aaa8` must not be deployed; separately approved OBS-009.1 catalog correction completed as recorded below. Preserve prior evidence below and the [amendment register](doc/amend/STATE.md).
 
 **Findings:** REV-014 and REV-015 independently Verified on `512a2f3`; no open blocking finding for the selected candidate. Residual exceptional old-image-plus-restore and probabilistic identity collision limitations disclosed and accepted as nonblocking for normal same-schema update and rollback. See Review 005 recheck.
 
@@ -16,33 +16,28 @@
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Verification → Deployment (P08), only on explicit human deployment authorization. Human developer approved P07 closure on 2026-12-20. Selected candidate `512a2f3` is not deployed; `1e3aaa8` must not be deployed. Preserve outstanding P08 coordinated commissioning and P09 actual acceptance; direct search remains disabled unless separately authorized. No live guild access, credential handling, catalog write, deployment or host change is authorized.
+**Next transition:** Deployment → Acceptance (P09) only after P08 commissioning, including outstanding iPhone checks, and explicit human authorization. The approved operation is the exact-image upgrade of the existing service, validated backup, compatible rollback if necessary without restore, and read-only live technical checks. No catalog change, reset, unapproved live mutations, permission/role/channel change, direct search enablement, exceptional restore or unrelated host changes.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md | Governing product intent; unchanged |
-| doc/spec.md | Governing specification, incorporating 012–019; 63 acceptance criteria |
-| doc/plan.md | Remaining work; P07 defines this stage, R16 is the contract under review |
-| OBS-009, numbered amendment records | Observations and frozen accepted decisions |
-| Candidate `512a2f3`: source, tests, image, user guides in both languages and doc/operations.md | Subject of verification; identity and evidence under Implementation outcome — corrections of Review 005 |
-| Superseded candidate `1e3aaa8` with its evidence and Review 005 | Evidence for R16; applies except for occurrence numbering and the binding of cards and dialogs |
-| Deployed release `dca4829`, Reviews 001–004 and recorded P07/P08 evidence | Verified baseline, the other side of the rollback check, and completed work to retain |
-| METHODOLOGY.md, AGENTS.md | Process and collaboration rules |
+| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts; P08 defines deployment and commissioning |
+| Candidate `512a2f3`, exact published image, Review 005 recheck | Verified release and independent evidence |
+| Deployed `dca4829`, existing protected configuration and data | Upgrade baseline and compatible rollback |
+| doc/operations.md, doc/user-guide.md, doc/ja/user-guide.md | Reviewed guidance |
+| METHODOLOGY.md, AGENTS.md | Process rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Verification work
+## Outgoing artifacts — READ-WRITE within authorized Deployment work
 
 | Artifact | Role |
 |---|---|
-| doc/review/ | Recheck of REV-014/015 in Review 005 or a new linked review (English only); finding status is set by the reviewer; earlier reviews stay as they are |
-| STATE.md, doc/amend/STATE.md | Verification evidence and mapping of A01–A63, checks left to P08/P09, blockers, propagation status (English only) |
-| doc/obs/, doc/ja/obs/ | New observations if discovered |
-| doc/amend/ | New amendment proposals if a contract itself proves wrong; finalized numbered records remain read-only |
+| Existing single Noroshi instance and protected operator records | Approved exact-image update, backup, health and read-only technical evidence |
+| STATE.md, doc/amend/STATE.md | Deployment outcome and outstanding commissioning |
+| doc/release-notes/, doc/ja/release-notes/ | Developer-authorized concise player release notes, English canonical and Japanese counterpart |
+| doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered; frozen decisions read-only |
 
-P07 is complete for the selected corrected candidate; independent exact-image same-schema rehearsal completed on isolated Hetzner resources. The current live deployment remains unchanged. See outcome below; no downstream operation authorized.
-
-The independent reviewer is ChatGPT; Claude wrote the implementation and the guides and does not mark its own work Verified. Corrections require a return to Implementation directed by the human. Do not modify intent, specification, plan, source, guides, methodology or project rules in this stage. Use synthetic data and isolated resources only; no second staging instance. Do not advance to Deployment without human direction. The following sections preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+Keep the same schema-5 database, canonical Components V2 panel, token, guild, channels, roles and data volume. Preserve the old image and validated backup. Actual iPhone behavior and user acceptance are not inferred from synthetic checks. The historical evidence below remains as recorded; current status is governed by this marker.
 
 ## Independent P07 gate — Review 005 recheck, 2026-12-20
 
