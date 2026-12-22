@@ -10,20 +10,22 @@ import asyncio
 import itertools
 import json
 import re
+from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar
 
 import discord
 import pytest
 from discord.webhook.async_ import AsyncWebhookAdapter
 
 from noroshi.discord_adapter.client import NoroshiClient
+from tests.contract import discord_limits
+from tests.contract.discord_limits import COMPONENTS_V2, Refused
 from tests.support import ADMIN, ALIASES, CHANNEL, GUILD, PANEL_CHANNEL, PLAYER, ROLE
 
 BOT = 9999
 BOT_ROLE = 4002
 EPHEMERAL = 64
-COMPONENTS_V2 = 1 << 15
 ALL = discord.Permissions.all().value
 PLAYER_PERMISSIONS = discord.Permissions(view_channel=True, send_messages=True).value
 
@@ -41,10 +43,10 @@ def user(user_id: int, name: str = "プレイヤー") -> Json:
     }
 
 
-def http_error(status: int, code: int = 0) -> discord.HTTPException:
+def http_error(status: int, code: int = 0, errors: Json | None = None) -> discord.HTTPException:
     response: Any = SimpleNamespace(status=status, reason="test")
     kind = {403: discord.Forbidden, 404: discord.NotFound}.get(status, discord.HTTPException)
-    return kind(response, {"code": code, "message": "test"})
+    return kind(response, {"code": code, "message": "test", "errors": errors})
 
 
 class Answer:
@@ -58,6 +60,10 @@ class Answer:
 
 
 class FakeDiscord:
+    # Every request that broke a documented limit. A test that provokes one takes it from here;
+    # anything left at the end of a test is a defect of the application.
+    refused: ClassVar[list[str]] = []
+
     def __init__(self, client: NoroshiClient, monkeypatch: pytest.MonkeyPatch) -> None:
         self.client = client
         # An English client using the English command names.
@@ -212,6 +218,7 @@ class FakeDiscord:
                 return self._read(match[1], payload, pins=bool(match[2]))
             return self._store(int(match[1]), payload)
         if path.endswith(f"/guilds/{GUILD}/commands") and method == "PUT":
+            self._limited(discord_limits.check_commands, payload)
             self.commands = payload
             common = {"application_id": str(BOT), "guild_id": str(GUILD), "version": "1"}
             return [{"id": str(next(self.ids)), **common, **command} for command in payload]
@@ -237,9 +244,18 @@ class FakeDiscord:
             raise http_error(404, 10008)
         return self.messages[message_id]
 
-    def _store(self, channel_id: int, payload: Json) -> Json:
+    def _limited(self, check: Callable[[Any], None], data: Any) -> None:
+        """Answer an invalid request as Discord does. Nothing has been changed by it."""
+        json.dumps(data)
+        try:
+            check(data)
+        except Refused as refusal:
+            self.refused.append(str(refusal))
+            raise http_error(400, 50035, refusal.errors) from None
+
+    def _store(self, channel_id: int, payload: Json, *, loading: bool = False) -> Json:
         message_id = next(self.ids)
-        self.messages[message_id] = {
+        message = {
             "id": str(message_id),
             "channel_id": str(channel_id),
             "author": user(BOT, "noroshi"),
@@ -259,17 +275,20 @@ class FakeDiscord:
             "pinned": False,
             "type": 0,
         }
-        check_limits(self.messages[message_id])
-        return dict(self.messages[message_id])
+        if not loading:  # the placeholder of a deferred answer is empty
+            self._limited(discord_limits.check_message, message)
+        self.messages[message_id] = message
+        return dict(message)
 
     def _edit(self, message_id: int, payload: Json) -> Json:
-        message = self.messages[message_id]
+        message = dict(self.messages[message_id])
         # A message can become a layout, but the flag can never be taken back.
         message["flags"] |= (payload.get("flags") or 0) & COMPONENTS_V2
         for key in ("content", "embeds", "components"):
             if key in payload:
                 message[key] = payload[key] or ("" if key == "content" else [])
-        check_limits(message)
+        self._limited(discord_limits.check_message, message)
+        self.messages[message_id].update(message)
         return dict(message)
 
     def _callback(self, interaction_id: int, token: str, payload: Json) -> Json:
@@ -279,7 +298,7 @@ class FakeDiscord:
         answer.kinds.append(kind)
         result: Json = {"interaction": {"id": str(interaction_id), "type": 2}}
         if kind in (4, 5):
-            message = self._store(self._channels[token], data)
+            message = self._store(self._channels[token], data, loading=kind == 5)
             answer.original = int(message["id"])
             result["interaction"]["response_message_id"] = message["id"]
             result["resource"] = {"type": kind, "message": message}
@@ -287,8 +306,10 @@ class FakeDiscord:
             assert answer.original is not None
             result["resource"] = {"type": kind, "message": self._edit(answer.original, data)}
         elif kind == 8:
+            self._limited(discord_limits.check_choices, data["choices"])
             answer.choices = data["choices"]
         elif kind == 9:
+            self._limited(discord_limits.check_modal, data)
             answer.modal = data
         return result
 
@@ -575,76 +596,3 @@ def guild(*, role_mentionable: bool = True, manage_messages: bool = False) -> Js
         "system_channel_flags": 0,
         "afk_timeout": 60,
     }
-
-
-def check_limits(message: Json) -> None:
-    """Reject what Discord would reject."""
-    json.dumps(message)
-    if message["flags"] & COMPONENTS_V2:
-        check_layout(message)
-        return
-    assert all(row["type"] == 1 for row in message["components"]), "layout without its flag"
-    assert len(message["content"]) <= 2000
-    total = 0
-    for embed in message["embeds"]:
-        title, description = embed.get("title") or "", embed.get("description") or ""
-        footer = (embed.get("footer") or {}).get("text", "")
-        assert len(title) <= 256
-        assert len(description) <= 4096
-        assert len(footer) <= 2048
-        total += len(title) + len(description) + len(footer)
-        for field in embed.get("fields", []):
-            assert 0 < len(field["name"]) <= 256
-            assert 0 < len(field["value"]) <= 1024
-            total += len(field["name"]) + len(field["value"])
-    assert total <= 6000
-    assert len(message["components"]) <= 5
-    check_rows(message["components"], [])
-
-
-def check_layout(message: Json) -> None:
-    """Components V2: no content or embeds, 40 components in all and 4000 characters of text."""
-    assert not message["content"]
-    assert not message["embeds"]
-    count = characters = 0
-    ids: list[str] = []
-    for item in message["components"]:
-        count += 1
-        texts = [item] if item["type"] == 10 else []
-        if item["type"] == 9:
-            texts = item["components"]
-            assert 1 <= len(texts) <= 3
-            button = item["accessory"]
-            assert 1 <= len(button["label"]) <= 80
-            assert len(button["custom_id"]) <= 100
-            ids.append(button["custom_id"])
-            count += len(texts) + 1
-        elif item["type"] == 1:
-            count += len(item["components"])
-        for text in texts:
-            assert text["type"] == 10
-            assert text["content"]
-            characters += len(text["content"])
-    assert 1 <= count <= 40
-    assert characters <= 4000
-    check_rows([item for item in message["components"] if item["type"] == 1], ids)
-
-
-def check_rows(rows: list[Json], ids: list[str]) -> None:
-    for row in rows:
-        assert 1 <= len(row["components"]) <= 5
-        for component in row["components"]:
-            ids.append(component["custom_id"])
-            assert len(component["custom_id"]) <= 100
-            if component["type"] == 3:
-                assert len(row["components"]) == 1
-                assert len(component["placeholder"]) <= 150
-                assert 1 <= len(component["options"]) <= 25
-                values = [option["value"] for option in component["options"]]
-                assert len(set(values)) == len(values)
-                for option in component["options"]:
-                    assert 1 <= len(option["label"]) <= 100
-                    assert len(option.get("description") or "") <= 100
-            else:
-                assert 1 <= len(component["label"]) <= 80
-    assert len(set(ids)) == len(ids), "component identifiers must be unique"

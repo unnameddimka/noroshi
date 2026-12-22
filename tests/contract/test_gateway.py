@@ -37,7 +37,7 @@ async def test_a16_a60_alert_text_and_role_mention(bot: Bot) -> None:
     )
     assert message["allowed_mentions"] == {"parse": [], "roles": [ROLE]}
     _, _, payload = bot.discord.requests[-1]
-    assert payload["nonce"] == "noroshi-7"
+    assert payload["nonce"] == "7"
     assert payload["enforce_nonce"] is True
 
 

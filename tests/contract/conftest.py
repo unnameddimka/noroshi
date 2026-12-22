@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
@@ -77,6 +77,14 @@ class Bot:
         answer = await self.discord.select(panel_id, boss.name)
         assert answer.original is not None
         return answer.original
+
+
+@pytest.fixture(autouse=True)
+def _limits_respected() -> Iterator[None]:
+    """Whatever a test does, no request may break a documented limit of Discord."""
+    FakeDiscord.refused.clear()
+    yield
+    assert FakeDiscord.refused == []
 
 
 @pytest.fixture

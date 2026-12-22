@@ -128,9 +128,10 @@ class DiscordGateway:
             )
         try:
             # Discord drops a repeated nonce for a few minutes, which makes a duplicate after an
-            # ambiguous failure less likely. It is not a guarantee.
+            # ambiguous failure less likely. It is not a guarantee. It allows 25 characters, which
+            # is enough for every occurrence number, but not for one with a prefix.
             message = await self.channel(alert.channel_id).send(
-                text, allowed_mentions=mentions, nonce=f"noroshi-{alert.cycle_id}"
+                text, allowed_mentions=mentions, nonce=str(alert.cycle_id)
             )
         except Exception as error:
             raise classify(error) from error
