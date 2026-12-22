@@ -4,7 +4,7 @@
 
 **Active transition:** Plan → Implementation (R17–R20)
 
-**Active stage:** Implementation — packages R17–R20 of the plan as one release; in progress. Intent, specification and plan unchanged. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Implementation — R17–R20 are implemented; candidate `429c16317db0ca833322f5d4a71334d8a6707ba4`, image `ghcr.io/unnameddimka/noroshi@sha256:c109ee38b3779ce3a76325f56e45241002a923987f33713c44e6a82def7f092a`, is published and awaits a decision on independent verification (P07). Intent, specification and plan unchanged. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
 **Transition authority:** Human developer, 2026-12-22: explicit instruction "Start R17–R20". It does not authorize P07, live access or deployment.
 
@@ -12,7 +12,7 @@
 
 **Blocker — notifications (OBS-012):** the deployed release cannot send warnings for occurrences with the long numbers introduced by R16. The nonce `noroshi-<number>` has 27 characters and Discord allows 25. This is a defect against the existing contracts, not a contract change. Returning to `dca4829` does not help: it builds the same nonce and counts on from the long numbers in the current database. Timers and the panel are not affected by this defect. P08 commissioning and P09 are blocked until a corrected release has delivered an actual warning.
 
-**Pending implementation:** R17 (notification correction), R18 (visible failures, 020), R19 (update announcement, 021) and R20 (guidance, regression, candidate), delivered as one release by the developer's decision.
+**Implementation (completed, not independently verified):** R17 (notification correction), R18 (visible failures, 020), R19 (update announcement, 021) and R20 (guidance, regression, candidate). See the outcome below.
 
 **Findings:** REV-014 and REV-015 independently Verified on `512a2f3`; no open blocking finding for the selected candidate. Residual exceptional old-image-plus-restore and probabilistic identity collision limitations disclosed and accepted as nonblocking for normal same-schema update and rollback. See Review 005 recheck.
 
@@ -20,7 +20,7 @@
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Implementation → Verification (P07) on explicit human instruction, after R20 has produced one candidate with evidence. Until the combined release is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
+**Next transition:** Implementation → Verification (P07) on explicit human instruction. Until the candidate is verified and deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -41,6 +41,36 @@
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered |
 
 The sections below preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Implementation outcome — R17–R20, 2026-12-22
+
+**Candidate:** commit `429c16317db0ca833322f5d4a71334d8a6707ba4`, image `ghcr.io/unnameddimka/noroshi@sha256:c109ee38b3779ce3a76325f56e45241002a923987f33713c44e6a82def7f092a`, linux/amd64 and linux/arm64, revision label matches the commit, anonymous pull works. [CI run](https://github.com/unnameddimka/noroshi/actions/runs/51126292123) successful. Schema 5, no dependency, configuration or permission change. R17 alone is commit `71834d6`.
+
+- **R17.** The nonce of a warning is the occurrence number without a prefix. The simulated Discord (`tests/contract/discord_limits.py`) refuses invalid requests with 400/50035 for messages, embeds, layouts, dialogs, suggestions and command registration, with limits read from the Discord documentation on 2026-12-22. Every contract test fails if any request broke a limit. The new tests fail with the deployed code. No other violation was found.
+- **R18.** State derived by a query from existing records (`Repository.warnings_failing`); meaning of all error categories in `domain/delivery.py`, shared with the retry logic. Shown in health, healthcheck and one panel line.
+- **R19.** `release.py` holds the identifier `2026-12-22`; the record is `/data/announcement.json`.
+- **R20.** Both user guides, help, operations guide and release notes `2026-12-22` in both languages; the notes are reachable under the announced link.
+
+**Checks by the implementer**
+
+| Check | Result |
+|---|---|
+| Format, lint, types, non-container tests | 1020 passed |
+| The same tests with SQLite 3.46.1, the version of the image | 1019 of 1020 passed; the remaining one had a defect of its own at that time, was corrected and then passed there |
+| 25 deliberate defects in the new rules | All detected |
+| Container tests on the published image | 6 passed |
+| Deployed image → candidate → deployed image → candidate on one volume, synthetic data, no network | Healthy each time, no migration, identical content; the announcement stayed waiting without an attempt |
+| Three refused warnings in the database | Candidate unhealthy with the right reason, one log entry, no restart |
+| Failure query with 90 days of history (12,000 synthetic deliveries) | About 15 ms on the development computer |
+
+**For the reviewer**
+
+- An error that is neither a refusal nor a lost connection (`unexpected_…`, a defect of the application) counts as a failed warning. §4.2 speaks of refusals only; not counting it would hide exactly the kind of failure 020 is about. Please assess this reading.
+- The state is based on retained history. If no warning is attempted for as long as `NOROSHI_HISTORY_DAYS`, it ends without a delivery.
+- discord.py itself repeats a request after some faults of Discord. The announcement therefore also has a nonce, so that Discord drops such a repetition within a few minutes; this is not a guarantee.
+- The announcement suppresses the link preview.
+
+**Not verified:** any behavior of the real Discord, including acceptance of the nonce, the panel line and the link on an iPhone. No live access, credentials or deployment were used.
 
 ## Plan integration outcome — 020, 021 and OBS-012, 2026-12-22
 
