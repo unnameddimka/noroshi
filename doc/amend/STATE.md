@@ -1,10 +1,12 @@
 # STATE.md — Amendment register
 
-**Last updated:** 2026-12-20.
+**Last updated:** 2026-12-22.
 
 This is the sole current lifecycle register for amendments. Each numbered record preserves the problem, rationale, decision, affected scope and alternatives; it is not a progress log. The register records decision, per-stage propagation, evidence and pending work. The root [STATE.md](../../STATE.md) governs the current project stage, authorization and blockers, not individual amendment histories. The active intent, specification and plan remain the authoritative product contracts. Effective 2026-12-19 the developer instructed English-only amendment decisions and register under AGENTS.md; `doc/ja/amend/` is frozen historical evidence, not a current register or required input. Earlier bilingual integration references below remain historical evidence.
 
 ## Current status
+
+2026-12-22: OBS-010, OBS-011 and OBS-012 triaged. OBS-010 accepted as 021 and the monitoring gap of OBS-012 as 020; both return to Specification with unchanged Intent, after the correction of the notification defect. That defect (OBS-012) is an implementation error against existing contracts, returns to Implementation without an amendment, and blocks P08 commissioning and P09. OBS-011 leads to a separate Research branch, `research/forecast-drift`, without an amendment. No integration or implementation has started. See root STATE.md.
 
 2026-12-19: OBS-009 triaged. 009.2 accepted as 019, Specification and Plan integrated with unchanged Intent; implementation (R16) authorized and complete in candidate `1e3aaa897d27c7f7b7998d6ad238ba8ec2097051`, see root STATE.md; independent verification (P07) subsequently failed on 2026-12-20; REV-014/015 Open (see Review 005), return to Implementation authorized; both corrected on 2026-12-20 in candidate `512a2f3aa1d58c89a58914a4c9375449212a750b`, which replaces `1e3aaa8`, see root STATE.md; the P07 recheck passed on 2026-12-20, REV-014/015 independently Verified and exact-image rehearsal complete; developer approved P07 closure. P08 deployment authorized and successfully completed on `512a2f3` on 2026-12-20, with schema-5 data preserved and read-only Discord checks passed; coordinated commissioning still pending. 009.1 is a separate catalog reconciliation, not an amendment. Concrete zero-delay delta separately approved and applied on 2026-12-19 via validated operator edits: 25 unknown initial delays became known zero; 18 unresolved timers recovered, seven valid timers preserved by the edit, all unrelated definitions and historical data preserved. Verified backup, audit, integrity and restarted service health; see root STATE.md. P08 commissioning and P09 acceptance remain outstanding. See root STATE.md.
 
@@ -35,6 +37,8 @@ Review 004 recheck of `dca4829`: REV-012 and REV-013 independently Verified; 816
 | [017 — Compact mobile notifications](017-compact-mobile-notifications.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
 | [018 — Panel replacement without a pin](018-panel-replacement-without-pin.md) | Accepted | N/A | Integrated | Integrated | Implemented and deployed; `dca4829` | P07 applicable non-live complete on `dca4829`; P08 live/commissioning and P09 pending |
 | [019 — Upcoming action lifetime](019-upcoming-action-lifetime.md) | Accepted | N/A | Integrated | Integrated | Implemented (R16); corrected candidate `512a2f3`, deployed | P07 applicable non-live gate passed on `512a2f3`; [Review 005 recheck](../review/005-p07-verification-1e3aaa8.md#independent-recheck-and-p07-gate--2026-12-20), REV-014/015 independently Verified; P08 controlled upgrade and read-only live checks complete; coordinated live/iPhone lifetime and P09 pending |
+| [020 — Notification failure visibility](020-notification-failure-visibility.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
+| [021 — Release update announcement](021-release-update-announcement.md) | Accepted | N/A | Pending | Pending | Pending | Pending |
 
 P07 started and independently reviewed `ced493b` on 2026-12-19. [Review 004](../review/004-p07-verification-ced493b.md) found two Open implementation defects (REV-012/013) in panel replacement/retirement. Developer authorized publication and return to Implementation for the corrections; no numbered decision or governing contract changed. P07 remains incomplete for 012–018, with independent candidate recheck and A36 rehearsal still required. Preserve previous verified baseline evidence and separate P08/P09 obligations.
 
@@ -56,7 +60,7 @@ R11–R14 implemented 012–017 in candidate `233353694d9f2a3b71370e6b6034384388
 
 ## Propagation references
 
-Decisions 001–007 were authorized on 2026-12-17; decisions 008–014 on 2026-12-18 and 015–018 on 2026-12-19. References below identify integration or candidate evidence, not stage authorization by themselves. Later living documents supersede those snapshots.
+Decisions 001–007 were authorized on 2026-12-17; decisions 008–014 on 2026-12-18, 015–019 on 2026-12-19 and 020–021 on 2026-12-22. References below identify integration or candidate evidence, not stage authorization by themselves. Later living documents supersede those snapshots.
 
 | Amendment | Document integration references | Implementation / relevant evidence |
 |---|---|---|

@@ -2,15 +2,17 @@
 
 **Mode:** Development
 
-**Active transition:** Verification → Deployment (P08)
+**Active transition:** Deployment (P08) → Development Triage; decisions made, return to Implementation awaits instruction
 
-**Active stage:** Deployment — R16 controlled upgrade to `512a2f3` complete; P08 coordinated live and iPhone commissioning remains pending.
+**Active stage:** Development Triage of OBS-010, OBS-011 and OBS-012 — decided on 2026-12-22, see the outcome below. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
-**Transition authority:** Human developer, 2026-12-20: explicit instruction to deploy and create Japanese release notes, following completion of P07.
+**Transition authority:** Human developer, 2026-12-22: requested Development Triage, accepted the four proposed decisions and their order, and instructed publication of the amendments and of the research intent in a separate branch ("Okay. Push the amendment files into main, also push the research intent into separate branch."). This does not start the correction, a contract integration or a deployment.
 
 **Work status:** OBS-009 triaged. The existing single Noroshi instance is now deployed on independently verified R16 candidate `512a2f3aa1d58c89a58914a4c9375449212a750b`, image `ghcr.io/unnameddimka/noroshi@sha256:970650073f26511a33e6cb97a731dd79ff02d3680b3f941dadee2df65463b509`. P07 passed; controlled P08 upgrade from `dca4829` and read-only live technical checks completed; same schema-5 database, settings, boss definitions, cycles, audit and canonical pinned panel preserved. The prior image is retained for compatible rollback; superseded `1e3aaa8` must not be deployed. OBS-009.1 catalog correction remains completed. Coordinated live actions, iPhone checks and P09 actual user acceptance remain outstanding. See outcome below and [amendment register](doc/amend/STATE.md).
 
-**Pending observations:** [OBS-010](doc/obs/010-release-update-announcement.md) — developer request for one announcement per update, with a Japanese release-notes link in the configured notification channel; [OBS-011](doc/obs/011-forecast-drift-unreported-cycles.md) — forecast drift after unreported boss cycles, potential statistical calibration research. [OBS-012](doc/obs/012-notification-nonce-overflow.md) — high-priority notification delivery regression: oversized nonce for new R16 occurrence IDs; 1461 rejected attempts across 294 cycles in the available log, Docker healthy despite functional failure. This blocks successful live commissioning/acceptance until reconciled; exact failed field/live recovery remain to be verified. Awaiting Development Triage; no implementation or Research transition authorized.
+**Blocker — notifications (OBS-012):** the deployed release cannot send warnings for occurrences with the long numbers introduced by R16. The nonce `noroshi-<number>` has 27 characters and Discord allows 25. This is a defect against the existing contracts, not a contract change. Returning to `dca4829` does not help: it builds the same nonce and counts on from the long numbers in the current database. Timers and the panel are not affected by this defect. P08 commissioning and P09 are blocked until a corrected release has delivered an actual warning.
+
+**Pending specification changes:** [020](doc/amend/020-notification-failure-visibility.md) — make sustained delivery failure visible in health and on the panel, and observe one actual warning after every update. [021](doc/amend/021-release-update-announcement.md) — one announcement per update with a link to the Japanese release notes. Both accepted for the release after the correction; not integrated.
 
 **Findings:** REV-014 and REV-015 independently Verified on `512a2f3`; no open blocking finding for the selected candidate. Residual exceptional old-image-plus-restore and probabilistic identity collision limitations disclosed and accepted as nonblocking for normal same-schema update and rollback. See Review 005 recheck.
 
@@ -18,28 +20,44 @@
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next required discussion:** Development Triage of OBS-012 (prioritize restoration of notification delivery), OBS-010 and OBS-011 before ordinary downstream advancement. Preserve the outstanding P08 commissioning and P09 acceptance obligations. Deployment → Acceptance (P09) requires completed applicable P08 checks and explicit human authorization. The authorized image upgrade and read-only live technical checks are complete. No catalog change, reset, unapproved live mutations, permission/role/channel change, direct search enablement, exceptional restore or unrelated host change is authorized.
+**Next transition:** On explicit human instruction, Development Triage → Implementation for the notification defect alone, followed by independent verification and a separately authorized deployment. Then Development Triage → Specification for 020 and 021. The correction goes first because it needs no contract change and does not depend on them. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No implementation, contract integration, catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts; P08 defines deployment and commissioning |
-| Candidate `512a2f3`, exact published image, Review 005 recheck | Verified release and independent evidence |
-| Deployed `dca4829`, existing protected configuration and data | Upgrade baseline and compatible rollback |
-| doc/operations.md, doc/user-guide.md, doc/ja/user-guide.md | Reviewed guidance |
+| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts; unchanged by this triage |
+| OBS-010, OBS-011, OBS-012 | Observations that were decided |
+| Deployed release `512a2f3`, its evidence and Review 005 | Baseline for the correction |
+| Source, tests, user guides, doc/operations.md | Prior downstream work; unchanged until the return is instructed |
 | METHODOLOGY.md, AGENTS.md | Process rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Deployment work
+## Outgoing artifacts — READ-WRITE within the authorized triage
 
 | Artifact | Role |
 |---|---|
-| Existing single Noroshi instance and protected operator records | Approved exact-image update, backup, health and read-only technical evidence |
-| STATE.md, doc/amend/STATE.md | Deployment outcome and outstanding commissioning |
-| doc/release-notes/, doc/ja/release-notes/ | Developer-authorized concise player release notes, English canonical and Japanese counterpart |
-| doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered; frozen decisions read-only |
+| doc/amend/020-notification-failure-visibility.md, doc/amend/021-release-update-announcement.md | Accepted decisions, frozen with this record |
+| STATE.md, doc/amend/STATE.md | Triage outcome, blockers, return target and propagation (English only) |
+| Branch `research/forecast-drift` | Separate Research lifecycle with its own marker; starts with its intent |
 
-Keep the same schema-5 database, canonical Components V2 panel, token, guild, channels, roles and data volume. Preserve the old image and validated backup. Actual iPhone behavior and user acceptance are not inferred from synthetic checks. The historical evidence below remains as recorded; current status is governed by this marker.
+The sections below preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Development Triage outcome — OBS-010, OBS-011, OBS-012, 2026-12-22
+
+| Observation | Decision | Return stage |
+|---|---|---|
+| OBS-012, rejected notifications | Defect; correct first, in a release of its own | Implementation, no amendment |
+| OBS-012, healthy status despite the failure | Accepted as 020 | Specification |
+| OBS-010, update announcement | Accepted as 021, intent unchanged | Specification |
+| OBS-011, forecast drift | Research before any product decision | Separate branch `research/forecast-drift`; no amendment |
+
+**Scope of the correction.** A nonce that carries the whole occurrence number within 25 characters, the same for every attempt of one warning and different between warnings, for example the number without the prefix. Regression tests with old, new and largest numbers. The simulated Discord must reject what the real one rejects here, because it accepted the overlong nonce and all tests passed. Occurrence numbers, database, delivery records, warning window and eligibility stay as they are; expired warnings are not sent later. The P08 step of this release includes observing one actual warning, although 020 is not integrated yet.
+
+**Evidence of the implementer, 2026-12-22.** With the limit of the [Discord documentation](https://github.com/discord/discord-api-docs/blob/main/developers/resources/message.mdx#create-message) added to the simulated Discord in a scratch copy, the live release fails with the reported category `http_400_50035`, `dca4829` fails in the same way on a database that already contains a long number, and a nonce without the prefix is delivered. The rejected field in an actual Discord response has not been observed. Nothing was changed in the repository or on the server.
+
+**Operational follow-up.** The stale revision marker on the host (OBS-012) is to be checked with the next authorized operation; it does not show that a wrong image runs.
+
+**OBS-011.** Reported as a limit of the model, not as a defect. Reading live data for the research needs its own approval.
 
 ## P08 R16 controlled deployment outcome — 2026-12-20
 
