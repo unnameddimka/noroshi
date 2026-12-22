@@ -18,9 +18,11 @@ from noroshi.discord_adapter.flows import Flows
 from noroshi.discord_adapter.gateway import NETWORK_ERRORS, DiscordGateway, classify
 from noroshi.discord_adapter.search import DirectSearch
 from noroshi.discord_adapter.upcoming import UpcomingRows, row_key
+from noroshi.release import RELEASE_NOTES
 from noroshi.runtime.config import Config
 from noroshi.runtime.lock import exclusive
 from noroshi.storage.database import Database
+from noroshi.workers.announcement import Announcement
 from noroshi.workers.health import Health
 from noroshi.workers.maintenance import CHECK_SECONDS, Maintenance
 from noroshi.workers.panel import PanelWorker
@@ -75,6 +77,9 @@ class Application:
             history_days=config.history_days,
             interaction_days=config.interaction_days,
         )
+        self._announcement = Announcement(
+            self.tracker, self.gateway, clock, config.db_path, RELEASE_NOTES
+        )
         flows = Flows(
             self.tracker,
             self.dashboard,
@@ -89,6 +94,7 @@ class Application:
     async def run(self, stop: asyncio.Event) -> None:
         """Run until `stop` is set. Any other way out raises, so that the process exits nonzero."""
         with exclusive(self._config.db_path):
+            self._announcement.prepare()
             versions = await self.database.open(self._clock.now(), self._config.backup_dir)
             try:
                 log.info("database ready", extra={"migrations_applied": versions})
@@ -117,6 +123,8 @@ class Application:
             ),
             asyncio.create_task(self._discord(), name="discord"),
         ]
+        # Not one of the workers: it ends by itself, and nothing depends on it.
+        announcement = asyncio.create_task(self._announcement.run(), name="announcement")
         stopping = asyncio.create_task(stop.wait(), name="stop")
         try:
             finished, _ = await asyncio.wait(
@@ -131,7 +139,7 @@ class Application:
                 raise error or WorkerFailedError(f"{task.get_name()} ended unexpectedly")
             log.info("stop requested")
         finally:
-            await self._shut_down([*workers, stopping])
+            await self._shut_down([*workers, announcement, stopping])
 
     async def _shut_down(self, tasks: list[asyncio.Task[None] | asyncio.Task[bool]]) -> None:
         """Stop starting new work, finish what is in flight, then leave Discord."""

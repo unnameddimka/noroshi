@@ -30,6 +30,8 @@ class Health:
     database_ok: bool = False
     oldest_pending_warning_at: int | None = None
     notifications_configured: bool = False
+    # The latest warnings were all refused (specification section 4.2).
+    notifications_failing: bool = False
     dashboard_configured: bool = False
     dashboard_problem: str | None = None
     commands_registered: bool = False
@@ -67,4 +69,6 @@ def problems(path: Path, now: int) -> list[str]:
         found.append("the database is not usable")
     if now - (gateway_at or started_at) > GATEWAY_GRACE_SECONDS:
         found.append("Discord has not been reachable for several minutes")
+    if report.get("notifications_failing"):
+        found.append("warnings are not being delivered; see the log for the reason")
     return found

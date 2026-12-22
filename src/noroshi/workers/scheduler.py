@@ -68,6 +68,9 @@ class Scheduler:
         self._panel_kept = panel_kept
         self._fatal_after = fatal_after
         self._unresolved: set[int] = set()
+        self._failing = False
+        # The refusal that was logged last, to log it once and not on every attempt.
+        self._refusal: tuple[str, ...] | None = None
         self._sending: dict[int, asyncio.Task[None]] = {}
         self._slots = asyncio.Semaphore(MAX_CONCURRENT_SENDS)
 
@@ -98,7 +101,16 @@ class Scheduler:
             self._unresolved = unresolved
             self._on_change()
 
+        if overview.warnings_failing != self._failing:
+            self._failing = overview.warnings_failing
+            if self._failing:
+                log.error("warnings are not being delivered")
+            else:
+                log.info("warnings are delivered again")
+            self._on_change()
+
         health, settings = self._health, overview.settings
+        health.notifications_failing = overview.warnings_failing
         health.oldest_pending_warning_at = await self._outbox.oldest_unsent_window()
         health.notifications_configured = settings.notification_channel_id is not None
         health.dashboard_configured = settings.dashboard_message_id is not None
@@ -137,9 +149,10 @@ class Scheduler:
                 except DeliveryError as error:
                     failure = error
                 except TimeoutError:
-                    failure = DeliveryError("timeout", transient=True)
+                    failure = DeliveryError("timeout")
                 if failure is None:
                     await self._outbox.sent(cycle_id, message_id)
+                    self._refusal = None
                     log.info(
                         "alert sent",
                         extra={
@@ -154,13 +167,24 @@ class Scheduler:
                     transient=failure.transient,
                     retry_after=failure.retry_after,
                 )
-                log.warning(
-                    "alert not delivered",
-                    extra={"cycle_id": cycle_id, "error": failure.category},
-                )
+                self._report(cycle_id, failure)
             except Exception:
                 # The alert stays pending in the database and is tried again.
                 log.exception("alert processing failed", extra={"cycle_id": cycle_id})
+
+    def _report(self, cycle_id: int, failure: DeliveryError) -> None:
+        """Log a failed attempt. A refusal stays the same until something is corrected, so it is
+        logged once, and again when it changes or after a warning got through."""
+        details: dict[str, object] = {"cycle_id": cycle_id, "error": failure.category}
+        if not failure.transient:
+            refusal = (failure.category, *failure.fields)
+            if refusal == self._refusal:
+                log.debug("alert not delivered", extra=details)
+                return
+            self._refusal = refusal
+            if failure.fields:
+                details["fields"] = list(failure.fields)
+        log.warning("alert not delivered", extra=details)
 
     async def clean_up(self) -> None:
         """Delete temporary messages. Separate from the tick, which must never wait for Discord."""
@@ -181,7 +205,7 @@ class Scheduler:
             except DeliveryError as error:
                 failure = error
             except TimeoutError:
-                failure = DeliveryError("timeout", transient=True)
+                failure = DeliveryError("timeout")
             else:
                 await self._tracker.finish_cleanup(cleanup.message_id)
                 continue

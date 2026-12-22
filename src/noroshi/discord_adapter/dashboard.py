@@ -18,6 +18,7 @@ from noroshi.application.tracker import Tracker
 from noroshi.discord_adapter import render, texts
 from noroshi.discord_adapter.gateway import NETWORK_ERRORS, DiscordGateway, classify
 from noroshi.discord_adapter.ids import PanelId, decode
+from noroshi.domain.delivery import is_temporary
 
 log = logging.getLogger(__name__)
 
@@ -305,8 +306,7 @@ class Dashboard:
             log.warning("panel is degraded", extra={"error": problem})
         self.problem = problem
         target = overview.settings.notification_channel_id
-        transient = problem.startswith(("network_", "http_5", "http_429", "rate_limited"))
-        if not self._notified and not transient and target is not None:
+        if not self._notified and not is_temporary(problem) and target is not None:
             self._notified = True
             await self._gateway.notify_panel_problem(target, channel_id)
 

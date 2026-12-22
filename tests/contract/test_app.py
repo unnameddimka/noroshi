@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -15,12 +16,13 @@ import pytest
 from noroshi.application.model import Actor
 from noroshi.application.ports import SystemClock
 from noroshi.discord_adapter.search import SearchStatus
+from noroshi.release import RELEASE_NOTES
 from noroshi.runtime import app as app_module
 from noroshi.runtime.app import Application
 from noroshi.runtime.config import Config
 from noroshi.runtime.lock import AlreadyRunningError
 from noroshi.storage import backup
-from noroshi.workers import health, panel
+from noroshi.workers import announcement, health, panel
 from tests.contract.fake_discord import FakeDiscord, http_error
 from tests.support import ADMIN, CHANNEL, GUILD, PANEL_CHANNEL
 
@@ -90,6 +92,7 @@ class Running:
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(announcement, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(app_module, "FIRST_RETRY_SECONDS", 0.01)
     monkeypatch.setattr(panel, "COALESCE_SECONDS", 0.01)
 
@@ -267,3 +270,66 @@ async def test_setup_problems_are_listed_without_identifiers(
         "the notification role does not exist",
     ]
     await running.finish()
+
+
+async def test_a65_an_updated_installation_announces_once(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = config.db_path.with_name("announcement.json")
+    # Watched in memory: Windows cannot replace a file that is being read.
+    written: list[announcement.Record] = []
+    write = announcement.write
+
+    def watched(target: Path, record: announcement.Record) -> None:
+        write(target, record)
+        written.append(record)
+
+    monkeypatch.setattr(announcement, "write", watched)
+
+    async def run(messages: FakeDiscord | None, *failures: Exception) -> FakeDiscord:
+        """One process, until its panel is up to date and the announcement is decided."""
+        written.clear()
+        threads = ThreadPoolExecutor()
+        asyncio.get_running_loop().set_default_executor(threads)
+        expected = not path.exists()
+        running = Running(config, monkeypatch)
+        if messages is not None:
+            running.discord.messages, running.discord.ids = messages.messages, messages.ids
+        for failure in failures:
+            running.discord.fail("POST", f"/channels/{CHANNEL}/messages", failure)
+        running.start()
+        await running.until(lambda: len(running.discord.commands) == 26)
+        if messages is None:
+            await running.discord.command("通知先", by=ADMIN, options={"チャンネル": CHANNEL})
+            await running.discord.command("パネル", by=ADMIN, options={"チャンネル": PANEL_CHANNEL})
+        if failures:
+            await running.until(
+                lambda: (
+                    written[-1:] != []
+                    and written[-1].first_attempt_at is not None
+                    and not written[-1].attempting
+                )
+            )
+        elif expected:
+            await running.until(lambda: written[-1:] == [announcement.Record(RELEASE_NOTES)])
+        await running.finish()
+        # A read or write that was cut off by the stop still runs in its thread.
+        threads.shutdown()
+        return running.discord
+
+    def announced(discord: FakeDiscord) -> int:
+        return sum(RELEASE_NOTES in text for text in discord.public(CHANNEL))
+
+    first = await run(None)
+    assert announced(first) == 0  # a new installation
+    path.unlink()  # as left by a release that did not know announcements
+    second = await run(first)
+    assert announced(second) == 1
+    assert announced(await run(second)) == 1
+    path.unlink()
+    second.messages.clear()
+    refused = await run(second, http_error(403, 50013))
+    assert announced(refused) == 0
+    left = announcement.read(path)
+    assert left is not None
+    assert (left.announced, left.unfinished) == (None, RELEASE_NOTES)

@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
 
+from noroshi.discord_adapter import render, texts
 from noroshi.workers.health import Health
 from noroshi.workers.scheduler import Scheduler
 from tests.contract.conftest import Bot
 from tests.contract.discord_limits import NONCE, Refused, check_nonce
 from tests.contract.fake_discord import http_error
 from tests.contract.test_gateway import alert
-from tests.support import CHANNEL
+from tests.support import CHANNEL, PANEL_CHANNEL
 
 SEND = ("POST", rf"/channels/{CHANNEL}/messages")
 LARGEST = 2**63 - 1
@@ -119,3 +121,76 @@ async def test_a18_a64_rejected_warnings_of_the_old_release(
     await updated.play(10 * 60)
     (text,) = bot.discord.public()
     assert "新しい" in text
+
+
+async def test_a64_a_rejected_field_is_named_without_its_content(
+    line: Line, caplog: pytest.LogCaptureFixture
+) -> None:
+    await line.bot.rig.add("秘密のボス")
+    errors = {
+        "nonce": {"_errors": [{"code": "BASE_TYPE_MAX_LENGTH", "message": "秘密のボス"}]},
+        "embeds": {"0": {"title": {"_errors": [{"code": "秘密", "message": "x"}]}}},
+        "秘密": {"_errors": [{"code": "X", "message": "x"}]},
+    }
+    line.bot.discord.fail(*SEND, http_error(400, 50035, errors), times=2)
+    line.bot.rig.clock.set("2026-12-17 12:54:55")
+    await line.play(70)
+    (record,) = [r for r in caplog.records if r.message == "alert not delivered"]
+    assert vars(record)["error"] == "http_400_50035"
+    assert vars(record)["fields"] == ["nonce: BASE_TYPE_MAX_LENGTH", "embeds.0.title: unknown"]
+    assert "秘密" not in str([vars(r) for r in caplog.records if r.name.startswith("noroshi")])
+
+
+async def test_a64_the_panel_warns_and_recovers_in_place(line: Line) -> None:
+    bot = line.bot
+    panel = await bot.panel()
+    for number in range(3):
+        await bot.rig.add(f"B{number}", f"2026-12-17 13:{number:02}", hours=24)
+    await bot.rig.add("D", "2026-12-17 13:20", hours=24)
+    await bot.dashboard.publish()
+    assert texts.WARNINGS_FAILING not in bot.discord.text(panel)
+
+    bot.discord.fail(*SEND, http_error(403, 50013), times=1000)
+    bot.rig.clock.set("2026-12-17 12:54:55")
+    await line.play(8 * 60)
+    await bot.dashboard.publish()
+    assert bot.discord.text(panel).count(texts.WARNINGS_FAILING) == 1
+    assert bot.dashboard.problem is None
+    # Its own line, for everyone, without a mention and without another message.
+    assert bot.discord.messages[panel]["allowed_mentions"] == {"parse": []}
+    assert bot.discord.public() == []
+    assert len(bot.discord.public(PANEL_CHANNEL)) == 1
+
+    bot.discord.failures.clear()
+    await line.play(15 * 60)
+    assert len(bot.discord.public()) == 1
+    await bot.dashboard.publish()
+    assert texts.WARNINGS_FAILING not in bot.discord.text(panel)
+    assert (await bot.rig.tracker.settings()).dashboard_message_id == panel
+
+
+@pytest.mark.parametrize("count", [0, 1, 9, 10, 11, 26, 60])
+async def test_a64_a21_the_line_fits_every_panel(bot: Bot, count: int) -> None:
+    name = "竜" * 76
+    for number in range(count):
+        await bot.rig.add(f"{name}{number:03}", f"2026-12-17 {13 + number % 9}:{number % 60:02}")
+    overview = await bot.rig.tracker.overview()
+    failing = replace(overview, warnings_failing=True)
+    plain, warned = render.panel(overview), render.panel(failing)
+    header = str(warned.to_components()[0]["content"])  # type: ignore[no-untyped-call]
+    assert texts.WARNINGS_FAILING in header
+    assert plain.total_children_count == warned.total_children_count or count > 9
+    channel = bot.gateway.channel(PANEL_CHANNEL)
+    await channel.send(view=warned)  # within every limit, or the simulation refuses it
+
+
+async def test_a65_the_announcement_as_sent(bot: Bot) -> None:
+    longest = "2026-12-22-999"
+    await bot.gateway.announce_release(CHANNEL, longest)
+    *_, payload = bot.discord.requests[-1]
+    link = f"https://github.com/unnameddimka/noroshi/blob/main/doc/ja/release-notes/{longest}.md"
+    assert payload["content"] == f"🔄 ノロシを更新しました。変更内容：{link}"
+    assert payload["allowed_mentions"] == {"parse": []}
+    assert payload["flags"] == 4  # no preview box
+    assert payload["enforce_nonce"] is True
+    assert len(payload["nonce"]) <= NONCE

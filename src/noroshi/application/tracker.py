@@ -673,7 +673,10 @@ class Tracker:
         self._reconcile_all(db, now)
         repo = self._repo(db)
         views = [self._view(repo, boss.id, now) for boss in repo.bosses()]
-        return Overview(now, repo.settings(), *chronological(views))
+        settings = repo.settings()
+        # Without a channel no warnings are expected, so none can fail.
+        failing = settings.notification_channel_id is not None and repo.warnings_failing(now)
+        return Overview(now, settings, *chronological(views), warnings_failing=failing)
 
     def _reconcile_all(self, db: sqlite3.Connection, now: int) -> int:
         advanced = 0

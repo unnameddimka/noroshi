@@ -201,6 +201,8 @@ def panel(overview: Overview, *, updated: bool = True) -> discord.ui.LayoutView:
         header = texts.panel_header(
             overview.settings.server_label, overview.now if updated else None
         )
+        if overview.warnings_failing:
+            header += f"\n{texts.WARNINGS_FAILING}"
         if overview.bosses and not overview.upcoming:
             header += f"\n{texts.NONE_UPCOMING}"
         footer = [texts.omitted(hidden)] if hidden else []

@@ -29,6 +29,7 @@ from noroshi.domain.intervals import format_hours
 from noroshi.domain.limits import CONFIRMATION_SECONDS, MAX_DELAY_SECONDS, MAX_NAME_LENGTH
 from noroshi.domain.schedule import Reason, State
 from noroshi.domain.timeinput import format_jst
+from noroshi.release import notes_url
 
 PROBABLE: Final = "推定（討伐未確認）"
 
@@ -706,6 +707,13 @@ def panel_created(channel_id: int, pinned: bool) -> str:
     return text
 
 
+def release_announcement(release: str) -> str:
+    return f"🔄 ノロシを更新しました。変更内容：{notes_url(release)}"
+
+
+WARNINGS_FAILING: Final = "⚠️ 通知を送信できていません。出現予定はこのパネルで確認してください。"
+
+
 def panel_degraded(channel_id: int) -> str:
     return (
         f"⚠️ 管理者の方へ：<#{channel_id}> のパネルを更新できません。"
@@ -757,7 +765,9 @@ HELP: Final = [
     ),
     (
         "出現予定について",
-        "予定時刻はすべて目安です。出現を保証するものではありません。",
+        "予定時刻はすべて目安です。出現を保証するものではありません。\n"
+        "パネルに「⚠️ 通知を送信できていません」と出ている間は、通知が届きません。"
+        "パネルか `/次のボス` で時刻を確認してください。",
     ),
     (
         "見逃したとき・出現しなかったとき",

@@ -107,7 +107,7 @@ async def test_a33_advancement_precedes_alerts(bench: Bench) -> None:
 async def test_a19_failing_boss_does_not_delay_others_and_is_retried(bench: Bench) -> None:
     await bench.rig.add("A")
     await bench.rig.add("B")
-    bench.gateway.failures = [DeliveryError("http_503", transient=True)]
+    bench.gateway.failures = [DeliveryError("http_503")]
     bench.rig.clock.set("2026-12-17 12:55")
     await bench.tick()
     assert len(bench.gateway.sent) == 1
@@ -317,7 +317,7 @@ async def test_a42_outages_are_retried_ever_more_rarely(
     bench: Bench, caplog: pytest.LogCaptureFixture
 ) -> None:
     await bench.rig.tracker.schedule_cleanup(CHANNEL, 7001, 0)
-    bench.gateway.undeletable[7001] = DeliveryError("http_503_0", transient=True)
+    bench.gateway.undeletable[7001] = DeliveryError("http_503_0")
     assert await cleanup_attempts(bench, 900) == [0, 30, 90, 210, 450]
     later = await cleanup_attempts(bench, 6 * HOUR)
     assert later[-1] - later[-2] == HOUR
@@ -331,14 +331,14 @@ async def test_a42_outages_are_retried_ever_more_rarely(
 
 async def test_a42_discord_decides_the_earliest_retry(bench: Bench) -> None:
     await bench.rig.tracker.schedule_cleanup(CHANNEL, 7001, 0)
-    bench.gateway.undeletable[7001] = DeliveryError("rate_limited", transient=True, retry_after=100)
+    bench.gateway.undeletable[7001] = DeliveryError("rate_limited", retry_after=100)
     assert await cleanup_attempts(bench, 120) == [0, 105]
 
 
 async def test_a42_missing_permission_keeps_the_record_and_blocks_nothing(bench: Bench) -> None:
     for message_id in range(7001, 7031):  # more than one batch
         await bench.rig.tracker.schedule_cleanup(CHANNEL, message_id, 0)
-        bench.gateway.undeletable[message_id] = DeliveryError("http_403_50001", transient=False)
+        bench.gateway.undeletable[message_id] = DeliveryError("http_403_50001")
     bench.rig.clock.advance(1)
     await bench.rig.tracker.schedule_cleanup(CHANNEL, 7500, 0)
     await bench.rig.add()

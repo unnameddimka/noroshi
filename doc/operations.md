@@ -12,7 +12,7 @@ All paths, identifiers and digests below are placeholders. Keep the real ones, a
 
 | Location in the container | Content | Storage |
 |---|---|---|
-| `/data` | SQLite database `noroshi.sqlite3` with its WAL files, lock file | Named volume `noroshi_data` |
+| `/data` | SQLite database `noroshi.sqlite3` with its WAL files, lock file; `announcement.json`, which remembers the announced update | Named volume `noroshi_data` |
 | `/backups` | Verified backups | Host directory of your choice |
 | `/run/secrets/noroshi_token` | Bot token, read-only | Protected host file |
 | `/tmp/health.json` | Health report | Temporary memory |
@@ -148,8 +148,9 @@ docker stats --no-stream
 Logs are one JSON object per line and never contain the token. The healthcheck reports a problem when
 
 - the scheduler has not completed its work for 60 seconds or the report is that old,
-- the database is not usable, or
-- Discord has not been reachable for 5 minutes.
+- the database is not usable,
+- Discord has not been reachable for 5 minutes, or
+- the last three alerts were all refused (see "Alerts are not delivered" below).
 
 "Unhealthy" is a diagnosis; Docker does not restart the container because of it. After a fatal failure, such as a rejected token or a database that stays unusable for two minutes, the process waits 30 seconds, exits with an error, and Docker starts it again. Short Discord outages are handled without a restart.
 
@@ -158,10 +159,30 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 | `worker_at`, `gateway_at` | Last completed scheduler round; last time Discord was connected (UTC epoch seconds) |
 | `oldest_pending_warning_at` | Start of the oldest alert window that has no delivered alert yet |
 | `notifications_configured`, `dashboard_configured` | Whether `/通知先` (`/channel`) and `/パネル` (`/panel`) have been used |
+| `notifications_failing` | Whether the last alerts were all refused |
 | `dashboard_problem` | Why the panel cannot be updated; `null` when it is fine |
 | `commands_registered` | Whether the slash commands were accepted by Discord |
 | `last_backup_at`, `backup_problem` | Latest daily backup and the last failure |
 | `direct_search` | `disabled`, `active`, `missing_permissions` (search is off until the bot has the permissions in the panel channel) or `intent_denied` (Discord refused Message Content). A degraded search does not make the bot unhealthy |
+
+### Alerts are not delivered
+
+The bot counts an alert as failed when its five-minute window ended and Discord had refused the last attempt, for example because of a missing permission, a deleted channel or an invalid request. After three failed alerts in a row
+
+- the healthcheck reports `warnings are not being delivered`, also while no alert is due,
+- the panel shows `⚠️ 通知を送信できていません。…` to everyone, and
+- the log has one `ERROR` line `warnings are not being delivered`.
+
+The next alert that arrives ends this state by itself, with the log line `warnings are delivered again`. Restarting does not end it. Lost connections, faults on Discord's side, alerts that were never attempted and alerts replaced by a report in time do not count.
+
+The reason is in the line `alert not delivered`. For a refusal it is logged once, not on every attempt, and again when it changes or after an alert got through. `error` is `http_<status>_<Discord code>`; `fields` names the rejected parts of the request with Discord's reason, never their content:
+
+| Reason | Remedy |
+|---|---|
+| `http_403_50013`, `http_403_50001` | Let the bot see the alert channel and send messages there |
+| `http_404_10003` | The channel is gone. Set another with `/通知先` or `/channel` |
+| `http_400_50035` with `fields` | The bot sent something Discord does not accept. This is a defect: keep the log lines and report them. A rollback helps only if the older release did not have it |
+| `unexpected_…` | A defect of the bot as well |
 
 ### Common problems
 
@@ -172,6 +193,7 @@ Logs are one JSON object per line and never contain the token. The healthcheck r
 | `commands cannot be registered` | The bot is not on the configured server or was invited without `applications.commands`. Invite it again; it registers by itself |
 | `another Noroshi process is using this database` | A second container uses the same volume. Stop one |
 | `setup problem` | Missing channel, role or permission. Fix it in Discord; no restart needed |
+| `announcement refused; trying again` / `update not announced` | The message about an update could not be sent. The bot tries again for an hour and then gives up. Nothing else is affected |
 | Alerts arrive without a mention | The role cannot be mentioned, see section 2 |
 | Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` or `/panel` again. Commands and alerts work meanwhile. `dashboard_problem` is `pin` if the panel is up to date and only the pin is missing: grant Pin Messages there, or remove an old pin if the channel has reached Discord's limit |
 | Two pinned panels | Only one is active; the buttons of the other answer that it is no longer used. See "The panel after an update or rollback" in section 7 |
@@ -198,6 +220,8 @@ Backups contain Discord user, channel and role IDs and the history of actions. P
 
 ### Restore
 
+`announcement.json` is not part of a backup and stays where it is, so a restore does not announce an update again. Do not delete it.
+
 A restore returns the timers to the time of the backup; everything reported later is lost. Buttons in private messages that were opened before the restore do not act on an appearance or a boss that the backup does not know; members open the list or the panel again. Nothing is overwritten: the current files are moved aside first.
 
 ```bash
@@ -222,12 +246,23 @@ docker compose exec noroshi rm /data/drill.sqlite3
 2. Create an extra backup (section 6).
 3. Set `NOROSHI_IMAGE` to the reviewed digest, then run `docker compose pull` and `docker compose up --detach`. Compose stops the old container before it starts the new one.
 4. Check health and logs, then the panel and `/一覧` or `/list` in Discord.
+5. **Wait for an ordinary alert of the new release and see it in the alert channel.** Until then the update is not complete, even if everything is healthy. This also applies after a rollback. Do not send test alerts to the group; `/next` shows when one is due. The log line is `alert sent`.
 
 To roll back, set the previous digest and run `docker compose up --detach`. If the log then says that the database schema is newer than the application, the update had changed the database: restore the `pre-migration` backup with the previous image.
 
 The release with maintenance reset and direct search adds database migrations 3 and 4. They keep all bosses, timers, alerts and history; existing bosses become included in resets with an unknown initial delay. Images before this release refuse the migrated database, so a rollback past it needs the `pre-migration` backup, and anything recorded after the update is lost.
 
 The release with appearance probabilities adds database migration 5 (schema 5). It adds one empty column: every boss starts with an unknown probability and nothing else changes. The same rule applies: an image with schema 4 refuses the migrated database and logs that the schema is newer. **Rolling back means restoring the `pre-migration` backup, which loses every defeat, correction, setting and probability recorded since the update.** Decide on a rollback early, write down what was reported meanwhile and enter it again afterwards. If keeping the newer data matters more, leave the new image stopped or running as it is and ask for a fix instead. Never edit the schema version or the tables by hand.
+
+The release of 2026-12-22 corrects the alerts, which Discord had refused since the release of 2026-12-20. It does not change the database (schema 5), and the previous image can be started again without a restore. **But a rollback stops the alerts again:** neither the release of 2026-12-20 nor the one before it can deliver alerts for the appearances that are now in the database. Prefer a corrected newer release, and roll back only if the new one damages timers or data or cannot run. Because the old failures are in the database, the bot is unhealthy and the panel shows the warning line until the first alert arrives.
+
+### The announcement of an update
+
+When a release with new notes for players starts for the first time, the bot posts one message with a link to the Japanese release notes in the alert channel. It mentions nobody. Restarts, rollbacks, a return to a release that was announced and restored databases do not repeat it. A new installation, and a release that starts while no alert channel is set, announce nothing.
+
+`announcement.json` next to the database remembers this. If it is damaged, the bot writes it anew and announces nothing. If it cannot be written, for example on a full disk, nothing is announced either. After a crash in the moment of sending, the message may be missing; it is not repeated. Images before this release ignore the file.
+
+**Releasing with notes.** Add `<date>.md` to `doc/release-notes/` and `doc/ja/release-notes/`, with `-2`, `-3` and so on for further releases on the same day, and set `RELEASE_NOTES` in `src/noroshi/release.py` to the same name; a test compares them. The notes must be on `main` no later than the commit the image is built from. Never rename or delete published notes: the messages link to them. A release without news for players keeps the old value and is not announced.
 
 ### The panel after an update or rollback
 

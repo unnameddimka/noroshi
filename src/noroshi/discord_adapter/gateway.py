@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from datetime import datetime
 
 import aiohttp
@@ -21,18 +22,45 @@ PANEL_PERMISSIONS = (*NOTIFICATION_PERMISSIONS, "pin_messages")
 # Direct search: Manage Messages in the panel channel only, to remove a member's selected query.
 SEARCH_PERMISSIONS = ("view_channel", "send_messages", "read_message_history", "manage_messages")
 NETWORK_ERRORS = (aiohttp.ClientError, TimeoutError, OSError)
+# Of one rejected request, this many fields are named.
+MAX_FIELDS = 5
+_NAME = re.compile(r"[A-Za-z0-9_]{1,64}")
 
 
 def classify(error: Exception) -> DeliveryError:
     """Turn a library error into a retry decision with a secret-free category."""
     if isinstance(error, discord.RateLimited):
-        return DeliveryError("rate_limited", transient=True, retry_after=error.retry_after)
+        return DeliveryError("rate_limited", retry_after=error.retry_after)
     if isinstance(error, discord.HTTPException):
-        transient = error.status >= 500 or error.status == 429
-        return DeliveryError(f"http_{error.status}_{error.code}", transient=transient)
+        category = f"http_{error.status}_{error.code}"
+        return DeliveryError(category, fields=rejected_fields(error))
     if isinstance(error, NETWORK_ERRORS):
-        return DeliveryError(f"network_{type(error).__name__}", transient=True)
-    return DeliveryError(f"unexpected_{type(error).__name__}", transient=False)
+        return DeliveryError(f"network_{type(error).__name__}")
+    return DeliveryError(f"unexpected_{type(error).__name__}")
+
+
+def rejected_fields(error: discord.HTTPException) -> tuple[str, ...]:
+    """Names of the invalid fields with Discord's reason codes, for example
+    `nonce: BASE_TYPE_MAX_LENGTH`.
+
+    Discord's messages are left out, as they can repeat what was sent.
+    """
+    found: list[str] = []
+
+    def collect(part: object, path: tuple[str, ...]) -> None:
+        if not isinstance(part, dict) or len(found) >= MAX_FIELDS:
+            return
+        for key, value in part.items():
+            if key == "_errors" and isinstance(value, list):
+                codes = {str(item.get("code")) for item in value if isinstance(item, dict)}
+                reasons = sorted(code for code in codes if _NAME.fullmatch(code))
+                found.append(f"{'.'.join(path) or 'request'}: {', '.join(reasons) or 'unknown'}")
+            elif _NAME.fullmatch(str(key)):
+                collect(value, (*path, str(key)))
+
+    # discord.py keeps the structure only here; its text mixes in the messages.
+    collect(getattr(error, "_errors", None), ())
+    return tuple(found[:MAX_FIELDS])
 
 
 class DiscordGateway:
@@ -137,6 +165,20 @@ class DiscordGateway:
             raise classify(error) from error
         return message.id
 
+    async def announce_release(self, channel_id: int, release: str) -> None:
+        """Tell everyone in the channel about an update, without mentioning anyone."""
+        try:
+            # The library itself repeats a request after some faults; the nonce makes Discord
+            # ignore such a repetition.
+            await self.channel(channel_id).send(
+                texts.release_announcement(release),
+                allowed_mentions=discord.AllowedMentions.none(),
+                suppress_embeds=True,
+                nonce=f"release-{release}",
+            )
+        except Exception as error:
+            raise classify(error) from error
+
     async def notify_panel_problem(self, notification_channel_id: int, panel_channel: int) -> None:
         """Best effort, without mentioning anyone."""
         try:
@@ -160,7 +202,7 @@ class DiscordGateway:
         if not isinstance(channel, discord.TextChannel):
             return False
         if self.missing_permissions(channel, SEARCH_PERMISSIONS):
-            raise DeliveryError("missing_permissions", transient=False)
+            raise DeliveryError("missing_permissions")
         try:
             message = await channel.fetch_message(cleanup.message_id)
             if (

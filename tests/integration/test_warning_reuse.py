@@ -249,7 +249,7 @@ async def test_a46_a20_correction_during_sending_is_warned_about_itself(bench: B
 async def test_a46_a19_failed_first_warning_is_sent_for_the_correction(bench: Bench) -> None:
     rig = bench.rig
     boss = await rig.add(at="2026-12-17 13:00:10")
-    bench.gateway.failures = [DeliveryError("http_503", transient=True)]
+    bench.gateway.failures = [DeliveryError("http_503")]
     rig.clock.set("2026-12-17 12:56")
     await bench.tick()
     view = await rig.confirm(await rig.correct(boss, "2026-12-17 13:00"))

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from noroshi.domain.delivery import SUSTAINED_FAILURES, is_temporary
 from noroshi.domain.schedule import Source
 
 
@@ -386,6 +387,31 @@ class Repository:
             (notice, self.guild_id, now, notice, now),
         ).fetchone()
         return None if row["opened"] is None else int(row["opened"])
+
+    def warnings_failing(self, now: int) -> bool:
+        """Whether the latest warnings all failed for good (specification section 4.2).
+
+        Warnings are ordered by the end of their window. One counts as failed if it was not
+        delivered by then and its last attempt was refused. Never attempted ones, those that only
+        lacked a connection and those superseded before their time say nothing.
+        """
+        rows = self._db.execute(
+            "SELECT d.status, d.last_error FROM notification_delivery d"
+            " JOIN cycles c ON c.id = d.cycle_id JOIN bosses b ON b.id = c.boss_id"
+            " WHERE b.guild_id = ? AND (d.status = 'sent' OR (d.last_error IS NOT NULL"
+            " AND c.expected_at <= ?"
+            " AND (c.superseded_at IS NULL OR c.superseded_at >= c.expected_at)))"
+            " ORDER BY c.expected_at DESC, d.status = 'sent' DESC",
+            (self.guild_id, now),
+        )
+        failed = 0
+        for row in rows:
+            if row["status"] == "sent":
+                return False
+            failed += not is_temporary(row["last_error"])
+            if failed == SUSTAINED_FAILURES:
+                return True
+        return False
 
     def start_attempt(self, cycle_id: int, next_retry_at: int, now: int) -> None:
         self._db.execute(

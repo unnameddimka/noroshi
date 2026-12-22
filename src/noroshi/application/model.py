@@ -106,6 +106,8 @@ class Overview:
     awaiting: list[BossView]
     # Suspended and unresolved bosses, which have no usable time, by name.
     inactive: list[BossView]
+    # Warnings are refused time after time; players must not rely on them.
+    warnings_failing: bool = False
 
     @property
     def unresolved(self) -> list[BossView]:

@@ -24,6 +24,8 @@ ROOT = Path(__file__).parents[2]
 TOKEN = "synthetic-token-for-container-tests"
 GUILD = "1001"
 
+READ_RECORD = "print(open('/data/announcement.json').read())"
+
 pytestmark = [
     pytest.mark.container,
     pytest.mark.skipif(not IMAGE, reason="NOROSHI_TEST_IMAGE is not set"),
@@ -173,6 +175,23 @@ def test_a24_a25_lifecycle_under_compose_restrictions(volumes: tuple[str, str]) 
     wait_for(lambda: "timers restored" in docker("logs", replacement))
     live = read.replace("/data/restored.sqlite3", "/data/noroshi.sqlite3")
     assert python(replacement, live) == "(3001,)"
+    # The first installation was recorded, so the channel set later gets no announcement.
+    record = json.loads(python(replacement, READ_RECORD))
+    assert record["announced"]
+    assert record["unfinished"] is None
+
+    # The same data, as left by a release without announcements: this one is to be announced, and
+    # waits for Discord without an attempt.
+    docker("stop", "--time", "30", replacement)
+    remove = "import os; os.remove('/data/announcement.json')"
+    docker("run", "--rm", *options(volumes), "--entrypoint", "python", IMAGE, "-c", remove)
+    updated = start(volumes)
+    wait_for(lambda: "timers restored" in docker("logs", updated))
+    exists = "import os; print(os.path.exists('/data/announcement.json'))"
+    wait_for(lambda: python(updated, exists) == "True")
+    waiting = json.loads(python(updated, READ_RECORD))
+    assert waiting["unfinished"] == record["announced"]
+    assert (waiting["announced"], waiting["attempting"]) == (None, False)
 
 
 def test_a25_failed_start_exits_nonzero_after_a_pause(volumes: tuple[str, str]) -> None:

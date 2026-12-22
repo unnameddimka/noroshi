@@ -130,6 +130,14 @@ If administrators configure a notification role, the bot mentions that role when
 
 Normally there is one alert per occurrence. A meaningful correction can trigger another alert within the warning window. Adjusting only hidden seconds within the same date and minute, without changing the provisional status or resuming a paused timer, does not repeat a successfully delivered alert. Rare duplicate alerts are possible after an interrupted delivery.
 
+If several alerts in a row could not be delivered, the panel shows this line:
+
+> ⚠️ 通知を送信できていません。出現予定はこのパネルで確認してください。
+
+Do not wait for alerts while it is there: check the times on the panel or with `/next`. Timers and reports work as usual. The line disappears by itself after the next alert has arrived. Until several alerts have failed, or while Discord itself cannot be reached, the line does not appear.
+
+After an update with news for players, the bot posts one message with a link to the release notes (in Japanese) in the alert channel. It mentions nobody.
+
 Successful player reports made in the panel channel disappear automatically after a short time (normally five minutes), keeping the channel uncluttered. This removes only the bot's corresponding feedback message, not the recorded change. Alerts, the panel, administrator notices, other users' messages and feedback in other channels are not removed by this cleanup.
 
 ## 6. For Discord server administrators
@@ -180,6 +188,7 @@ Removing a boss stops its timer and notifications. Moving the panel creates a ne
 | The panel is missing, outdated or not pinned | Use slash commands meanwhile. An administrator should check channel permissions and, if needed, use /panel again. |
 | A schedule or list says that it has expired | Open it again from the panel or with `/next` or `/list`. |
 | A confirmation expired or an action became outdated | Reopen the current boss and retry only after checking its latest state. |
+| The panel says ⚠️ 通知を送信できていません | Alerts are not arriving. Use the times on the panel and tell an administrator or the operator. An administrator should check that the bot may see the alert channel and send messages there. |
 | An alert appears without a role mention | Ask an administrator to check the configured role and whether it is mentionable. |
 | A timer is paused | Report an actual defeat or correct the next appearance when reliable information is available. |
 | Typing a boss name in the panel channel gets no reply | Direct search may be off on this server, or the name does not match (a part of a name needs at least two characters). Use the panel selector or `/defeat` and the other commands instead. |

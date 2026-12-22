@@ -6,6 +6,8 @@ import time
 from dataclasses import dataclass
 from typing import Protocol
 
+from noroshi.domain.delivery import is_temporary
+
 
 class Clock(Protocol):
     def now(self) -> int:
@@ -34,13 +36,19 @@ class Alert:
 
 
 class DeliveryError(Exception):
-    """An alert could not be delivered. `category` is a short, secret-free diagnostic."""
+    """Something could not be delivered. `category` is a short, secret-free diagnostic.
 
-    def __init__(self, category: str, *, transient: bool, retry_after: float | None = None) -> None:
+    `fields` names what Discord objected to in the request, never the content.
+    """
+
+    def __init__(
+        self, category: str, *, retry_after: float | None = None, fields: tuple[str, ...] = ()
+    ) -> None:
         super().__init__(category)
         self.category = category
-        self.transient = transient
+        self.transient = is_temporary(category)
         self.retry_after = retry_after
+        self.fields = fields
 
 
 class AlertGateway(Protocol):
