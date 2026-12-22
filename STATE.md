@@ -2,11 +2,11 @@
 
 **Mode:** Development
 
-**Active transition:** Development Triage → Specification (Intent → Specification)
+**Active transition:** Specification → Plan
 
-**Active stage:** Specification — amendments [020](doc/amend/020-notification-failure-visibility.md) and [021](doc/amend/021-release-update-announcement.md) are integrated; awaiting a decision on Specification → Plan. Intent unchanged. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Plan — reconciliation with the specification changes of amendments [020](doc/amend/020-notification-failure-visibility.md) and [021](doc/amend/021-release-update-announcement.md) and placement of the notification correction (OBS-012); pending. Intent unchanged. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
-**Transition authority:** Human developer, 2026-12-22: declined to start the notification correction now and instructed the move to Specification, the earliest stage affected by the accepted amendments ("By methodology we now move to the spec state and then amending spec considering our intent and respecting amendments. Move the state marker."). This replaces the order recorded at triage, in which the correction went first. It does not authorize later stages.
+**Transition authority:** Human developer, 2026-12-22: explicit instruction "Move to Plan" after the integration of 020 and 021 into the specification. It does not authorize later stages.
 
 **Work status:** OBS-009 triaged. The existing single Noroshi instance is now deployed on independently verified R16 candidate `512a2f3aa1d58c89a58914a4c9375449212a750b`, image `ghcr.io/unnameddimka/noroshi@sha256:970650073f26511a33e6cb97a731dd79ff02d3680b3f941dadee2df65463b509`. P07 passed; controlled P08 upgrade from `dca4829` and read-only live technical checks completed; same schema-5 database, settings, boss definitions, cycles, audit and canonical pinned panel preserved. The prior image is retained for compatible rollback; superseded `1e3aaa8` must not be deployed. OBS-009.1 catalog correction remains completed. Coordinated live actions, iPhone checks and P09 actual user acceptance remain outstanding. See outcome below and [amendment register](doc/amend/STATE.md).
 
@@ -20,23 +20,23 @@
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Specification → Plan on explicit human instruction, then Implementation, which also carries the correction of the notification defect (OBS-012). Until a corrected release is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No plan change, implementation, catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
+**Next transition:** Plan → Implementation on explicit human instruction, after the plan is reconciled. Until a corrected release is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No implementation, catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
 | doc/intent.md, doc/ja/intent.md | Governing product intent; unchanged |
-| doc/amend/020-notification-failure-visibility.md, doc/amend/021-release-update-announcement.md | Frozen accepted decisions to integrate |
-| OBS-010, OBS-012, earlier amendment records | Rationale and applicable constraints |
-| doc/plan.md, source, tests, user guides, doc/operations.md, deployed release `512a2f3` and its evidence | Prior downstream work; retained for later reconciliation |
+| doc/spec.md | Governing specification, incorporating 012–021; 65 acceptance criteria |
+| OBS-010, OBS-012, numbered amendment records | Rationale and frozen accepted decisions |
+| Source, tests, user guides, doc/operations.md, deployed release `512a2f3` and its evidence | Prior downstream work; retained for later reconciliation |
 | METHODOLOGY.md, AGENTS.md | Process rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Specification work
+## Outgoing artifacts — READ-WRITE within authorized Plan work
 
 | Artifact | Role |
 |---|---|
-| doc/spec.md | Integrate 020 and 021, with decisions and acceptance criteria (English only) |
+| doc/plan.md | Reconcile with D26, D27, A64 and A65 and place the notification correction (English only) |
 | STATE.md, doc/amend/STATE.md | Factual status and propagation (English only) |
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered; accepted numbered decisions remain frozen |
 
