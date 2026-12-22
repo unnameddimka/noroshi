@@ -2,11 +2,11 @@
 
 **Mode:** Development
 
-**Active transition:** Plan → Implementation (R17–R20)
+**Active transition:** Implementation → Verification (P07)
 
-**Active stage:** Implementation — R17–R20 are implemented; candidate `429c16317db0ca833322f5d4a71334d8a6707ba4`, image `ghcr.io/unnameddimka/noroshi@sha256:c109ee38b3779ce3a76325f56e45241002a923987f33713c44e6a82def7f092a`, is published and awaits a decision on independent verification (P07). Intent, specification and plan unchanged. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Verification — independent pre-deployment verification (P07) of the R17–R20 candidate `429c16317db0ca833322f5d4a71334d8a6707ba4`, image `ghcr.io/unnameddimka/noroshi@sha256:c109ee38b3779ce3a76325f56e45241002a923987f33713c44e6a82def7f092a`; authorized, not started. Intent, specification and plan unchanged. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
-**Transition authority:** Human developer, 2026-12-22: explicit instruction "Start R17–R20". It does not authorize P07, live access or deployment.
+**Transition authority:** Human developer, 2026-12-22: explicit instruction "Authorize P07". It covers independent non-live verification of this candidate by ChatGPT. It does not authorize corrections, live access or deployment.
 
 **Work status:** OBS-009 triaged. The existing single Noroshi instance is now deployed on independently verified R16 candidate `512a2f3aa1d58c89a58914a4c9375449212a750b`, image `ghcr.io/unnameddimka/noroshi@sha256:970650073f26511a33e6cb97a731dd79ff02d3680b3f941dadee2df65463b509`. P07 passed; controlled P08 upgrade from `dca4829` and read-only live technical checks completed; same schema-5 database, settings, boss definitions, cycles, audit and canonical pinned panel preserved. The prior image is retained for compatible rollback; superseded `1e3aaa8` must not be deployed. OBS-009.1 catalog correction remains completed. Coordinated live actions, iPhone checks and P09 actual user acceptance remain outstanding. See outcome below and [amendment register](doc/amend/STATE.md).
 
@@ -20,24 +20,25 @@
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Implementation → Verification (P07) on explicit human instruction. Until the candidate is verified and deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
+**Next transition:** After P07, on explicit human instruction: Verification → Deployment (P08) if the gate is passed, or a return to Implementation for blocking findings. Until the candidate is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts |
-| Accepted amendments, OBS-010, OBS-012, Review 005 | Rationale and constraints |
-| Deployed release `512a2f3` and its evidence | Baseline for regression and rollback rehearsal |
+| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts; the scope of P07 is in plan §3 |
+| Candidate source, tests, image and CI run | Object of verification |
+| User guides, release notes, doc/operations.md | Guidance to verify, including semantic equivalence of the maintained translations |
+| Implementation outcome below | Evidence and open questions of the implementer; not independent evidence |
+| Deployed release `512a2f3`, Review 005, earlier evidence | Baseline for the delta, regressions and image drill |
 | METHODOLOGY.md, AGENTS.md | Process rules |
 
-## Outgoing artifacts — READ-WRITE within authorized Implementation (R17–R20)
+## Outgoing artifacts — READ-WRITE within authorized P07
 
 | Artifact | Role |
 |---|---|
-| src/, tests/, container and CI files as needed | R17–R19 |
-| doc/user-guide.md, doc/release-notes/ with doc/ja/ counterparts; doc/operations.md (English only) | Guidance and release notes (R20) |
-| STATE.md, doc/amend/STATE.md | Factual status and evidence (English only) |
+| doc/review/ | New review record with findings, severity and evidence (English only) |
+| STATE.md, doc/amend/STATE.md | Factual verification status (English only) |
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered |
 
 The sections below preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
