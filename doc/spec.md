@@ -248,7 +248,7 @@ Delivery semantics: Discord and SQLite do not share a transaction. Persist pendi
 
 ### 4.2 Sustained delivery failure
 
-Notifications are degraded when the three most recently concluded warnings that count all failed, with no delivered warning among or after them. A warning counts as failed when it was still undelivered at the end of its window and Discord had refused its last attempt. This includes a missing permission and a deleted channel. The following do not count, neither as failures nor as successes:
+Notifications are degraded when the three most recently concluded warnings that count all failed, with no delivered warning among or after them. A warning counts as failed when it was still undelivered at the end of its window and Discord had refused its last attempt. This includes a missing permission and a deleted channel. An error of the application itself that makes the last attempt fail counts like a refusal. The following do not count, neither as failures nor as successes:
 
 - warnings that were never attempted, for example during downtime, and warnings whose last attempt failed because Discord could not be reached or had a temporary fault; lost connectivity is reported separately (section 7);
 - warnings superseded by a report, correction or reset before their window closed;
