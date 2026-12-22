@@ -4,7 +4,7 @@
 
 **Active transition:** Verification (P07) → Implementation (correction of Review 006)
 
-**Active stage:** Implementation — correction of REV-016, REV-017 and REV-018 of [Review 006](doc/review/006-p07-verification-429c163.md); in progress. The superseded candidate `429c163` must not be deployed. Intent and plan unchanged; one clarifying sentence added to the specification, see the note below. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Implementation — REV-016, REV-017 and REV-018 of [Review 006](doc/review/006-p07-verification-429c163.md) are corrected; candidate `deef9d303ae8751f72e7e6bd47f64fcccd2ea1d1`, image `ghcr.io/unnameddimka/noroshi@sha256:8570a9c5a7e7e8c3fd6398bcdf6ae176c267c14f1a19a927e9775b83ed17e5a0`, is published and awaits a decision on the P07 recheck. The superseded candidate `429c163` must not be deployed. Intent and plan unchanged; one clarifying sentence added to the specification. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
 **Transition authority:** Human developer, 2026-12-22: explicit instruction "Fix all, add sentence", in answer to the question whether to correct all three findings and to clarify in the specification that errors of the application itself count as failed warnings. It does not authorize P07 for the corrected candidate, live access or deployment.
 
@@ -14,7 +14,7 @@
 
 **Implementation (completed, not independently verified):** R17 (notification correction), R18 (visible failures, 020), R19 (update announcement, 021) and R20 (guidance, regression, candidate). See the outcome below.
 
-**Findings:** P07 NOT PASSED on `429c163`: [Review 006](doc/review/006-p07-verification-429c163.md) — REV-016 High (announcement retry after ambiguous lower-layer attempt), REV-017 Medium (stale last_error after uncompleted retry), REV-018 Medium (degradation lost on retention), all Open. R17 nonce correction approved in code review; remaining independent gate checks pending. REV-014/015 remain independently Verified on `512a2f3`; prior accepted residual limitations remain as recorded in Review 005.
+**Findings:** [Review 006](doc/review/006-p07-verification-429c163.md), P07 not passed on `429c163`: REV-016 High, REV-017 Medium and REV-018 Medium are corrected by the implementer in `deef9d3` and stay open until independently rechecked. R17 nonce correction approved in code review; remaining independent gate checks pending. REV-014/015 remain independently Verified on `512a2f3`; prior accepted residual limitations remain as recorded in Review 005.
 
 **Plan change (completed):** AMEND-019 / D25, §§3.2, 3.4 and A63 are reconciled in the plan as package R16, see the outcome below. No new amendment was identified. Delivery by Discord and actual iPhone behavior remain unverified.
 
@@ -41,6 +41,32 @@
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered |
 
 The sections below preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Correction of Review 006, 2026-12-22
+
+**Candidate:** commit `deef9d303ae8751f72e7e6bd47f64fcccd2ea1d1`, image `ghcr.io/unnameddimka/noroshi@sha256:8570a9c5a7e7e8c3fd6398bcdf6ae176c267c14f1a19a927e9775b83ed17e5a0`, linux/amd64 and linux/arm64, revision label matches the commit, anonymous pull works. [CI run](https://github.com/unnameddimka/noroshi/actions/runs/51132776667) successful. Schema 5, no dependency, configuration or permission change. All three findings were reproduced before the correction, REV-016 with the real request loop of discord.py.
+
+- **REV-016.** `discord_adapter/attempts.py` observes every HTTP request behind one library call through aiohttp's tracing, which discord.py supports by its `http_trace` option. The announcement is tried again only if every one of these requests was definitely not accepted. Otherwise the failure is `unconfirmed_…` and counts as announced. Definite refusals are still repeated for up to an hour. `tests/contract/test_announcement_http.py` runs the real library against a local server: an unclear answer or a connection reset before a refusal, with later opportunities to repeat, and clear refusals.
+- **REV-017.** Starting an attempt clears the stored result of the previous one. An attempt without a recorded result is therefore unknown and does not count.
+- **REV-018.** Retention keeps the records that decide the state: the latest counted failures up to the last delivered warning, at most three. The state can end only by a delivery. Other history is pruned as before. This replaces the limitation disclosed in the implementation outcome below.
+- **Errors of the application itself** count as failures as before; the specification now says so.
+
+| Check | Result |
+|---|---|
+| Format, lint, types, non-container tests | 1055 passed |
+| The same tests with SQLite 3.46.1 on Linux | 1054 passed; the one added afterwards passed there with its file |
+| 7 deliberate defects in the corrections | All detected, one only after a test was added |
+| Container tests on the published image | 6 passed |
+| Deployed image → candidate → deployed image → candidate on one volume, synthetic data, no network | Healthy each time, no migration, identical content; the announcement stayed waiting without an attempt |
+| Three refused warnings older than the retention period | Candidate keeps them, is unhealthy with the right reason, no restart |
+
+**Residual points for the recheck**
+
+- If the library repeats a request after an unclear answer, only Discord's nonce prevents a second message within these seconds. The worker's later attempts no longer add to that.
+- If the time runs out between recording an attempt and sending it, a fraction of a second, that attempt also has no result and the warning does not count.
+- After a rollback the deployed release prunes without regard to the state, as before.
+
+**Not verified:** any behavior of the real Discord. No live access, credentials or deployment were used.
 
 ## Clarification of specification §4.2, 2026-12-22
 
