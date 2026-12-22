@@ -4,7 +4,7 @@
 
 **Active transition:** Implementation → Verification (P07)
 
-**Active stage:** Verification — independent pre-deployment verification (P07) of the R17–R20 candidate `429c16317db0ca833322f5d4a71334d8a6707ba4`, image `ghcr.io/unnameddimka/noroshi@sha256:c109ee38b3779ce3a76325f56e45241002a923987f33713c44e6a82def7f092a`; authorized, not started. Intent, specification and plan unchanged. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Verification — independent pre-deployment verification (P07) of the R17–R20 candidate `429c16317db0ca833322f5d4a71334d8a6707ba4`, image `ghcr.io/unnameddimka/noroshi@sha256:c109ee38b3779ce3a76325f56e45241002a923987f33713c44e6a82def7f092a`; authorized; review performed, P07 not passed (three Open findings; remaining gate evidence pending). Intent, specification and plan unchanged. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
 **Transition authority:** Human developer, 2026-12-22: explicit instruction "Authorize P07". It covers independent non-live verification of this candidate by ChatGPT. It does not authorize corrections, live access or deployment.
 
@@ -14,7 +14,7 @@
 
 **Implementation (completed, not independently verified):** R17 (notification correction), R18 (visible failures, 020), R19 (update announcement, 021) and R20 (guidance, regression, candidate). See the outcome below.
 
-**Findings:** REV-014 and REV-015 independently Verified on `512a2f3`; no open blocking finding for the selected candidate. Residual exceptional old-image-plus-restore and probabilistic identity collision limitations disclosed and accepted as nonblocking for normal same-schema update and rollback. See Review 005 recheck.
+**Findings:** P07 NOT PASSED on `429c163`: [Review 006](doc/review/006-p07-verification-429c163.md) — REV-016 High (announcement retry after ambiguous lower-layer attempt), REV-017 Medium (stale last_error after uncompleted retry), REV-018 Medium (degradation lost on retention), all Open. R17 nonce correction approved in code review; remaining independent gate checks pending. REV-014/015 remain independently Verified on `512a2f3`; prior accepted residual limitations remain as recorded in Review 005.
 
 **Plan change (completed):** AMEND-019 / D25, §§3.2, 3.4 and A63 are reconciled in the plan as package R16, see the outcome below. No new amendment was identified. Delivery by Discord and actual iPhone behavior remain unverified.
 
