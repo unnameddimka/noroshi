@@ -4,7 +4,7 @@
 
 **Active transition:** Development Triage → Specification (Intent → Specification)
 
-**Active stage:** Specification — integration of accepted amendments [020](doc/amend/020-notification-failure-visibility.md) and [021](doc/amend/021-release-update-announcement.md); pending. Intent unchanged. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Specification — amendments [020](doc/amend/020-notification-failure-visibility.md) and [021](doc/amend/021-release-update-announcement.md) are integrated; awaiting a decision on Specification → Plan. Intent unchanged. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
 **Transition authority:** Human developer, 2026-12-22: declined to start the notification correction now and instructed the move to Specification, the earliest stage affected by the accepted amendments ("By methodology we now move to the spec state and then amending spec considering our intent and respecting amendments. Move the state marker."). This replaces the order recorded at triage, in which the correction went first. It does not authorize later stages.
 
@@ -12,7 +12,7 @@
 
 **Blocker — notifications (OBS-012):** the deployed release cannot send warnings for occurrences with the long numbers introduced by R16. The nonce `noroshi-<number>` has 27 characters and Discord allows 25. This is a defect against the existing contracts, not a contract change. Returning to `dca4829` does not help: it builds the same nonce and counts on from the long numbers in the current database. Timers and the panel are not affected by this defect. P08 commissioning and P09 are blocked until a corrected release has delivered an actual warning.
 
-**Pending specification changes:** 020 — make sustained delivery failure visible in health and on the panel, and observe one actual warning after every update. 021 — one announcement per update with a link to the Japanese release notes. Each record lists the points to be settled in the specification. Neither is integrated.
+**Pending plan changes:** D26, D27, §§3.2, 4.2, 4.3, 6, 7, 7.1 and A64–A65 of the specification, and the correction of the notification defect (OBS-012), which needs a place in the plan. The plan does not contain them yet.
 
 **Findings:** REV-014 and REV-015 independently Verified on `512a2f3`; no open blocking finding for the selected candidate. Residual exceptional old-image-plus-restore and probabilistic identity collision limitations disclosed and accepted as nonblocking for normal same-schema update and rollback. See Review 005 recheck.
 
@@ -20,7 +20,7 @@
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** After the integration is complete, Specification → Plan on explicit human instruction, then Implementation, which also carries the correction of the notification defect (OBS-012). Until a corrected release is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No plan change, implementation, catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
+**Next transition:** Specification → Plan on explicit human instruction, then Implementation, which also carries the correction of the notification defect (OBS-012). Until a corrected release is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No plan change, implementation, catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -41,6 +41,17 @@
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered; accepted numbered decisions remain frozen |
 
 The sections below preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Specification integration outcome — 020 and 021, 2026-12-22
+
+Integrated in `doc/spec.md`, blob `42f3d80e100798624fdae78a1e591972c0ae13db`, after the human developer accepted the proposed answers to the open points and instructed "Integrate and push".
+
+- **020 (D26, §§3.2, 4.2, 7, 7.1, A64).** Degraded after three warnings in a row that Discord refused to the end of their windows, ended by the next delivered one, derived from the existing delivery records. Warnings that failed for lack of a connection do not count. Shown in health, in the healthcheck and as one line on the panel. After every update an actual warning has to be observed. A64 also requires the simulated Discord to enforce documented request limits.
+- **021 (D27, §§4.3, 6, A65).** One announcement per release-notes identifier carried by the image, remembered in a file outside the database. No schema change.
+- Details added while writing: the degraded state ends when the notification channel setting is removed; an unreadable announcement record leads to no message; a second release on one day gets a suffix; the observation of an actual warning also applies to a rollback.
+- D25 and A63 were moved into their tables without a change of wording.
+
+Author self-review checked the intent (§§4.3, 4.5, 5 and 6), the unchanged warning eligibility, window, retry and deduplication rules, and that the existing delivery records contain what §4.2 needs. No contradiction with the intent was found. No independent review or implementation is claimed; delivery and opening the link on an iPhone are unverified.
 
 ## Development Triage outcome — OBS-010, OBS-011, OBS-012, 2026-12-22
 
