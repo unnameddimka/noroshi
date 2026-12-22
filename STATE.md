@@ -4,7 +4,7 @@
 
 **Active transition:** Specification → Plan
 
-**Active stage:** Plan — reconciliation with the specification changes of amendments [020](doc/amend/020-notification-failure-visibility.md) and [021](doc/amend/021-release-update-announcement.md) and placement of the notification correction (OBS-012); pending. Intent unchanged. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Plan — specification changes of amendments [020](doc/amend/020-notification-failure-visibility.md) and [021](doc/amend/021-release-update-announcement.md) and the notification correction (OBS-012) are integrated as packages R17–R20; awaiting a decision on Plan → Implementation. Intent unchanged. The controlled upgrade to `512a2f3` is complete; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
 
 **Transition authority:** Human developer, 2026-12-22: explicit instruction "Move to Plan" after the integration of 020 and 021 into the specification. It does not authorize later stages.
 
@@ -12,7 +12,7 @@
 
 **Blocker — notifications (OBS-012):** the deployed release cannot send warnings for occurrences with the long numbers introduced by R16. The nonce `noroshi-<number>` has 27 characters and Discord allows 25. This is a defect against the existing contracts, not a contract change. Returning to `dca4829` does not help: it builds the same nonce and counts on from the long numbers in the current database. Timers and the panel are not affected by this defect. P08 commissioning and P09 are blocked until a corrected release has delivered an actual warning.
 
-**Pending plan changes:** D26, D27, §§3.2, 4.2, 4.3, 6, 7, 7.1 and A64–A65 of the specification, and the correction of the notification defect (OBS-012), which needs a place in the plan. The plan does not contain them yet.
+**Pending implementation:** R17 (notification correction), R18 (visible failures, 020), R19 (update announcement, 021) and R20 (guidance, regression, candidate), delivered as one release by the developer's decision.
 
 **Findings:** REV-014 and REV-015 independently Verified on `512a2f3`; no open blocking finding for the selected candidate. Residual exceptional old-image-plus-restore and probabilistic identity collision limitations disclosed and accepted as nonblocking for normal same-schema update and rollback. See Review 005 recheck.
 
@@ -20,7 +20,7 @@
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** Plan → Implementation on explicit human instruction, after the plan is reconciled. Until a corrected release is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No implementation, catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
+**Next transition:** Plan → Implementation (R17–R20) on explicit human instruction. Until the combined release is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No implementation, catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
 
 ## Incoming artifacts — READ-ONLY
 
@@ -41,6 +41,18 @@
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered; accepted numbered decisions remain frozen |
 
 The sections below preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.
+
+## Plan integration outcome — 020, 021 and OBS-012, 2026-12-22
+
+Integrated in `doc/plan.md`, blob `40c4ebac0d6527820212176f266970e269c5aa6c`. The implementer proposed two releases, the correction first; the human developer decided "Single release instead".
+
+- **R17** corrects the nonce and makes the simulated Discord enforce documented request limits. **R18** implements 020, **R19** implements 021, **R20** covers guidance, release notes, regression and one candidate.
+- **Consequence accepted with the decision:** warnings stay broken on the live instance until the combined release has passed P07 and is deployed. R17 comes first and stays separable.
+- **Engineering choices within the specification:** failure state derived by a query from existing records; release identifier as a source constant checked against the notes; announcement record as a JSON file next to the database. No schema, dependency or permission change is expected.
+- **Rollback:** possible without a restore, but `512a2f3` and `dca4829` cannot deliver warnings for the current long numbers, so a corrected newer release is preferred.
+- **Baseline brought up to date:** deployed release `512a2f3`, R16 completed; P07–P09, traceability (A16, A19, A21, A25, A36, A60, A62, new A64 and A65) and risks reconciled.
+
+Author self-review against the amendments, D26, D27, §§3.2, 4.2, 4.3, 6, 7, 7.1, A64 and A65; not independent review. No blocker or new amendment identified.
 
 ## Specification integration outcome — 020 and 021, 2026-12-22
 
