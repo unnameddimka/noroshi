@@ -126,7 +126,7 @@ Compose reads these from `.env`. An empty optional value means the default.
 | `NOROSHI_HOST_BACKUP_DIR` | required | Existing host directory for backups |
 | `NOROSHI_DEFAULT_DELAY_SECONDS` | 30 | Global wait before a defeat is assumed. Applies to new cycles only |
 | `NOROSHI_PANEL_FEEDBACK_SECONDS` | 300 | Seconds until the bot deletes the result of a player action in the panel channel. Whole number from 10 to 86400; with any other value the bot refuses to start. It cannot be turned off |
-| `NOROSHI_HISTORY_DAYS` | 90 | Retention of replaced cycles and the audit log |
+| `NOROSHI_HISTORY_DAYS` | 90 | Retention of replaced cycles and the audit log. Up to three older alerts are kept if they show whether alerts work |
 | `NOROSHI_BACKUP_DAYS` | 14 | Retention of daily backups, at least 7 |
 | `NOROSHI_LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
 | `NOROSHI_DIRECT_SEARCH` | false | `true` turns on direct search in the panel channel. Requires the Message Content intent and Manage Messages in the panel channel (section 2). Any value other than true/false, 1/0, yes/no or on/off stops the start |
@@ -173,7 +173,7 @@ The bot counts an alert as failed when its five-minute window ended and Discord 
 - the panel shows `⚠️ 通知を送信できていません。…` to everyone, and
 - the log has one `ERROR` line `warnings are not being delivered`.
 
-The next alert that arrives ends this state by itself, with the log line `warnings are delivered again`. Restarting does not end it. Lost connections, faults on Discord's side, alerts that were never attempted and alerts replaced by a report in time do not count.
+The next alert that arrives ends this state by itself, with the log line `warnings are delivered again`. Neither a restart nor the retention of history ends it: the few records it is based on are kept until then. Lost connections, faults on Discord's side, alerts that were never attempted or whose last attempt has no known result, and alerts replaced by a report in time do not count.
 
 The reason is in the line `alert not delivered`. For a refusal it is logged once, not on every attempt, and again when it changes or after an alert got through. `error` is `http_<status>_<Discord code>`; `fields` names the rejected parts of the request with Discord's reason, never their content:
 
@@ -194,6 +194,7 @@ The reason is in the line `alert not delivered`. For a refusal it is logged once
 | `another Noroshi process is using this database` | A second container uses the same volume. Stop one |
 | `setup problem` | Missing channel, role or permission. Fix it in Discord; no restart needed |
 | `announcement refused; trying again` / `update not announced` | The message about an update could not be sent. The bot tries again for an hour and then gives up. Nothing else is affected |
+| `result of the announcement is unknown` | The message about an update may or may not have arrived, for example after `unconfirmed_…`: one of several requests had no clear answer. It is not sent again, so that it cannot appear twice |
 | Alerts arrive without a mention | The role cannot be mentioned, see section 2 |
 | Panel does not update, or is not pinned | Check the bot's permissions in the panel channel, then wait a minute. Otherwise use `/パネル` or `/panel` again. Commands and alerts work meanwhile. `dashboard_problem` is `pin` if the panel is up to date and only the pin is missing: grant Pin Messages there, or remove an old pin if the channel has reached Discord's limit |
 | Two pinned panels | Only one is active; the buttons of the other answer that it is no longer used. See "The panel after an update or rollback" in section 7 |

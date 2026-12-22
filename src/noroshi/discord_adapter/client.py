@@ -8,6 +8,7 @@ from typing import Any
 
 import discord
 
+from noroshi.discord_adapter import attempts
 from noroshi.discord_adapter.commands import CommandTree, add_commands
 from noroshi.discord_adapter.flows import Flows, Interaction
 from noroshi.discord_adapter.search import DirectSearch
@@ -31,6 +32,7 @@ class NoroshiClient(discord.Client):
             allowed_mentions=discord.AllowedMentions.none(),
             max_messages=None,
             max_ratelimit_timeout=MAX_RATE_LIMIT_SECONDS,
+            http_trace=attempts.trace(),
         )
         self.tree = CommandTree(self)
         self.flows: Flows | None = None

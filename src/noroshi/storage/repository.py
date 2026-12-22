@@ -389,14 +389,22 @@ class Repository:
         return None if row["opened"] is None else int(row["opened"])
 
     def warnings_failing(self, now: int) -> bool:
-        """Whether the latest warnings all failed for good (specification section 4.2).
+        """Whether the latest warnings all failed for good (specification section 4.2)."""
+        _, failing = self._warning_evidence(now)
+        return failing
+
+    def _warning_evidence(self, now: int) -> tuple[list[int], bool]:
+        """The occurrences that decide whether warnings are failing, and the decision.
+
+        These are the latest failures up to the last delivered warning or the threshold, so there
+        are never more of them than the threshold.
 
         Warnings are ordered by the end of their window. One counts as failed if it was not
         delivered by then and its last attempt was refused. Never attempted ones, those that only
         lacked a connection and those superseded before their time say nothing.
         """
         rows = self._db.execute(
-            "SELECT d.status, d.last_error FROM notification_delivery d"
+            "SELECT d.cycle_id, d.status, d.last_error FROM notification_delivery d"
             " JOIN cycles c ON c.id = d.cycle_id JOIN bosses b ON b.id = c.boss_id"
             " WHERE b.guild_id = ? AND (d.status = 'sent' OR (d.last_error IS NOT NULL"
             " AND c.expected_at <= ?"
@@ -404,20 +412,22 @@ class Repository:
             " ORDER BY c.expected_at DESC, d.status = 'sent' DESC",
             (self.guild_id, now),
         )
-        failed = 0
+        failed: list[int] = []
         for row in rows:
             if row["status"] == "sent":
-                return False
-            failed += not is_temporary(row["last_error"])
-            if failed == SUSTAINED_FAILURES:
-                return True
-        return False
+                return [*failed, row["cycle_id"]], False
+            if not is_temporary(row["last_error"]):
+                failed.append(row["cycle_id"])
+            if len(failed) == SUSTAINED_FAILURES:
+                return failed, True
+        return failed, False
 
     def start_attempt(self, cycle_id: int, next_retry_at: int, now: int) -> None:
         self._db.execute(
             "INSERT INTO notification_delivery"
             " (cycle_id, status, attempts, next_retry_at, updated_at) VALUES (?, 'pending', 1, ?, ?)"
-            " ON CONFLICT (cycle_id) DO UPDATE SET attempts = attempts + 1,"
+            # Until this attempt has a result of its own, the result of the last one is unknown.
+            " ON CONFLICT (cycle_id) DO UPDATE SET attempts = attempts + 1, last_error = NULL,"
             " next_retry_at = excluded.next_retry_at, updated_at = excluded.updated_at",
             (cycle_id, next_retry_at, now),
         )
@@ -553,15 +563,18 @@ class Repository:
 
     # Retention
 
-    def prune(self, history_before: int, interactions_before: int, limit: int) -> int:
-        """Delete one bounded batch of old history; current cycles and their basis always stay."""
+    def prune(self, now: int, history_before: int, interactions_before: int, limit: int) -> int:
+        """Delete one bounded batch of old history. Current cycles and their basis always stay,
+        and so do the few warnings that decide whether warnings are failing: only a delivered
+        one may end that state, not the passing of time."""
+        evidence, _ = self._warning_evidence(now)
         deleted = self._db.execute(
             "DELETE FROM cycles WHERE id IN (SELECT c.id FROM cycles c"
-            " WHERE c.superseded_at < ?"
+            " WHERE c.superseded_at < ? AND c.id NOT IN (SELECT value FROM json_each(?))"
             " AND NOT EXISTS (SELECT 1 FROM bosses b WHERE b.current_cycle_id = c.id)"
             " AND NOT EXISTS (SELECT 1 FROM cycles n JOIN bosses b ON b.current_cycle_id = n.id"
             "                 WHERE n.basis_cycle_id = c.id) LIMIT ?)",
-            (history_before, limit),
+            (history_before, json.dumps(evidence), limit),
         ).rowcount
         deleted += self._db.execute(
             "DELETE FROM action_audit WHERE id IN"

@@ -12,7 +12,8 @@ import discord
 
 from noroshi.application.model import Settings
 from noroshi.application.ports import Alert, DeliveryError
-from noroshi.discord_adapter import texts
+from noroshi.discord_adapter import attempts, texts
+from noroshi.domain.delivery import not_accepted
 from noroshi.storage.repository import CleanupRow
 
 log = logging.getLogger(__name__)
@@ -166,18 +167,25 @@ class DiscordGateway:
         return message.id
 
     async def announce_release(self, channel_id: int, release: str) -> None:
-        """Tell everyone in the channel about an update, without mentioning anyone."""
-        try:
-            # The library itself repeats a request after some faults; the nonce makes Discord
-            # ignore such a repetition.
-            await self.channel(channel_id).send(
-                texts.release_announcement(release),
-                allowed_mentions=discord.AllowedMentions.none(),
-                suppress_embeds=True,
-                nonce=f"release-{release}",
-            )
-        except Exception as error:
-            raise classify(error) from error
+        """Tell everyone in the channel about an update, without mentioning anyone.
+
+        The category of a failure starts with `unconfirmed_` if any request that the library made
+        for this may have been carried out, whatever the last one was answered.
+        """
+        with attempts.observed() as results:
+            try:
+                # The nonce makes Discord ignore the library's own quick repetitions.
+                await self.channel(channel_id).send(
+                    texts.release_announcement(release),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                    suppress_embeds=True,
+                    nonce=f"release-{release}",
+                )
+            except Exception as error:
+                failure = classify(error)
+                if not all(not_accepted(result) for result in results):
+                    failure = DeliveryError(f"unconfirmed_{failure.category}")
+                raise failure from error
 
     async def notify_panel_problem(self, notification_channel_id: int, panel_channel: int) -> None:
         """Best effort, without mentioning anyone."""

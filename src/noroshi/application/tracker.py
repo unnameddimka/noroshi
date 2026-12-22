@@ -616,7 +616,7 @@ class Tracker:
         def work(db: sqlite3.Connection) -> int:
             with transaction(db):
                 return self._repo(db).prune(
-                    now - history_days * 86_400, now - interaction_days * 86_400, PRUNE_BATCH
+                    now, now - history_days * 86_400, now - interaction_days * 86_400, PRUNE_BATCH
                 )
 
         return await self._db.run(work)

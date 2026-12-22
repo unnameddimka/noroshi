@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from random import Random
 
 import pytest
 
@@ -233,3 +234,100 @@ async def test_a64_one_log_entry_per_refusal(
 def test_a19_a64_a65_meaning_of_every_category(category: str, temporary: bool, safe: bool) -> None:
     assert is_temporary(category) is temporary
     assert not_accepted(category) is safe
+
+
+async def test_a64_rev017_an_attempt_without_a_result_is_unknown(night: Night) -> None:
+    """The process ends during a retry: the refusal before it is not the last result."""
+    rig = night.rig
+    await night.warning(REFUSED)
+    await night.warning(REFUSED)
+    boss = await night.boss()
+    assert boss.expected_at is not None
+    rig.clock.time = boss.expected_at - 300
+    assert await rig.outbox.begin(boss.cycle_id)
+    await rig.outbox.failed(boss.cycle_id, REFUSED, transient=False)
+    rig.clock.time = boss.expected_at - 100
+    assert await rig.outbox.begin(boss.cycle_id)
+    await rig.restart()
+    night.bench.build()
+    rig.clock.time = boss.expected_at + 5
+    assert not await night.failing()
+    (row,) = await rig.rows(
+        "SELECT attempts, last_error FROM notification_delivery WHERE cycle_id = ?", boss.cycle_id
+    )
+    assert row == {"attempts": 2, "last_error": None}
+    # A failure with a known result still completes the three.
+    await night.warning(REFUSED)
+    assert await night.failing()
+
+
+async def test_a64_rev017_a_repeated_refusal_counts(night: Night) -> None:
+    await night.warning(REFUSED)
+    await night.warning(REFUSED)
+    await night.warning(REFUSED, REFUSED)
+    assert await night.failing()
+
+
+async def test_a64_rev018_only_a_delivery_ends_it_however_long_it_takes(night: Night) -> None:
+    rig = night.rig
+    for _ in range(5):
+        await night.warning(REFUSED)
+    assert await night.failing()
+    night.bench.gateway.ready = False  # nothing is attempted from now on
+    for _ in range(4):
+        rig.clock.advance(100 * 86_400)
+        await rig.tracker.reconcile_all()
+        await rig.tracker.prune(90, 7)
+        assert await night.failing()
+    # Only what the state is based on was kept.
+    assert await rig.scalar("SELECT count(*) FROM notification_delivery WHERE attempts > 0") == 3
+    await rig.restart()
+    night.bench.build()
+    night.bench.gateway.ready = True
+    assert await night.failing()
+    now = rig.clock.now()
+    await rig.tracker.register(rig.admin(), "次", 86_400, now + 200, None)
+    await night.bench.tick()
+    assert len(night.bench.gateway.sent) >= 1
+    assert not await night.failing()
+    rig.clock.advance(100 * 86_400)
+    await rig.tracker.reconcile_all()
+    await rig.tracker.prune(90, 7)
+    assert await rig.scalar("SELECT count(*) FROM notification_delivery WHERE attempts > 0") == 1
+
+
+@pytest.mark.parametrize("seed", range(20))
+async def test_a64_rev018_retention_never_changes_the_state(rig: Rig, seed: int) -> None:
+    """Any mixture of results, pruned at any time."""
+    random = Random(seed)
+    await rig.tracker.set_notification_channel(rig.admin(), CHANNEL)
+    boss = await rig.add()
+    now = rig.clock.now()
+    results = [
+        ("sent", None),
+        *[("expired", REFUSED)] * 3,
+        ("expired", "timeout"),
+        ("expired", None),
+    ]
+    results.append(("superseded", REFUSED))
+    for number in range(1, random.randint(2, 12)):
+        status, error = random.choice(results)
+        end = now - random.randint(1, 200) * 86_400
+        # A suspended boss may be replaced long after its window.
+        replaced = end + random.choice([-10, 60, (now - end) // 2])
+        await rig.execute(
+            "INSERT INTO cycles (id, boss_id, expected_at, source, probable, delay_seconds,"
+            " created_at, superseded_at, superseded_reason)"
+            " VALUES (?, ?, ?, 'initial', 0, 30, 0, ?, 'deleted')",
+            *(number, boss.id, end, replaced),
+        )
+        await rig.execute(
+            "INSERT INTO notification_delivery (cycle_id, status, attempts, last_error, updated_at)"
+            " VALUES (?, ?, 1, ?, 0)",
+            *(number, status, error),
+        )
+    before = (await rig.tracker.overview()).warnings_failing
+    for days in (150, 90, 30, 0):
+        await rig.tracker.prune(days, 7)
+        assert (await rig.tracker.overview()).warnings_failing is before
+    assert await rig.scalar("SELECT count(*) FROM notification_delivery") <= 3
