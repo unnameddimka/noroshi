@@ -2,44 +2,42 @@
 
 **Mode:** Development
 
-**Active transition:** Implementation → Verification (P07 recheck)
+**Active transition:** Verification → Deployment (P08)
 
-**Active stage:** Verification — P07 recheck of the corrected R17–R20 candidate `deef9d303ae8751f72e7e6bd47f64fcccd2ea1d1`, image `ghcr.io/unnameddimka/noroshi@sha256:8570a9c5a7e7e8c3fd6398bcdf6ae176c267c14f1a19a927e9775b83ed17e5a0`; authorized, not started. The superseded candidate `429c163` must not be deployed. Intent and plan unchanged; one clarifying sentence added to the specification. The live instance still runs `512a2f3`; coordinated live and iPhone commissioning (P08) is suspended until notifications work again.
+**Active stage:** Deployment — controlled upgrade of the existing Noroshi instance to independently verified R17–R20 candidate `deef9d303ae8751f72e7e6bd47f64fcccd2ea1d1`, image `ghcr.io/unnameddimka/noroshi@sha256:8570a9c5a7e7e8c3fd6398bcdf6ae176c267c14f1a19a927e9775b83ed17e5a0`; authorized, pending. Superseded `429c163` must not be deployed.
 
-**Transition authority:** Human developer, 2026-12-22: explicit instruction "Authorize P07 recheck". It covers independent non-live verification of this candidate by ChatGPT: REV-016 to REV-018 and the P07 checks that Review 006 lists as not yet complete. It does not authorize corrections, live access or deployment.
+**Transition authority:** Human developer, 2026-12-22: explicit instruction to move the marker and deploy after the passed independent recheck. Scope: protected backup, controlled upgrade to the exact verified digest, compatible rollback if necessary, and ordinary read-only live technical/delivery checks. No coordinated test messages, settings/catalog changes, restore, or acceptance transition.
 
 **Work status:** OBS-009 triaged. The existing single Noroshi instance is now deployed on independently verified R16 candidate `512a2f3aa1d58c89a58914a4c9375449212a750b`, image `ghcr.io/unnameddimka/noroshi@sha256:970650073f26511a33e6cb97a731dd79ff02d3680b3f941dadee2df65463b509`. P07 passed; controlled P08 upgrade from `dca4829` and read-only live technical checks completed; same schema-5 database, settings, boss definitions, cycles, audit and canonical pinned panel preserved. The prior image is retained for compatible rollback; superseded `1e3aaa8` must not be deployed. OBS-009.1 catalog correction remains completed. Coordinated live actions, iPhone checks and P09 actual user acceptance remain outstanding. See outcome below and [amendment register](doc/amend/STATE.md).
 
 **Blocker — notifications (OBS-012):** the deployed release cannot send warnings for occurrences with the long numbers introduced by R16. The nonce `noroshi-<number>` has 27 characters and Discord allows 25. This is a defect against the existing contracts, not a contract change. Returning to `dca4829` does not help: it builds the same nonce and counts on from the long numbers in the current database. Timers and the panel are not affected by this defect. P08 commissioning and P09 are blocked until a corrected release has delivered an actual warning.
 
-**Implementation (completed, not independently verified):** R17 (notification correction), R18 (visible failures, 020), R19 (update announcement, 021) and R20 (guidance, regression, candidate). See the outcome below.
+**Implementation and independent verification (completed):** R17–R20, P07 passed on `deef9d3`; see Review 006 recheck.
 
-**Findings:** [Review 006](doc/review/006-p07-verification-429c163.md), P07 not passed on `429c163`: REV-016 High, REV-017 Medium and REV-018 Medium are corrected by the implementer in `deef9d3` and stay open until independently rechecked. R17 nonce correction approved in code review; remaining independent gate checks pending. REV-014/015 remain independently Verified on `512a2f3`; prior accepted residual limitations remain as recorded in Review 005.
+**Findings:** [Review 006](doc/review/006-p07-verification-429c163.md): REV-016, REV-017 and REV-018 independently Verified on `deef9d3`; no new blocking findings. REV-014/015 remain independently Verified on `512a2f3`; prior accepted residual limitations remain as recorded in Review 005.
 
 **Plan change (completed):** AMEND-019 / D25, §§3.2, 3.4 and A63 are reconciled in the plan as package R16, see the outcome below. No new amendment was identified. Delivery by Discord and actual iPhone behavior remain unverified.
 
 **Separate operational task — OBS-009.1 (completed):** Catalog reconciliation under the existing maintenance model, not an amendment. Irina confirmed that bosses with no specified first appearance delay appear immediately at maintenance end. On 2026-12-19, read-only inspection via the existing authorized Docker Compose access (no sudo) confirmed 50 active bosses and exactly the same 25 unknown initial delays as the prior reconciliation; all 25 had maintenance anchors. The human developer explicitly approved the concrete unknown → zero delta. Stopped the existing service, took and verified a protected schema-5 backup, used the exact deployed image in a network-isolated exclusive operator process invoking the validated `Tracker.edit` operation for each approved field, and restarted the same service. Verified 25 audited edits, 18 previously unresolved timers initialized from their stored anchors and caught up normally, seven previously valid timers preserved by the edit, 54 new cycles through recovery/ordinary advancement, history and unrelated definitions/settings preserved, no global reset and no probability edit. Post-restart independent read-only check: same image healthy, restart count zero, 50 active bosses, no unknown initial delays, 25 known zero delays, all 50 probabilities still unknown and no unresolved estimates; 25 audit entries and SQLite integrity/foreign keys clean. The operator wrapper reported exit code 1 after printing all successful checks; the independent subsequent check completed with exit code 0. Protected backup, detailed delta and evidence remain on the host; no private catalog contents committed. Full P08 commissioning and P09 acceptance remain pending.
 
-**Next transition:** After the recheck, on explicit human instruction: Verification → Deployment (P08) if the gate is passed, or a return to Implementation for blocking findings. Until the candidate is deployed, warnings stay broken on the live instance. Preserve the outstanding P08 commissioning and P09 acceptance obligations. No catalog change, reset, live data access, permission, role or channel change, direct search enablement, restore, deployment or host change is authorized.
+**Next transition:** Deployment → Acceptance only on explicit human instruction after P08 evidence is recorded. Actual ordinary alert delivery is required to clear OBS-012; coordinated Discord/iPhone commissioning and P09 remain outstanding. No catalog change, reset, permission, role or channel change, direct search enablement or restore authorized.
 
 ## Incoming artifacts — READ-ONLY
 
 | Artifact | Role |
 |---|---|
-| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts; the scope of P07 is in plan §3 |
-| Corrected candidate source, tests, image and CI run | Object of verification |
-| Review 006 | Findings to recheck and checks still to be completed |
-| User guides, release notes, doc/operations.md | Guidance to verify, including semantic equivalence of the maintained translations |
-| Correction and implementation outcomes below | Evidence and residual points of the implementer; not independent evidence |
-| Deployed release `512a2f3`, Review 005, earlier evidence | Baseline for the delta, regressions and image drill |
+| doc/intent.md, doc/ja/intent.md, doc/spec.md, doc/plan.md | Governing contracts |
+| Exact verified candidate, CI and Review 006 | Deployment input and verification evidence |
+| doc/operations.md | Operational procedure |
+| Existing deployment and baseline evidence | Upgrade and compatible rollback baseline |
 | METHODOLOGY.md, AGENTS.md | Process rules |
 
-## Outgoing artifacts — READ-WRITE within the authorized P07 recheck
+## Outgoing artifacts — READ-WRITE within authorized P08 upgrade
 
 | Artifact | Role |
 |---|---|
-| doc/review/ | Recheck result with findings, severity and evidence (English only) |
-| STATE.md, doc/amend/STATE.md | Factual verification status (English only) |
+| Existing Noroshi deployment | Exact digest upgrade, protected backup and compatible rollback if necessary |
+| STATE.md, doc/amend/STATE.md | Deployment evidence, remaining checks and blockers |
 | doc/obs/, doc/ja/obs/, doc/amend/ | New observations or proposals if discovered |
 
 The sections below preserve historical evidence and stage status at the time recorded; current status is governed by the marker above.

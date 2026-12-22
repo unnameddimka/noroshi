@@ -50,3 +50,16 @@ The failing state depends solely on retained cycles/delivery records. Once relev
 - Independent targeted SQLite checks described above. Full local test suite, independent exact-image identity/pull and upgrade/rollback/re-upgrade rehearsal, complete acceptance mapping and remaining P07 checks not yet complete. Local Git fetch encountered a certificate verification error; no verification bypass used. No live host, credentials, data, messages or deployment accessed or modified for this review.
 
 **Next:** Await human authorization for the applicable correction/triage stage. Recheck all three dispositions and remaining P07 evidence on the corrected exact candidate before closing P07. P08 observation of a real warning and coordinated iPhone commissioning, and P09 actual acceptance remain open.
+
+## Independent recheck — 2026-12-22
+
+**Verdict: P07 PASSED.** Candidate `deef9d303ae8751f72e7e6bd47f64fcccd2ea1d1`, image `ghcr.io/unnameddimka/noroshi@sha256:8570a9c5a7e7e8c3fd6398bcdf6ae176c267c14f1a19a927e9775b83ed17e5a0`. REV-016, REV-017 and REV-018 independently **Verified**. No new blocker or amendment identified.
+
+- REV-016: inspected per-request tracing and conservative outcome handling; actual discord.py HTTP contract regressions cover ambiguous attempts followed by definite refusal, and definite refusals remain retryable.
+- REV-017: verified clearing the old result when recording a new attempt; unfinished retry remains unknown after restart/expiry.
+- REV-018: verified retention protects up to three qualifying failures until successful delivery; retention and mixed-history regression tests cover the boundary.
+- Independently fetched and Git-blob-verified 115 candidate files. Python 3.12, SQLite 3.55.0, pinned dependencies: format 92 files, lint, mypy 51 source files passed; 1055 non-container tests passed (6 deselected, 2 warnings). [Exact candidate CI](https://github.com/unnameddimka/noroshi/actions/runs/51132776667) also passed 1055 non-container and 6 container tests and published both architectures.
+- Independent exact-image amd64 rehearsal on the target host, network disabled, synthetic token/data and isolated temporary volume: baseline → candidate → baseline → candidate, all four starts healthy, schema 5, identical logical database hash for the populated volume, clean integrity and foreign keys. Candidate announcement remained waiting, not attempted. Test resources removed; live instance untouched. arm64 validated by CI only.
+- Reviewed updated English/Japanese guidance. Residual: older rollback release prunes history without the new protection; ambiguous delivery favors no repeat beyond the library nonce interval. Actual Discord delivery and iPhone behavior remain P08 obligations.
+
+Human developer authorized transition to Deployment and controlled upgrade of the verified image after this recheck. P09 acceptance is not authorized.
